@@ -30,3 +30,8 @@ Thumbs.db
 
 # Legacy (removed from tree; ignore if present)
 campusza_server/PlanItNoww/
+
+# Archives (exceed GitHub file size limits)
+backend.zip
+frontend/wwwroot.zip
+frontend/frotend.zip

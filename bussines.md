@@ -1,7 +1,7 @@
 # Campusza — Business rules by screen
 
 > **Living document.** When you change a feature, workflow, or validation rule, update the matching section here in the same change.  
-> Last updated: 2026-10-31
+> Last updated: 2026-11-11
 
 ---
 
@@ -17,10 +17,10 @@ Routes: `school-hub/src/App.tsx`.
 | `admin`, `admin_staff` | `/admin` or `/admin/onboarding` if setup incomplete |
 | `staff` | `/staff` |
 | **Staff profile job role `administrator`** | Login and staff save set **`users.role`** to **`admin_staff`** (admin app, not `/staff`). Primary org **`admin`** from signup is unchanged. |
-| `student` | `/student/homework` (mobile + DOB login on `/signin` → Student tab) |
-| `parent` | **Not implemented** |
+| `student` | `/student` or `/parent` (guardian view) — one login: mobile + DOB on `/signin` → **Student & parent** tab |
+| `parent` | `/parent` (legacy school-issued parent **email** on Staff tab only; multi-child links) |
 
-**Route guard:** Admin, staff, and student app URLs require a valid **`campusza_user`** session in the browser (login stores email/role/org; no separate bearer token yet). Opening a protected URL while signed out sends you to **`/signin`** and returns you to that URL after login when the role allows it. Already signed in → **`/signin`** redirects into the app. **`/`** (marketing home) also redirects into the app when a session exists.
+**Route guard:** Admin, staff, student, and **parent** app URLs require a valid **`campusza_user`** session in the browser (login stores email/role/org; no separate bearer token yet). Opening a protected URL while signed out sends you to **`/signin`** and returns you to that URL after login when the role allows it. Already signed in → **`/signin`** redirects into the app. **`/`** (marketing home) also redirects into the app when a session exists.
 
 ### Admin (`admin` / `admin_staff`)
 
@@ -29,7 +29,8 @@ Routes: `school-hub/src/App.tsx`.
 | Group | Label | Route | Notes |
 |-------|--------|--------|--------|
 | *(top)* | Dashboard | `/admin` | Overview |
-| People & Students | Students | `/admin/students` | |
+| People & Students | Students | `/admin/students` | Roster; edit at `/admin/students/:id/:tab` |
+| People & Students | Fees | `/admin/fees` | Org-wide `student_fees` by year/term/class |
 | People & Students | Staff | `/admin/staff` | |
 | People & Students | Promotion | `/admin/promotion` | Promote & transfer |
 | People & Students | Classes | `/admin/classes` | |
@@ -81,22 +82,39 @@ Routes: `school-hub/src/App.tsx`.
 
 ### Student (`student`)
 
-**Navigation:** On **desktop (lg+)**, sidebar matches the table below. On **mobile**, the drawer sidebar is hidden; **bottom tab bar** shows the same destinations (short labels: Home, Exams, Results, Schedule, Alerts, Profile) with logo + account menu in the top bar.
+**Navigation:** On **desktop (lg+)**, sidebar shows **Home, Schedule, Homework, Results, Profile**. On **mobile**, **bottom tab bar** uses the same five tabs (short labels). **URL-only** (linked from dashboard): `/student/exams`, `/student/notifications`.
 
 | Label | Route |
 |-------|--------|
+| Home | `/student` |
+| Schedule | `/student/timetable` |
 | Homework | `/student/homework` |
-| Exam timetable | `/student/exams` |
-| Exam results | `/student/exam-results` |
-| Timetable | `/student/timetable` |
-| Notifications | `/student/notifications` | Calendar today + notices |
+| Results | `/student/exam-results` |
 | Profile | `/student/profile` |
 
-**Status:** Student sign-in (mobile + DOB) and homework-by-date are live; profile is basic.
+**Status:** Learning dashboard at **`/student`**; homework-by-date, timetable, exams, results, notifications remain on their routes.
 
 ### Parent (`parent`)
 
-**Not built.** `UserRole` includes `parent` in code, but there are **no routes**, **no sidebar items**, and **no login redirect** for parents.
+**Navigation:** Mobile-first **bottom tab bar** (Home, Schedule, Homework, Results, Profile). Deep links: attendance, exams, notifications, fees.
+
+| Label | Route |
+|-------|--------|
+| Home (dashboard) | `/parent` |
+| Schedule | `/parent/schedule` |
+| Homework | `/parent/homework` |
+| Results | `/parent/results` |
+| Profile | `/parent/profile` |
+
+**Also (URL / dashboard links):** `/parent/attendance`, `/parent/exams`, `/parent/notifications`, `/parent/fees`.
+
+**Rules:**
+- **Default (one login per student):** Student admission creates **`users.role = student`** (mobile + DOB). The same login opens the **student app** or **parent (guardian) view** on `/signin` → **Student & parent** (mobile + DOB). Parent APIs accept **`student`** role for the user’s own **`profile_id`** (that student only).
+- **Optional legacy:** Separate **`users.role = parent`** (email + password via **Staff** tab) with **`parent_student_links`** for multiple children — student detail → **Parent access** tab.
+- Linked-child APIs: legacy parents need an **active link** per child; student-log-in guardians are scoped to **self** only.
+- Server resolves parent from **session email** + org; validates **`studentid`** against links — never trusts client user ids.
+- Notices: same feed as students (**`all`** + **`student`** audience). Fees: **read-only** active **`student_fees`** lines + profile plan; no payments.
+- Exam **results**: **`Results Published`** series only (same as student results API rules).
 
 ### Public
 
@@ -113,17 +131,19 @@ Routes: `school-hub/src/App.tsx`.
 
 | Feature | Admin | Staff | Student | Parent |
 |---------|-------|-------|---------|--------|
-| School dashboard | ✅ | ✅ | ❌ | ❌ |
+| School dashboard | ✅ | ✅ | ❌ | ✅ linked children |
 | All students | ✅ | Own classes only | ❌ | ❌ |
 | Staff management | ✅ | ❌ | ❌ | ❌ |
 | Classes / terms / calendar | ✅ | ❌ | ❌ | ❌ |
-| Timetable & substitutes | ✅ | Own schedule | ❌ | ❌ |
-| Attendance | ✅ school-wide | ✅ own classes | ❌ | ❌ |
-| Homework | ✅ overview | ✅ assign | ⚠️ placeholder | ❌ |
+| Timetable & substitutes | ✅ | Own schedule | Own class | ✅ linked child |
+| Attendance | ✅ school-wide | ✅ own classes | ❌ | ✅ read-only linked child |
+| Homework | ✅ overview | ✅ assign | ✅ by date | ✅ read-only linked child |
+| Exam results | ✅ publish | ✅ entry | ✅ published | ✅ published linked child |
 | Grades | ❌ | ✅ URL only | ❌ | ❌ |
 | Documents | ❌ | ✅ URL only | ❌ | ❌ |
 | Reports / class config | ✅ URL only | ❌ | ❌ | ❌ |
 | Settings | ✅ | ❌ | ❌ | ❌ |
+| Fees (read-only) | ✅ config | ❌ | ❌ | ✅ profile + class config |
 
 ---
 
@@ -135,6 +155,25 @@ Routes: `school-hub/src/App.tsx`.
 | **Who** | Admin / Staff / Student / Public |
 | **Purpose** | What the screen is for |
 | **Rules** | Business logic, constraints, and edge cases |
+
+---
+
+## Dashboard intelligence rules (admin + staff)
+
+Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use **organization timezone** (`organizations.settings.timezone`, default `Asia/Kolkata`).
+
+| Rule | Value |
+|------|--------|
+| Low attendance threshold | **&lt; 85%** over **30 calendar days** |
+| Attendance rate denominator | **Recorded** student days only: present + absent + late |
+| Minimum recorded days | **5** — below this, student is **not** flagged (admin shows insufficient-data count) |
+| Present statuses | `present`, `ref_att_stat_001` |
+| Absent statuses | `absent`, `ref_att_stat_002` |
+| Academic risk | Latest **`Results Published`** exam series; weak if overall **&lt; 40%** **or** any **Present** subject below passing marks (`ExamResultsCalculator`) |
+| Staff absent today | **`staff_leaves.status = approved`** overlapping org-local today |
+| Class attendance complete | Every eligible enrolled student has **`attendanceid`** for that date (bulk attendance workflow) |
+| Teacher marks pending | Register **`Draft`** only |
+| Homework follow-up | `homework_assignments.status = assigned`, due ≤ today or (no due date and assigned ≤ today − 7 days) |
 
 ---
 
@@ -176,8 +215,9 @@ Routes: `school-hub/src/App.tsx`.
 - **Who:** Admin, admin_staff (school); platform super admin (`users.isfactory = true`).
 - **Purpose:** School overview for org admins; super admins are sent to the platform registry.
 - **Rules:**
-  - **School admin:** `GetAdminDashboardPage` — students, staff, classes today, attendance, recent activity for the signed-in **organization only**.
+  - **School admin:** `GetAdminDashboardPage` — org-scoped overview (see **Dashboard intelligence rules** below). Existing fields preserved: total students/staff, classes today, today’s attendance rate, recent activity. API resolves org from signed-in **email** and stored **organization id**; if stats fail, sign out and sign in again as admin (toast shows the server message).
   - **Super admin (`isfactory`):** Sidebar shows **only** **Registered schools** → **`/admin/platform`**. No other admin nav items. Direct URLs to other `/admin/*` routes redirect to **`/admin/platform`**. Onboarding is skipped. Session stores **`isfactory`** / **`isFactory`**; **`GetSuperAdminFlag`** refreshes the flag on login and admin sidebar load.
+  - **Widgets (school admin):** Absent students today; staff on **approved** leave today; upcoming **published** exam sessions; low attendance list; academically weak list (latest **Results Published** series); important notices; count of **Draft** exam mark registers. No fee KPIs on this screen.
 
 ### `/admin/platform`
 - **Who:** Platform super admin only (`users.isfactory = true` in session).
@@ -198,6 +238,7 @@ Routes: `school-hub/src/App.tsx`.
   - Flow order: welcome → **staff** (roles, departments, leave types + optional add staff) → academic structure → teaching setup → grading → finish.
   - Reference chips can be added; suggested/added chips are not shown as removable clutter on wrong steps.
   - Staff roles/departments belong on the staff step, not the grading step.
+  - **Terms step:** Term names are **unique per academic year** (e.g. one **Term 1** per year). Changing the academic year suggests **Term 1** again for the new year; duplicate name + year is blocked. Lists existing terms for the selected year.
 
 ### `/admin/terms` (redirect)
 - **URL:** `/admin/terms` redirects to **`/admin/settings?tab=references&ref=terms`**.
@@ -222,16 +263,19 @@ Routes: `school-hub/src/App.tsx`.
 - **Who:** Admin
 - **Purpose:** Bell schedule / period times per grade; grade subjects and staff-by-class.
 - **Rules:**
+  - Admin picks **academic year** and **term** first. Every bell period row is stored for **organization + academic year + term + grade** (not shared across years or terms).
+  - Grade subjects in step 1 are saved per year/term on grade metadata (`subjectIdsByScope`); legacy global `subjectIds` is still read as fallback.
   - **Step 1:** Select subjects for the grade and **Save grade subjects** (stored on grade metadata; synced to all classes in that grade).
   - **Step 2:** After subjects are saved, **Staff by class** shows one card per class; each saved subject has a **Select staff** dropdown (same layout as before). Empty selections are filled automatically from staff who teach that subject (class homeroom preferred when they match); admins can change any dropdown before **Save all classes** or per-class **Save**. Classes are matched to the grade by reference id or name (e.g. UKG stored as id or label on `/admin/classes`).
   - Staff dropdown prefers teachers who have that subject on their staff profile; falls back to all active staff if none match.
   - **Step 3:** Bell times / period quick setup below staff assignment.
-  - Periods include teaching slots and break/lunch rows. Admin timetable grid rows follow grade bell schedule when class has a grade.
+  - Periods include teaching slots and break/lunch rows. Admin timetable grid rows follow the bell schedule for the class’s grade, academic year, and term.
 
 ### `/admin/class-config`
 - **Who:** Admin
 - **Nav:** URL only (not in sidebar).
 - **Purpose:** Class-level configuration (fees, documents).
+- **Rules:** Fee **Assign to students** creates one **`student_fees`** row per current enrollment in that class (`GenerateForClass`); skips duplicate active title+year+term. Config **Archive** is soft delete (`is_active`).
 
 ### `/admin/settings`
 - **Who:** Admin
@@ -249,26 +293,69 @@ Routes: `school-hub/src/App.tsx`.
 
 ## Admin — people & classes
 
-### `/admin/students`, `/admin/students/:id`
+### `/admin/students`, `/admin/students/:id/:tab`
 - **Who:** Admin
 - **Purpose:** Student roster and profile (enrollment, history).
 - **Rules:**
-  - Student list and edit are separate views: selecting a row (or **Edit**) hides the list and shows only the full tabbed edit form (basic, academic, parents, address, medical, transport, fee, docs). **Back to students** returns to the list. The roster **Name** column is plain text (no colored initial circle).
+  - **Edit** opens `/admin/students/{studentId}/{tab}` (bookmarkable tabs: `basic`, `academic`, `parents`, `address`, `medical`, `transport`, `fees`, `documents`, `history`). `/admin/students/{id}` redirects to `…/basic`. **Fees** and **Documents** have **no year/term picker** on edit — **all** ledger rows and document statuses load for that student (fees show year, term, class columns); **Add fee** / **From class template** use **current enrollment** only; **Mark paid** / **Record payment** on a row sets `paid_amount` (status auto: paid / partial / unpaid / overdue). **Documents:** active rules for the student’s current class/grade (all terms); per-student status **pending** / **issued** / **collected** / **not required**. **History** is read-only enrollments, transfers, promotions. **Back to students** returns to the list.
   - Enrollment is per academic year; history is not overwritten on promotion.
   - Add student requires phone + date of birth (DOB is student login password).
   - Roster **class / year** column reflects the student’s **current enrollment**, resolved from the linked **class** record (not stale copied names on the enrollment row alone).
-  - **Tabs:** **Students** (roster with year/class filters) and **Promotion history** (org-wide `student_promotions` with link to run promote and open student detail).
-  - Saving the student **profile** does not change class or academic year; placement updates only through enrollment APIs (promote / transfer).
+  - **Tabs:** **Students** (roster with year/class filters), **Fees** (same org-wide ledger as `/admin/fees`), **Promotion history**, **Transfer history**.
+  - Saving the student **profile** does not change class or academic year; placement updates only through enrollment APIs (promote / transfer / **re-admission**).
+  - **Re-admission:** `POST …/StudentEnrollment/ReEnrollStudent` for students with status **transferred** or **inactive** and no current enrollment (reuse same student id and admission number).
+
+### `/admin/fees`
+- **Who:** Admin, admin_staff
+- **Purpose:** Organization-wide **student_fees** ledger (read, filter, archive).
+- **Rules:**
+  - Filter by **academic year**, **term**, and **class**; search student/title/class. **Class** list appears after **academic year** is chosen (narrowed further when a term is chosen).
+  - **Create fees** button opens a dialog: **academic year** required; **term**, **class**, and **student** optional. Scope summary updates live. Creates one row per enrolled student via `GenerateForClass` (or single `Save` when a student is chosen). Optional **Load from class config**.
+  - **Archive** soft-deactivates a row (`is_active = false`). Create/edit per student under **Students → Edit → Fees**; bulk from **Class config**.
 
 ### `/admin/promotion`
 - **Who:** Admin, admin_staff
-- **Purpose:** **Promote** (bulk, new year/class) and **Transfer** (one student, same year, new class).
+- **Purpose:** **Promote** (bulk, new year/class) and **Transfer** (one student, same year, new class). **To academic year** and **To class** dropdowns include an **Add** footer (new year name; grade + section for class) so targets can be created without leaving the page. Class create still requires an **active term** for that year; full class setup (room, teachers) stays on **Classes**.
+- **Data rule:** PostgreSQL enforces **at most one** `student_enrollments` row with `is_current = true` per `(organization_id, student_id)` (partial unique index). Historical rows stay `is_current = false`.
 - **Rules:**
   - **Promote:** Pick **From class** to load current enrollments (matches class id, or same class name + academic year when duplicate class rows exist). Section labels may be reference ids or names — both are accepted.
-  - **Promote:** … new enrollment’s **academic year** comes from the selected **To academic year** (resolved to reference storage), not only the target class row.
-  - **Transfer:** Pick student, target class, roll, reason, effective date → closes the prior enrollment and creates a new current enrollment from the **target class** (including that class’s academic year); writes `student_transfers`.
+  - **Source match:** Bulk promote only closes a row that is still **current** and matches **organization**, **source class**, **source academic year** (reference id or display name), and **from section** when provided (empty = whole class).
+  - **Promote and repeat:** New enrollment **academic year** always comes from the selected **To academic year** (resolved via reference values), with class row year as fallback only if the request omits a resolvable label.
+  - **Repeat:** Same student id and admission number; new enrollment in the **to** academic year, usually the same class placement as the closed row.
+  - **In-school transfer** (`TransferStudent`, Transfer tab): Same `students.id` and admission number. Close prior current enrollment, create one new current enrollment, sync placement pointer, write `student_transfers`. Student stays **`is_active`**. This is **not** bulk promote **transfer out**.
+  - **Transfer out of school** (bulk promote outcome `transfer_out`): Close current enrollment only (no new current enrollment). Clear placement pointers on `students` (`current_semester_type` set to **NULL**, not empty). Set `students.status` to **`transferred`**, keep **`is_active = true`** for future re-admission. Writes `student_promotions` / academic history only — **no** `student_transfers` row. Promotion history stores **NULL** target class ids when there is no destination (not empty strings).
+  - **Left school** (bulk promote outcome `left_school`): Close current enrollment only. Clear placement pointers. Set **`is_active = false`** and `students.status` to **`inactive`**. Historical enrollments, exams, and academic history remain.
   - If no active enrollment matches the source class, promotion **fails** with an error (no silent no-op).
   - History visible on `/admin/students/:id` (Promotions / Transfers tabs).
+
+### Student lifecycle (implemented behavior)
+- **Admission:** `CreateStudentWithEnrollment` creates `students` + one **current** enrollment; syncs placement pointer.
+- **Promote / repeat:** Bulk `PromoteStudents` closes matched **current** row, optionally creates new current enrollment (promote/repeat only).
+- **In-school transfer:** `TransferStudent` closes current row, creates new current enrollment, writes `student_transfers` (not bulk transfer out).
+- **Transfer out / left school:** Close current only; clear placement; status **`transferred`** (out) or **`inactive`** (left); **zero** current enrollments.
+- **Re-admission:** `ReEnrollStudent` on eligible status, no current row; reuses **`students.id`** and admission number.
+- **Integrity:** At most one `is_current = true` per student per org (partial unique index + transactional workflow).
+- **Automated checks:** PostgreSQL integration suite tagged **`Lifecycle`** (`StudentLifecycleEndToEndIntegrationTests`) uses `LC6-` prefixed data and cleans up after each run. Requires `CAMPUSZA_INTEGRATION_POSTGRES` or dev `appsettings` connection.
+
+### Enrollment tenant isolation (Phase 5)
+- **Organization:** All enrollment, promotion, transfer, and academic-history APIs resolve **organization from authenticated session** (`RequireTrustedAsync`). Client-supplied organization id must match session or signed-in email; it is **not** accepted alone.
+- **Reads:** Enrollment and history queries always filter `organization_id`. Parent role may read enrollment/promotion/history only for **actively linked** students. Students may read only **their own** profile-linked id.
+- **Writes:** Mutations verify student, enrollment, and class belong to the resolved org. Lifecycle changes run in a **single DB transaction** with per-student **`pg_advisory_xact_lock`** (promote, transfer, re-admission) plus the **one-current-enrollment** unique index.
+- **Direct insert:** Public `StudentEnrollmentService.Insert` is **blocked**; use admission / promote / transfer / re-enroll APIs only.
+
+### Re-admission (`ReEnrollStudent` API)
+- **Who:** Admin, admin_staff (same org as student; via enrollment API).
+- **Purpose:** Bring back a student who **transferred out** or **left school** without creating a new permanent identity.
+- **Rules:**
+  - Reuses existing **`students.id`** and **admission number** (`student_id`); system does not assign a new admission number.
+  - Student must belong to the requesting **organization**.
+  - Student must have **no** current `student_enrollments` row (`is_current = true`).
+  - Eligible lifecycle status only: **`transferred`** (transfer out) or **`inactive`** (left school).
+  - On success: set **`students.status`** to **`active`**, **`is_active = true`**, create one new **current** enrollment (year, class, section, roll), sync placement pointer, preserve all prior enrollment and academic history.
+  - **Rejected** if the student already has a current enrollment or is not in an eligible status.
+  - Audit: new enrollment **`created_by` / `created_at`**; **`student_promotions`** row with existing type **`promoted`** and notes prefixed **Re-admission** (no new promotion_type). Optional **`reenrolledby`** and notes on the request.
+  - Entire operation is **transactional** (rolls back on failure; respects one-current-enrollment index).
+  - UI: call API from admin student workflows when built; no dedicated re-admission screen required in this phase.
 
 ### `/admin/staff`
 - **Who:** Admin
@@ -415,8 +502,14 @@ Routes: `school-hub/src/App.tsx`.
 
 ### `/staff` — Dashboard
 - **Who:** Staff
-- **Purpose:** Today’s classes, counts, next class.
-- **Rules:** Based on staff’s assigned classes and today’s timetable template.
+- **Purpose:** Today’s schedule plus **pending work**: attendance completion, homework follow-up, draft marks entry, students needing attention, leave status.
+- **Rules:**
+  - **Attendance marked** = classes with a timetable today where **every** currently enrolled student has a saved attendance row for org-local today (same rule as `/staff/classes` attendance).
+  - **Attendance pending** lists classes not yet complete; links to `/staff/classes?classId=&tab=attendance`.
+  - **Homework follow-up due** — active assignments with due date on or before today (or no due date and assigned ≥ 7 days ago); status `assigned`. UI label **Homework follow-up due** (not submission review).
+  - **Marks entry pending** — `exam_class_mark_registers.marks_status = Draft` only (**Submitted** = awaiting admin approval, not teacher entry).
+  - **Students needing attention** — union of shared low-attendance and academic-risk rules, scoped to staff assigned classes.
+  - **Apply for leave** — staff may submit **pending** leave only (`StaffLeave/Save`); server forces own staff id and blocks approve/reject for non-admins.
 
 ### `/staff/classes`
 - **Who:** Staff
@@ -487,13 +580,28 @@ Routes: `school-hub/src/App.tsx`.
 
 ## Student
 
-**Portal status:** Student login via `/signin` → **Student** tab (mobile + DOB). Sidebar routes below.
+**Portal status:** Student login via `/signin` → **Student** tab (mobile + DOB). Sidebar/bottom nav routes below.
 
 **Shell branding:** On all student screens (mobile top bar and lg+ sidebar), the app shows the **school name** and **school logo** from organization settings (`logo_asset_id` or legacy `logo_url`), not the Campusza product mark. If the org has no name configured, the Campusza fallback is shown until branding loads or when name is missing. When **`brand_primary_color`** is set, student UI uses it as the primary theme color.
 
-### `/signin` (student tab)
-- **Who:** Student
-- **Rules:** Mobile number (10 digits) + **date of birth** as password. API: `User/LoginWithMobile`. Redirect to `/student/homework`.
+### `/signin` (Student & parent)
+- **Who:** Student and guardians (same credentials)
+- **Rules:** Mobile number + **date of birth** as password. API: `User/LoginWithMobile`. After sign-in, choose **Student app** or **Parent (guardian) view** (or deep-link to `/student` / `/parent`). **Staff** tab remains email + password (includes legacy parent email accounts → `/parent`).
+
+### `/student` (learning dashboard)
+- **Who:** Student (signed in with mobile + DOB)
+- **Nav:** **Home** (bottom nav + lg sidebar)
+- **Purpose:** Mobile-first **Student Learning Dashboard** — daily classes, homework follow-up, attendance, published results, notices, calendar highlights.
+- **Rules:**
+  - Single API: **`GetStudentDashboardPage`** (`email` + org from session; **`studentid`** must match user **`profile_id`** or is ignored server-side).
+  - **Attendance %** uses **`DashboardAttendanceRiskRules`** from enrollment join/admission date through org-local today (same formula as admin/parent dashboards; not a separate metric).
+  - **Homework pending** uses **`DashboardInsightService.GetHomeworkFollowUpCountAsync`** for the student’s current class; list shows assigned titles and due dates only (**no submission status** — submission workflow not in app).
+  - **Results** only from exam series in **Results Published** status via **`GetStudentResults`**.
+  - **Timetable** slice from **`GetStudentTimetablePage`** for org-local today (period, subject, teacher, room, slot status).
+  - **Notices** count = up to 5 visible **`student` + `all`** notices (not unread/read tracking).
+  - **Calendar events** = upcoming non-open **day overrides** from the notifications/calendar bundle (next 45 days).
+  - Widgets link to existing routes (`/student/timetable`, `/student/homework`, `/student/exam-results`, `/student/exams`, `/student/notifications`, `/student/profile`).
+  - **Unavailable on dashboard:** letter grades (not in results API), unread notification badges, homework submission state, achievements/certificates (P2).
 
 ### `/student/homework`
 - **Who:** Student (signed in with mobile + DOB)
@@ -518,7 +626,7 @@ Routes: `school-hub/src/App.tsx`.
 - **Purpose:** Class weekly timetable and daily periods table.
 - **Rules:**
   - Date picker loads effective schedule for that day (`GetStudentTimetablePage`).
-  - Shows subject, teacher, room; substitute/leave badges when applicable.
+  - Shows subject, teacher, **room name** (resolves `staff_schedules.room` → `school_rooms.name`; not raw room id); substitute/leave badges when applicable.
   - Weekly grid highlights the selected weekday column.
 
 ### `/student/notifications`
@@ -534,7 +642,7 @@ Routes: `school-hub/src/App.tsx`.
 
 ## Parent
 
-**Portal status:** Not implemented — no routes, nav, or login in `App.tsx` / `SignIn.tsx`.
+**Portal status:** **MVP live** — `/parent/*`, Parent tab on `/signin`, APIs under `api/campusza/Parent` and `GetParent*Page`. Link management on **`/admin/students/:id`** → **Parent access** tab.
 
 ---
 
@@ -542,11 +650,11 @@ Routes: `school-hub/src/App.tsx`.
 
 | Area | Rule |
 |------|------|
-| **Dates** | UI dates prefer **en-GB** (`formatShortDate`, `formatDateRange`, `localDateYmd`). |
+| **Student portal reads** | `GetStudentHomeworkPage`, `GetStudentTimetablePage`, `GetStudentExamTimetablePage`, **`GetStudentDashboardPage`** require session **email**; server rejects **`parent`** and **`staff`** roles (parents use **`GetParent*`** only). Students may only read their own **`studentid`** (resolved from **`users.profile_id`** on dashboard). |
 | **Replacements** | One active replacement per schedule + **date**; status `active`, `is_active` true. |
 | **Staff ID** | Page APIs resolve staff via session `staffId` or email → `ResolveStaffIdAsync`. |
 | **Assets** | Org files live in **`organization_assets`** (metadata + storage key). Upload via API → store **`photo_asset_id`**, **`logo_asset_id`**, or **`document_uploads.asset_id`**. Max **25 MB**; images, PDF, common Office docs. Local disk under server **`AssetStorage/`** when S3 is off; enable **`ApplicationSettings:awss3config:iss3enabled`** for S3. Download: `GET .../OrganizationAsset/Download/{id}?organizationid=&email=`. |
-| **Migrations** | Run SQL in `campusza_server/Campusza/Database/migrations/` before using new columns (e.g. replacement subject, homework, school calendar, **organization_assets**). |
+| **Migrations** | Run SQL in `backend/Campusza/Database/migrations/` before using new columns (e.g. **`add_student_fees.sql`**, homework, school calendar, **organization_assets**). |
 | **API** | Frontend: `school-hub`; backend: `campusza_server` (.NET). Restart API after server changes. |
 | **Email** | SMTP via `Mail` (or `Email:*` / `CAMPUSZA_SMTP_*` env) in `appsettings.json`. Links use `ApplicationSettings:frontendBaseUrl` (e.g. `http://localhost:8087`). Used for staff/admin initial setup, forgot password, and password-changed notices. Students use mobile + DOB, not email reset. |
 
@@ -556,6 +664,32 @@ Routes: `school-hub/src/App.tsx`.
 
 | Date | Area | Change |
 |------|------|--------|
+| 2026-11-11 | Admin students | Student edit routes `/admin/students/:id/:tab` (fees, documents, etc.). |
+| 2026-11-11 | Admin students | Fees tab: **Mark paid** / **Record payment** updates `paid_amount` → status. |
+| 2026-11-11 | Admin students | Edit **Fees** / **Documents**: removed year/term bar; fetch all for student; add uses current enrollment. |
+| 2026-11-11 | Admin fees | `/admin/fees` **Create fees** dialog (year required; term/class/student optional); inline create removed. |
+| 2026-11-11 | Nav / fees | **Fees** under People & Students (`/admin/fees`); **Fees** tab on `/admin/students` ledger view. |
+| 2026-11-11 | Admin students | Split **Fees** and **Documents** tabs; year/term scope for ledger and document issue/collect status. |
+| 2026-11-11 | Bell schedule | Periods and grade-subject setup scoped by org, academic year, and term; timetable uses class year/term. |
+| 2026-11-11 | Admin students | Fees & docs tab: ledger first; profile fee labels collapsed optional; docs point to class config. |
+| 2026-11-11 | Student fees | `student_fees` ledger: manual **Save**, **Deactivate** (soft), **GenerateForClass** from class config; parent fee lines. |
+| 2026-11-10 | Admin students | Edit student: **History** tab (per-student enrollments, transfers, promotions); **Fees & docs** single tab. |
+| 2026-11-10 | Admin students | **Transfer history** tab on `/admin/students`; API `SelectTransfers` lists org `student_transfers`. |
+| 2026-11-10 | API / dashboard | SPA requests auto-send session **email** + **organization id**; admin dashboard resolves org from email when needed. |
+| 2026-11-10 | Admin onboarding | Term step: no duplicate term name for same academic year; auto-suggest name when year changes. |
+| 2026-11-10 | Sign-in / parent | **One login per student** (mobile + DOB): shared **Student & parent** tab; guardians use `/parent` with student session. |
+| 2026-11-10 | Admin promotion | **To year / To class** dropdown footers on `/admin/promotion`: add year and add class inline. |
+| 2026-11-11 | Lifecycle QA | PostgreSQL end-to-end lifecycle integration tests (`LC6-` fixtures); CI workflow template for integration runs. |
+| 2026-11-11 | Enrollment security | Trusted org resolution, mandatory tenant filters, parent/student read scope, lifecycle advisory locks, blocked direct enrollment insert. |
+| 2026-11-10 | Re-admission | **`ReEnrollStudent`** reuses student id/admission number; eligible **transferred** / **inactive** only; new current enrollment + audit row. |
+| 2026-11-11 | Admin promotion | Distinguished in-school **Transfer** vs bulk **transfer out** / **left school**; placement cleared and promotion history without fake target class. |
+| 2026-11-10 | Admin promotion | Promote/repeat use **to academic year** for new enrollments; source must match year/class/section; admin API sends `fromSection` when set. |
+| 2026-11-08 | Student enrollments | Partial unique index: one current enrollment per student per organization; migration `add_student_enrollments_one_current_per_student.sql`. |
+| 2026-11-02 | Student timetable | `GetStudentTimetablePage` shows school room **name** instead of room id. |
+| 2026-11-02 | Student dashboard | Learning dashboard at `/student`; `GetStudentDashboardPage`; 5-tab nav; shared attendance/homework/exam/notice rules. |
+| 2026-11-02 | Parent portal | MVP: parent login, `parent_student_links`, dashboard, attendance/homework/schedule, published results, notices, read-only fees; admin Parent access tab. |
+| 2026-11-02 | Admin dashboard | Actionable widgets (absent, leave, exams, risk lists, notices, draft marks); shared `DashboardInsightService` rules. |
+| 2026-11-02 | Staff dashboard | Pending attendance/homework/marks, attention list, leave apply; completion = all students marked. |
 | 2026-10-31 | Admin settings | General tab: brand color picker from school logo (`brand_primary_color`); student app theme uses saved color. |
 | 2026-10-31 | Admin settings | General tab: school profile + logo upload (`logo_asset_id` / organization assets). |
 | 2026-10-31 | Admin settings | References sidebar limited to onboarding/school lookups (not every DB category). |
