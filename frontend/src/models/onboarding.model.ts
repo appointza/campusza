@@ -158,9 +158,71 @@ export function countByCategory(values: ReferenceValue[]): Record<string, number
   return m;
 }
 
-export function getOnboardingStatus(values: ReferenceValue[], termCount: number): OnboardingStatus {
+/** College setup uses programmes and batches. School grades stay hidden. */
+export function collegeOnboardingSpec(spec: OnboardingCategorySpec): OnboardingCategorySpec {
+  switch (spec.category) {
+    case ReferenceValueCategory.GRADE:
+      return { ...spec, label: "Year of study", required: false, why: "A college uses a programme and a batch. School grades are not used.", suggestions: [] };
+    case ReferenceValueCategory.CLASS_SECTION:
+      return { ...spec, label: "Section", why: "A section is one group in a batch, such as A or B.", suggestions: spec.suggestions };
+    case ReferenceValueCategory.DEPARTMENT:
+      return {
+        ...spec,
+        label: "Department",
+        why: "Each programme belongs to a department.",
+        suggestions: [
+          { code: "CS", name: "Computer Science" },
+          { code: "COM", name: "Commerce" },
+          { code: "ENG", name: "English" },
+          { code: "MATH", name: "Mathematics" },
+          { code: "PHY", name: "Physics" },
+          { code: "CHE", name: "Chemistry" },
+        ],
+      };
+    case ReferenceValueCategory.ASSESSMENT:
+      return {
+        ...spec,
+        label: "Exam type",
+        why: "Internal tests and the semester exam use these names.",
+        suggestions: [
+          { code: "IA1", name: "Internal Assessment 1" },
+          { code: "IA2", name: "Internal Assessment 2" },
+          { code: "MODEL", name: "Model Exam" },
+          { code: "SEE", name: "Semester End Exam" },
+        ],
+      };
+    case ReferenceValueCategory.STAFF_ROLE:
+      return {
+        ...spec,
+        label: "Faculty role",
+        why: "Faculty, the head of department, and the class advisor.",
+        suggestions: [
+          { code: "FACULTY", name: "Faculty" },
+          { code: "HOD", name: "HOD" },
+          { code: "ADVISOR", name: "Class advisor" },
+          { code: "PRINCIPAL", name: "Principal" },
+        ],
+      };
+    case ReferenceValueCategory.SUBJECT:
+      return {
+        ...spec,
+        why: "Semester subjects, such as Programming in C, are added on the programme.",
+        suggestions: [
+          { code: "PROG_C", name: "Programming in C" },
+          { code: "ENG", name: "English" },
+          { code: "MATH", name: "Mathematics" },
+          { code: "ACC", name: "Accountancy" },
+        ],
+      };
+    default:
+      return spec;
+  }
+}
+
+export function getOnboardingStatus(values: ReferenceValue[], termCount: number, college = false): OnboardingStatus {
   const counts = countByCategory(values);
-  const missingCategories = ONBOARDING_CATEGORIES.filter((c) => {
+  const specs = college ? ONBOARDING_CATEGORIES.map(collegeOnboardingSpec) : ONBOARDING_CATEGORIES;
+  const missingCategories = specs.filter((c) => {
     if (!c.required) return false;
     return (counts[c.category] ?? 0) === 0;
   }).map((c) => c.category);

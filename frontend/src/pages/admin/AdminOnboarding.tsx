@@ -39,6 +39,7 @@ import { termMatchesAcademicYear } from "@/utils/academic-year-match";
 import type { Term } from "@/models/term.model";
 import {
   ONBOARDING_CATEGORIES,
+  collegeOnboardingSpec,
   categoryHasValues,
   countByCategory,
   getOnboardingStatus,
@@ -355,7 +356,7 @@ const AdminOnboarding = () => {
       setLoading(true);
       try {
         const { values, termList, isComplete } = await reload();
-        const status = getOnboardingStatus(values, termList.length);
+        const status = getOnboardingStatus(values, termList.length, isCollege);
         if (isComplete || status.complete) {
           onboardingService.markCompleteLocally();
           navigate("/admin", { replace: true });
@@ -374,7 +375,11 @@ const AdminOnboarding = () => {
   }, [navigate, reload, toast]);
 
   const counts = useMemo(() => countByCategory(refs), [refs]);
-  const status = useMemo(() => getOnboardingStatus(refs, terms.length), [refs, terms.length]);
+  const categories = useMemo(
+    () => (isCollege ? ONBOARDING_CATEGORIES.map(collegeOnboardingSpec) : ONBOARDING_CATEGORIES),
+    [isCollege],
+  );
+  const status = useMemo(() => getOnboardingStatus(refs, terms.length, isCollege), [refs, terms.length, isCollege]);
   const academicYears = useMemo(
     () => getReferenceValuesByCategory(refs, ReferenceValueCategory.ACADEMIC_YEAR),
     [refs]
@@ -510,7 +515,7 @@ const AdminOnboarding = () => {
   const groupReady = (groupIndex: number) => {
     const group = GROUPS[groupIndex];
     return group.categories.every((cat) => {
-      const spec = ONBOARDING_CATEGORIES.find((c) => c.category === cat);
+      const spec = categories.find((c) => c.category === cat);
       if (!spec?.required) return true;
       return categoryHasValues(counts, cat);
     });
@@ -672,7 +677,7 @@ const AdminOnboarding = () => {
   };
 
   const finish = async () => {
-    const latest = getOnboardingStatus(refs, terms.length);
+    const latest = getOnboardingStatus(refs, terms.length, isCollege);
     if (!latest.complete) {
       toast({
         title: "Setup is incomplete",
@@ -892,7 +897,7 @@ const AdminOnboarding = () => {
         {step === 0 && (
           <Card className="shadow-xl border-border/50">
             <CardHeader>
-              <CardTitle className="font-display text-2xl">Welcome — let’s set up your school</CardTitle>
+              <CardTitle className="font-display text-2xl">{isCollege ? "Set up your college" : "Welcome — let’s set up your school"}</CardTitle>
               <CardDescription>
                 Start with staff, then the lists, a room, and the first term. A class needs a room.
               </CardDescription>
@@ -913,7 +918,7 @@ const AdminOnboarding = () => {
                     </p>
                   </div>
                 </li>
-                {ONBOARDING_CATEGORIES.map((c) => {
+                {categories.map((c) => {
                   const ok = categoryHasValues(counts, c.category);
                   return (
                     <li key={c.category} className="flex gap-3 text-sm">
@@ -1001,7 +1006,7 @@ const AdminOnboarding = () => {
             </CardHeader>
             <CardContent className="space-y-6">
               {STAFF_STEP_CATEGORIES.map((cat) => {
-                const spec = ONBOARDING_CATEGORIES.find((c) => c.category === cat)!;
+                const spec = categories.find((c) => c.category === cat)!;
                 return (
                   <CategoryBlock
                     key={cat}
@@ -1138,7 +1143,7 @@ const AdminOnboarding = () => {
             </CardHeader>
             <CardContent className="space-y-4">
               {GROUPS[groupIndex].categories.map((cat) => {
-                const spec = ONBOARDING_CATEGORIES.find((c) => c.category === cat)!;
+                const spec = categories.find((c) => c.category === cat)!;
                 return (
                   <CategoryBlock
                     key={cat}
@@ -1233,10 +1238,12 @@ const AdminOnboarding = () => {
             <CardHeader>
               <CardTitle className="font-display flex items-center gap-2">
                 <Calendar className="h-5 w-5 text-primary" />
-                Create your first term
+                {isCollege ? "Year and semester" : "Create your first term"}
               </CardTitle>
               <CardDescription>
-                Example: Term 1 for this academic year. Add Term 2 and Term 3 later with the same year.
+                {isCollege
+                  ? "Name the semester, for example Odd semester 2026, and set its dates. Semester 1 of the programme uses this term."
+                  : "Example: Term 1 for this academic year. Add Term 2 and Term 3 later with the same year."}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">

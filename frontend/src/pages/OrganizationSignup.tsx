@@ -169,13 +169,8 @@ const OrganizationSignup = () => {
                   <SelectValue placeholder="Select organization type" />
                 </SelectTrigger>
                 <SelectContent className="bg-card">
-                  <SelectItem value="primary">Primary School</SelectItem>
-                  <SelectItem value="secondary">Secondary School</SelectItem>
-                  <SelectItem value="high">High School</SelectItem>
+                  <SelectItem value="school">School</SelectItem>
                   <SelectItem value="college">College</SelectItem>
-                  <SelectItem value="university">University</SelectItem>
-                  <SelectItem value="coaching">Coaching Center</SelectItem>
-                  <SelectItem value="vocational">Vocational Institute</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -251,11 +246,10 @@ const OrganizationSignup = () => {
                     <SelectValue placeholder="Select range" />
                   </SelectTrigger>
                   <SelectContent className="bg-card">
-                    <SelectItem value="1-100">1 - 100</SelectItem>
-                    <SelectItem value="101-500">101 - 500</SelectItem>
-                    <SelectItem value="501-1000">501 - 1000</SelectItem>
-                    <SelectItem value="1001-5000">1001 - 5000</SelectItem>
-                    <SelectItem value="5000+">5000+</SelectItem>
+                    <SelectItem value="1-100">1 to 100 students</SelectItem>
+                    <SelectItem value="101-500">101 to 500 students</SelectItem>
+                    <SelectItem value="501-1000">501 to 1,000 students</SelectItem>
+                    <SelectItem value="1000+">More than 1,000 students</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -422,7 +416,11 @@ const OrganizationSignup = () => {
               Register Your <span className="text-primary">Organization</span>
             </CardTitle>
             <CardDescription className="text-base">
-              Set up your school or institution on Campusza
+              {formData.organizationType === "college"
+                ? "Set up your college on Campusza"
+                : formData.organizationType === "school"
+                  ? "Set up your school on Campusza"
+                  : "Set up your school or college on Campusza"}
             </CardDescription>
           </CardHeader>
 

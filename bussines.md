@@ -260,6 +260,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
   - Staff roles/departments belong on the staff step, not the grading step.
   - **Terms step:** A school year can hold **Term 1, Term 2, and Term 3** (or more). Each name is unique in that year. Dates should cover the year and not overlap. The next year can use Term 1 again. Duplicate name + year is blocked. Lists existing terms for the selected year.
   - **Settings → References → Academic terms** lists **every** term (all years). The year column is the term’s academic year. Sidebar year does not hide terms on this screen. Dates show as **1 Jan 2017 – 13 Mar 2017**.
+  - A **college** setup says "Set up your college". It suggests departments (Computer Science, Commerce, English, Mathematics), exam types (Internal Assessment 1 and 2, Model Exam, Semester End Exam), and faculty roles (Faculty, HOD, Class advisor). School grades such as LKG and 1–10 are not offered. The last step is "Create your first programme and batch". Register says "Set up your college" after College is chosen, and the student-count list includes "More than 1,000 students".
   - **College** organizations use these same terms as Odd/Even calendar terms. A course semester (Semester 5 of the degree) is not the same as a term.
 
 ### College (`/admin/courses`, `/admin/admission-batches`, `/admin/academic-progress`)
@@ -727,6 +728,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 
 | Date | Area | Change |
 |------|------|--------|
+| 2026-11-18 | College | Setup wording uses department, programme, semester, faculty, HOD, and class advisor. School grades stay hidden. |
 | 2026-11-18 | College | Setup creates a programme, batch, and section. Exams and Add Student use that section, and its subjects. |
 | 2026-11-18 | Sidebar | The signed-in owner's name from registration is shown, such as Test Owner. |
 | 2026-11-18 | Staff | Inviting a teacher shows a spinner, then "Invite sent to" their email, or the send error. |
