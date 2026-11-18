@@ -8,9 +8,14 @@ import { localDateYmd } from "@/utils/date";
 export default function ParentTimetable() {
   const { children, studentId, loading: childLoading, selectStudent } = useParentStudent();
   const [items, setItems] = useState<{ subject: string; time: string; staffname: string }[]>([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!studentId) return;
+    if (!studentId) {
+      if (!childLoading) setLoading(false);
+      return;
+    }
+    setLoading(true);
     parentService.getTimetablePage(studentId, localDateYmd()).then((data) => {
       const raw = data as Record<string, unknown>;
       setItems(
@@ -25,8 +30,8 @@ export default function ParentTimetable() {
             })
           : [],
       );
-    });
-  }, [studentId]);
+    }).finally(() => setLoading(false));
+  }, [studentId, childLoading]);
 
   return (
     <DashboardLayout role="parent" userName="Parent">
@@ -34,7 +39,9 @@ export default function ParentTimetable() {
         <h1 className="text-xl font-bold">Today&apos;s schedule</h1>
         <ParentChildSelector children={children} value={studentId} onChange={selectStudent} loading={childLoading} />
         <ul className="space-y-3">
-          {items.length === 0 ? (
+          {loading || childLoading ? (
+            <li className="h-16 animate-pulse rounded bg-muted" />
+          ) : items.length === 0 ? (
             <li className="text-sm text-muted-foreground">No classes scheduled today.</li>
           ) : (
             items.map((item, i) => (

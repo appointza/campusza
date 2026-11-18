@@ -62,10 +62,7 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { studentEditPath } from "@/components/students/student-edit-tabs";
-import { AdminStudentsPromotionHistory } from "@/components/students/AdminStudentsPromotionHistory";
-import { AdminStudentsTransferHistory } from "@/components/students/AdminStudentsTransferHistory";
-import { StudentFeesWorkspace } from "@/components/admin/StudentFeesWorkspace";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useAdminAcademicYear } from "@/contexts/AdminAcademicYearContext";
 import { cn } from "@/lib/utils";
 import {
   Select,
@@ -175,14 +172,16 @@ function mapEnrollmentToRow(row: StudentEnrollmentWithProfile): StudentTable {
 const AdminStudents = () => {
   const { toast } = useToast();
   const navigate = useNavigate();
+  const { selectedYearId, selectedYearName, ready: yearScopeReady } =
+    useAdminAcademicYear();
   const [studentsData, setStudentsData] = useState<StudentTable[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
-  const [filterAcademicYear, setFilterAcademicYear] = useState<string>("all");
+  const [appliedSearch, setAppliedSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const pageSize = 50;
   const [filterClassId, setFilterClassId] = useState<string>("all");
-  const [studentsPageTab, setStudentsPageTab] = useState<"roster" | "promotions" | "transfers" | "fees">(
-    "roster"
-  );
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [classOptions, setClassOptions] = useState<Class[]>([]);
   const [referenceValues, setReferenceValues] = useState<ReferenceValue[]>([]);
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
@@ -210,16 +209,23 @@ const AdminStudents = () => {
   });
 
   const loadStudents = useCallback(async () => {
+    if (!yearScopeReady) return;
     setLoading(true);
     try {
-      const page = await pageService.getAdminStudentsPage();
+      const result = await pageService.getAdminStudentsPage({
+        search: appliedSearch,
+        classid: filterClassId,
+        page,
+        pagesize: pageSize,
+      });
+      setTotalCount(Number(result.totalcount ?? 0));
       setStudentsData(
-        (Array.isArray(page.rows) ? page.rows : []).map((row) =>
+        (Array.isArray(result.rows) ? result.rows : []).map((row) =>
           mapPageRow(row as Record<string, unknown>)
         )
       );
       setClassOptions(
-        (Array.isArray(page.classoptions) ? page.classoptions : []).map((row) => {
+        (Array.isArray(result.classoptions) ? result.classoptions : []).map((row) => {
           const item = row as Record<string, unknown>;
           return {
             id: String(item.id ?? ""),
@@ -230,7 +236,7 @@ const AdminStudents = () => {
           } as Class;
         })
       );
-      setReferenceValues(mapReferenceValuesFromPage(Array.isArray(page.referencevalues) ? page.referencevalues : []) as ReferenceValue[]);
+      setReferenceValues(mapReferenceValuesFromPage(Array.isArray(result.referencevalues) ? result.referencevalues : []) as ReferenceValue[]);
     } catch {
       toast({
         title: "Failed to load students",
@@ -240,12 +246,31 @@ const AdminStudents = () => {
     } finally {
       setLoading(false);
     }
-  }, [toast]);
+  }, [toast, yearScopeReady, appliedSearch, filterClassId, page]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setAppliedSearch(searchTerm.trim());
+      setPage(1);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [searchTerm]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [filterClassId, selectedYearId]);
 
   useEffect(() => {
     loadStudents();
     admissionNumberService.getSettings().then(setAdmissionSettings).catch(() => undefined);
   }, [loadStudents]);
+
+  useEffect(() => {
+    if (!selectedYearId) return;
+    setAddFormData((prev) =>
+      prev.currentAcademicYear ? prev : { ...prev, currentAcademicYear: selectedYearId }
+    );
+  }, [selectedYearId]);
 
   const academicYearOptions = useMemo(
     () => getReferenceValuesByCategory(referenceValues, ReferenceValueCategory.ACADEMIC_YEAR),
@@ -257,11 +282,9 @@ const AdminStudents = () => {
   );
 
   const classesForFilterYear = useMemo(() => {
-    if (filterAcademicYear === "all") return classOptions;
-    return classOptions.filter((c) =>
-      academicYearsMatch(c.academicYear, filterAcademicYear, referenceValues)
-    );
-  }, [classOptions, filterAcademicYear, referenceValues]);
+    if (!selectedYearId) return classOptions;
+    return classOptions.filter((c) => academicYearsMatch(c.academicYear, selectedYearId, referenceValues));
+  }, [classOptions, selectedYearId, referenceValues]);
 
   const addFormClassOptions = useMemo(() => {
     const year = addFormData.currentAcademicYear;
@@ -274,7 +297,7 @@ const AdminStudents = () => {
     if (!classesForFilterYear.some((c) => c.id === filterClassId)) {
       setFilterClassId("all");
     }
-  }, [filterAcademicYear, filterClassId, classesForFilterYear]);
+  }, [selectedYearId, filterClassId, classesForFilterYear]);
 
   useEffect(() => {
     if (!addFormData.classId || !addFormData.currentAcademicYear) return;
@@ -283,25 +306,7 @@ const AdminStudents = () => {
     }
   }, [addFormData.classId, addFormData.currentAcademicYear, addFormClassOptions]);
 
-  const filteredStudents = useMemo(() => {
-    return studentsData.filter((student) => {
-      const matchesSearch =
-        student.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        student.studentId.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        formatClassLabel(student).toLowerCase().includes(searchTerm.toLowerCase()) ||
-        formatAcademicYearLabel(student.academicYear, referenceValues)
-          .toLowerCase()
-          .includes(searchTerm.toLowerCase());
-      const matchesYear = academicYearsMatch(
-        student.academicYear,
-        filterAcademicYear,
-        referenceValues
-      );
-      const matchesClass =
-        filterClassId === "all" || student.classId === filterClassId;
-      return matchesSearch && matchesYear && matchesClass;
-    });
-  }, [studentsData, searchTerm, filterAcademicYear, filterClassId, referenceValues]);
+  const filteredStudents = studentsData;
 
   const resetAddForm = () => {
     setAddFormData({
@@ -438,7 +443,11 @@ const AdminStudents = () => {
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
             <h1 className="text-3xl font-display font-bold text-foreground">Students</h1>
-            <p className="text-muted-foreground mt-1">Manage all student records and enrollments</p>
+            <p className="text-muted-foreground mt-1">
+              {selectedYearName
+                ? `Showing students for ${selectedYearName} — change year in the sidebar.`
+                : "Select an academic year in the sidebar."}
+            </p>
           </div>
           <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
             <DialogTrigger asChild>
@@ -673,20 +682,7 @@ const AdminStudents = () => {
           </Dialog>
         </div>
 
-        <Tabs
-            value={studentsPageTab}
-            onValueChange={(v) => setStudentsPageTab(v as "roster" | "promotions" | "transfers" | "fees")}
-            className="space-y-4"
-          >
-            <TabsList>
-              <TabsTrigger value="roster">Students</TabsTrigger>
-              <TabsTrigger value="fees">Fees</TabsTrigger>
-              <TabsTrigger value="promotions">Promotion history</TabsTrigger>
-              <TabsTrigger value="transfers">Transfer history</TabsTrigger>
-            </TabsList>
-
-            <TabsContent value="roster" className="mt-0 space-y-4">
-          <div className="space-y-4">
+        <div className="space-y-4">
             <Card className="shadow-lg border-border/50">
               <CardContent className="pt-6">
                 <div className="flex flex-col sm:flex-row gap-4 flex-wrap">
@@ -699,35 +695,19 @@ const AdminStudents = () => {
                       className="pl-10"
                     />
                   </div>
-                  <Select value={filterAcademicYear} onValueChange={setFilterAcademicYear}>
-                    <SelectTrigger className="w-full sm:w-[200px]">
-                      <SelectValue placeholder="Academic year" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">All academic years</SelectItem>
-                      {academicYearOptions.map((year) => (
-                        <SelectItem key={year.id} value={year.id}>
-                          {year.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
                   <Select
                     value={filterClassId}
                     onValueChange={setFilterClassId}
-                    disabled={filterAcademicYear !== "all" && classesForFilterYear.length === 0}
+                    disabled={!yearScopeReady || (!selectedYearId && classesForFilterYear.length === 0)}
                   >
                     <SelectTrigger className="w-full sm:w-[200px]">
                       <SelectValue placeholder="Class" />
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">All classes</SelectItem>
-                      {(filterAcademicYear === "all" ? classOptions : classesForFilterYear).map((cls) => (
+                      {classesForFilterYear.map((cls) => (
                         <SelectItem key={cls.id} value={cls.id}>
                           {cls.name}
-                          {filterAcademicYear === "all" && cls.academicYear
-                            ? ` (${formatAcademicYearLabel(cls.academicYear, referenceValues)})`
-                            : ""}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -738,7 +718,7 @@ const AdminStudents = () => {
 
             <Card className="shadow-lg border-border/50">
               <CardHeader>
-                <CardTitle className="font-display">All Students ({filteredStudents.length})</CardTitle>
+                <CardTitle className="font-display">{loading ? "Students" : `Students (${totalCount})`}</CardTitle>
                 <CardDescription>Select a student to open the full edit form</CardDescription>
               </CardHeader>
               <CardContent>
@@ -758,8 +738,12 @@ const AdminStudents = () => {
                   <TableBody>
                     {loading ? (
                       <TableRow>
-                        <TableCell colSpan={8} className="text-center text-muted-foreground">
-                          Loading students...
+                        <TableCell colSpan={8} className="py-6">
+                          <div className="space-y-2">
+                            <div className="h-8 animate-pulse rounded bg-muted" />
+                            <div className="h-8 animate-pulse rounded bg-muted" />
+                            <div className="h-8 animate-pulse rounded bg-muted" />
+                          </div>
                         </TableCell>
                       </TableRow>
                     ) : filteredStudents.length === 0 ? (
@@ -833,26 +817,27 @@ const AdminStudents = () => {
                     )}
                   </TableBody>
                 </Table>
+                <div className="mt-4 flex items-center justify-between gap-3">
+                  <p className="text-sm text-muted-foreground">
+                    {loading ? "Loading students…" : totalCount === 0 ? "No students in this year" : `Page ${page} of ${Math.max(1, Math.ceil(totalCount / pageSize))}`}
+                  </p>
+                  <div className="flex gap-2">
+                    <Button variant="outline" size="sm" disabled={page <= 1 || loading} onClick={() => setPage((current) => Math.max(1, current - 1))}>
+                      Previous
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={loading || page * pageSize >= totalCount}
+                      onClick={() => setPage((current) => current + 1)}
+                    >
+                      Next
+                    </Button>
+                  </div>
+                </div>
               </CardContent>
             </Card>
-          </div>
-            </TabsContent>
-
-            <TabsContent value="fees" className="mt-0">
-              <StudentFeesWorkspace />
-            </TabsContent>
-
-            <TabsContent value="promotions" className="mt-0">
-              <AdminStudentsPromotionHistory
-                referenceValues={referenceValues}
-                active={studentsPageTab === "promotions"}
-              />
-            </TabsContent>
-
-            <TabsContent value="transfers" className="mt-0">
-              <AdminStudentsTransferHistory active={studentsPageTab === "transfers"} />
-            </TabsContent>
-          </Tabs>
+        </div>
 
         {/* Delete Confirmation Dialog */}
         <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>

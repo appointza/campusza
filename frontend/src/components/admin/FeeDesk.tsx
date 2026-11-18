@@ -34,6 +34,7 @@ export function FeeDesk({ classes, yearId }: { classes: Class[]; yearId: string 
   const [reason, setReason] = useState("");
   const [overdue, setOverdue] = useState("0");
   const [dues, setDues] = useState<FeeDue[]>([]);
+  const [duesReady, setDuesReady] = useState(false);
   const [payId, setPayId] = useState("");
   const [day, setDay] = useState("");
   const [report, setReport] = useState("");
@@ -80,8 +81,10 @@ export function FeeDesk({ classes, yearId }: { classes: Class[]; yearId: string 
 
   const loadDues = async () => {
     setBusy(true);
+    setDuesReady(false);
     try {
       setDues(await feeBillingService.dues({ academicyear: yearId, classid: classId, feehead: dueHead === "all" ? "" : dueHead, overduedays: Number(overdue) || 0 }));
+      setDuesReady(true);
     } catch (error) {
       toast({ title: "Could not load dues", description: error instanceof Error ? error.message : "", variant: "destructive" });
     } finally {
@@ -205,7 +208,11 @@ export function FeeDesk({ classes, yearId }: { classes: Class[]; yearId: string 
                 ))}
               </tbody>
             </table>
-          ) : <p className="text-sm text-muted-foreground">No dues loaded yet.</p>}
+          ) : busy ? (
+            <div className="h-16 animate-pulse rounded bg-muted" />
+          ) : duesReady ? (
+            <p className="text-sm text-muted-foreground">No fee rows</p>
+          ) : null}
         </CardContent>
       </Card>
       <Card>

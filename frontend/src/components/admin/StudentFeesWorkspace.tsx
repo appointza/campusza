@@ -46,6 +46,7 @@ export function StudentFeesWorkspace() {
   const { toast } = useToast();
   const { selectedYearId, selectedYearName, ready: yearReady } = useAdminAcademicYear();
   const [loading, setLoading] = useState(true);
+  const [classesReady, setClassesReady] = useState(false);
   const [rows, setRows] = useState<StudentFeeRecord[]>([]);
   const [search, setSearch] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
@@ -74,6 +75,7 @@ export function StudentFeesWorkspace() {
     const years = getReferenceValuesByCategory(refs, ReferenceValueCategory.ACADEMIC_YEAR);
     setAcademicYears(years.map((y) => ({ id: y.id, name: y.name })));
     setAllClasses(classes.filter((c) => c.isActive !== false));
+    setClassesReady(true);
   }, []);
 
   const loadFees = useCallback(async () => {
@@ -231,7 +233,9 @@ export function StudentFeesWorkspace() {
                   <SelectValue
                     placeholder={
                       yearSelected
-                        ? classesForScope.length
+                        ? !classesReady
+                          ? "Loading classes…"
+                          : classesForScope.length
                           ? "All classes"
                           : "No classes for this year"
                         : "Select academic year"
@@ -252,7 +256,7 @@ export function StudentFeesWorkspace() {
                   ))}
                 </SelectContent>
               </Select>
-              {yearSelected ? (
+              {yearSelected && classesReady ? (
                 <p className="text-[11px] text-muted-foreground">
                   {classesForScope.length} class{classesForScope.length === 1 ? "" : "es"}
                   {filterTermId !== "all" ? " for this term" : " in this academic year"}
@@ -289,8 +293,12 @@ export function StudentFeesWorkspace() {
             <TableBody>
               {loading ? (
                 <TableRow>
-                  <TableCell colSpan={9} className="text-center py-10 text-muted-foreground text-sm">
-                    Loading…
+                  <TableCell colSpan={9} className="py-6">
+                    <div className="space-y-2">
+                      <div className="h-8 animate-pulse rounded bg-muted" />
+                      <div className="h-8 animate-pulse rounded bg-muted" />
+                      <div className="h-8 animate-pulse rounded bg-muted" />
+                    </div>
                   </TableCell>
                 </TableRow>
               ) : filtered.length === 0 ? (
@@ -333,7 +341,7 @@ export function StudentFeesWorkspace() {
             </Table>
             <div className="flex items-center justify-between gap-3 px-4 py-3">
               <p className="text-sm text-muted-foreground">
-                {totalCount === 0 ? "No fee rows" : `Page ${page} of ${Math.max(1, Math.ceil(totalCount / pageSize))}`}
+                {loading ? "Loading fees…" : totalCount === 0 ? "No fee rows" : `Page ${page} of ${Math.max(1, Math.ceil(totalCount / pageSize))}`}
               </p>
               <div className="flex gap-2">
                 <Button variant="outline" size="sm" disabled={page <= 1 || loading} onClick={() => setPage((current) => Math.max(1, current - 1))}>

@@ -55,16 +55,21 @@ import type { Attendance, AttendanceStatus } from "@/models/attendance.model";
 import { getAttendanceStatusColor, getAttendanceStatusLabel } from "@/models/attendance.model";
 import { staffService } from "@/services/staff.service";
 import { classService } from "@/services/class.service";
-import { studentService } from "@/services/student.service";
 import { attendanceService } from "@/services/attendance.service";
 import type { Staff } from "@/models/staff.model";
 import type { Class } from "@/models/class.model";
-import type { Student } from "@/models/student.model";
 import { referenceValueService } from "@/services/reference-value.service";
 import { ReferenceValueCategory, getReferenceValuesByCategory, type ReferenceValue } from "@/models/referencevalue.model";
 import { AttendanceSchoolCalendarDialog } from "@/components/attendance/AttendanceSchoolCalendarDialog";
 import { formatDisplayDate, isPastDateYmd, localDateYmd, shiftYmd } from "@/utils/date";
 import { describeApiError } from "@/utils/api-error";
+import { useAdminAcademicYear } from "@/contexts/AdminAcademicYearContext";
+
+function isStudentVisibleForAttendance(status: string | undefined): boolean {
+  const st = (status ?? "").trim().toLowerCase();
+  if (!st) return true;
+  return st !== "inactive" && st !== "transferred" && st !== "graduated";
+}
 
 const weekData = [
   { day: "Mon", rate: 96 },
@@ -94,6 +99,12 @@ type StudentSummary = {
 
 const AdminAttendance = () => {
   const { toast } = useToast();
+  const {
+    selectedYearId,
+    selectedYearName,
+    matchesSelectedYear,
+    ready: yearScopeReady,
+  } = useAdminAcademicYear();
   const [activeTab, setActiveTab] = useState("students");
   const [selectedDate, setSelectedDate] = useState(() => localDateYmd());
   const isPastDate = isPastDateYmd(selectedDate);
@@ -111,7 +122,9 @@ const AdminAttendance = () => {
   const [selectedClass, setSelectedClass] = useState("all");
   const [staffMembers, setStaffMembers] = useState<StaffSummary[]>([]);
   const [students, setStudents] = useState<StudentSummary[]>([]);
+  const [rosterReady, setRosterReady] = useState(false);
   const [classes, setClasses] = useState<Class[]>([]);
+  const [staffIdsForYear, setStaffIdsForYear] = useState<Set<string>>(() => new Set());
   const [attendanceRecords, setAttendanceRecords] = useState<Attendance[]>([]);
   const [studentAttendanceRecords, setStudentAttendanceRecords] = useState<Attendance[]>([]);
   const [referenceValues, setReferenceValues] = useState<ReferenceValue[]>([]);
@@ -193,11 +206,27 @@ const AdminAttendance = () => {
         });
       }
 
+      if (!yearScopeReady || !selectedYearId) {
+        setAttendanceRecords([]);
+        setStaffIdsForYear(new Set());
+        setLoading(false);
+        return;
+      }
+
       try {
-        const attendance = await attendanceService.getByTypeAndDate("staff", selectedDate);
-        setAttendanceRecords(attendance);
+        const attendance = await attendanceService.getByTypeAndDate(
+          "staff",
+          selectedDate,
+          undefined,
+          selectedYearId,
+        );
+        setStaffIdsForYear(
+          new Set(attendance.map((row) => row.staffId).filter((id): id is string => Boolean(id))),
+        );
+        setAttendanceRecords(attendance.filter((row) => row.id && row.status && row.staffId));
       } catch (error) {
         setAttendanceRecords([]);
+        setStaffIdsForYear(new Set());
         toast({
           title: "Failed to load attendance",
           description: "Please try again.",
@@ -208,55 +237,89 @@ const AdminAttendance = () => {
       }
     };
 
-    loadData();
-  }, [selectedDate, toast]);
+    void loadData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- toast identity is unstable; avoid reload loops
+  }, [selectedDate, selectedYearId, yearScopeReady]);
+
+  const classesForYear = useMemo(
+    () => classes.filter((c) => matchesSelectedYear(c.academicYear)),
+    [classes, matchesSelectedYear]
+  );
 
   useEffect(() => {
+    if (!yearScopeReady || !selectedYearId) {
+      setClasses([]);
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      try {
+        const all = await classService.getAll();
+        if (!cancelled) {
+          setClasses(all.filter((c) => matchesSelectedYear(c.academicYear)));
+        }
+      } catch {
+        if (!cancelled) setClasses([]);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedYearId, yearScopeReady]);
+
+  useEffect(() => {
+    if (!yearScopeReady || !selectedYearId) {
+      setStudents([]);
+      setRosterReady(false);
+      return;
+    }
     const loadStudentData = async () => {
       setLoading(true);
       try {
-        const [classData, studentData] = await Promise.all([
-          classService.getAll(),
-          selectedClass === "all" ? studentService.getAll() : studentService.getByClass(selectedClass),
-        ]);
-        setClasses(classData);
-        setStudents(studentData.map((s: Student) => ({
-          id: s.id,
-          name: s.fullName || `${s.firstName || ""} ${s.lastName || ""}`.trim(),
-          classId: s.classId || "",
-          className: s.className || "",
-          rollNumber: s.rollNumber || 0,
-          status: s.status,
-        })));
-      } catch (error) {
+        const rows = await attendanceService.getByTypeAndDate(
+          "student",
+          selectedDate,
+          selectedClass === "all" ? undefined : selectedClass,
+          selectedYearId,
+        );
+        setStudents(
+          rows
+            .filter((row) => row.studentId)
+            .map((row) => ({
+              id: row.studentId as string,
+              name: row.studentName || "",
+              classId: row.classId || "",
+              className: row.className || "",
+              rollNumber: row.rollNumber || 0,
+              status: "active",
+            })),
+        );
+        setStudentAttendanceRecords(rows.filter((row) => row.id && row.status && row.studentId));
+      } catch {
+        setStudents([]);
+        setStudentAttendanceRecords([]);
         toast({
           title: "Failed to load students",
           description: "Please try again.",
           variant: "destructive",
         });
-      }
-
-      try {
-        const attendance = await attendanceService.getByTypeAndDate(
-          "student",
-          selectedDate,
-          selectedClass === "all" ? undefined : selectedClass
-        );
-        setStudentAttendanceRecords(attendance);
-      } catch (error) {
-        setStudentAttendanceRecords([]);
-        toast({
-          title: "Failed to load student attendance",
-          description: "Please try again.",
-          variant: "destructive",
-        });
       } finally {
         setLoading(false);
+        setRosterReady(true);
       }
     };
 
-    loadStudentData();
-  }, [selectedDate, selectedClass, toast]);
+    void loadStudentData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- matchesSelectedYear stable when year id stable; no toast dep
+  }, [selectedDate, selectedClass, selectedYearId, yearScopeReady]);
+
+  useEffect(() => {
+    if (selectedClass === "all") return;
+    if (classesForYear.length > 0 && !classesForYear.some((c) => c.id === selectedClass)) {
+      setSelectedClass("all");
+    }
+  }, [classesForYear, selectedClass]);
 
 
   const filteredStudents = students.filter(student => {
@@ -264,7 +327,7 @@ const AdminAttendance = () => {
       student.name.toLowerCase().includes(studentSearchTerm.toLowerCase()) ||
       student.className.toLowerCase().includes(studentSearchTerm.toLowerCase());
     const matchesClass = selectedClass === "all" || student.classId === selectedClass;
-    return matchesSearch && matchesClass && student.status === "active";
+    return matchesSearch && matchesClass && isStudentVisibleForAttendance(student.status);
   });
 
   const studentPresent = filteredStudents.filter(s => studentAttendance[s.id] === "present").length;
@@ -275,18 +338,25 @@ const AdminAttendance = () => {
   const totalStudents = filteredStudents.length;
   const overallRate = totalStudents > 0 ? Math.round((studentPresent / totalStudents) * 100) : 0;
 
-  // Staff attendance calculations
-  const staffPresent = Object.values(staffAttendance).filter(s => s === "present").length;
-  const staffAbsent = Object.values(staffAttendance).filter(s => s === "absent").length;
-  const staffLate = Object.values(staffAttendance).filter(s => s === "late").length;
-  const staffExcused = Object.values(staffAttendance).filter(s => s === "excused").length;
-  const staffHalfDay = Object.values(staffAttendance).filter(s => s === "half_day").length;
-  const totalStaff = staffMembers.filter(s => s.status === "active").length;
+  const activeStaffForYear = useMemo(
+    () =>
+      staffMembers.filter(
+        (s) => staffIdsForYear.has(s.id) && (s.status ?? "").toLowerCase() !== "inactive"
+      ),
+    [staffMembers, staffIdsForYear]
+  );
+
+  const staffPresent = activeStaffForYear.filter((s) => staffAttendance[s.id] === "present").length;
+  const staffAbsent = activeStaffForYear.filter((s) => staffAttendance[s.id] === "absent").length;
+  const staffLate = activeStaffForYear.filter((s) => staffAttendance[s.id] === "late").length;
+  const staffExcused = activeStaffForYear.filter((s) => staffAttendance[s.id] === "excused").length;
+  const staffHalfDay = activeStaffForYear.filter((s) => staffAttendance[s.id] === "half_day").length;
+  const totalStaff = activeStaffForYear.length;
   const staffAttendanceRate = totalStaff > 0 ? Math.round((staffPresent / totalStaff) * 100) : 0;
 
   const classAttendanceData = useMemo(() => {
     const map = new Map<string, { classId: string; className: string; present: number; absent: number; late: number; total: number }>();
-    students.filter(s => s.status === "active").forEach(student => {
+    students.filter((s) => isStudentVisibleForAttendance(s.status)).forEach((student) => {
       const key = student.classId || "unassigned";
       if (!map.has(key)) {
         map.set(key, {
@@ -309,13 +379,16 @@ const AdminAttendance = () => {
   }, [students, studentAttendance]);
 
   // Filter staff
-  const filteredStaff = staffMembers.filter(staff => {
-    const matchesSearch = 
+  const filteredStaff = staffMembers.filter((staff) => {
+    const matchesSearch =
       staff.name.toLowerCase().includes(staffSearchTerm.toLowerCase()) ||
       staff.departmentName.toLowerCase().includes(staffSearchTerm.toLowerCase()) ||
       staff.role.toLowerCase().includes(staffSearchTerm.toLowerCase());
-    const matchesDepartment = staffDepartmentFilter === "all" || staff.departmentId === staffDepartmentFilter;
-    return matchesSearch && matchesDepartment && staff.status === "active";
+    const matchesDepartment =
+      staffDepartmentFilter === "all" || staff.departmentId === staffDepartmentFilter;
+    const inYearScope = staffIdsForYear.has(staff.id);
+    const visible = (staff.status ?? "").toLowerCase() !== "inactive";
+    return matchesSearch && matchesDepartment && visible && inYearScope;
   });
 
   const departments = Array.from(new Set(staffMembers.map(s => s.departmentId)));
@@ -519,8 +592,12 @@ const AdminAttendance = () => {
         {/* Page header */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-display font-bold text-foreground">Attendance Management</h1>
-            <p className="text-muted-foreground mt-1">Monitor and manage student and staff attendance</p>
+            <h1 className="text-3xl font-display font-bold text-foreground">Attendance</h1>
+            <p className="text-muted-foreground mt-1">
+              {selectedYearName
+                ? `Students and staff for ${selectedYearName} (sidebar) — class teachers and subject teachers on classes in this year.`
+                : "Select an academic year in the sidebar."}
+            </p>
           </div>
           <div className="flex items-center gap-2">
             <Button
@@ -638,7 +715,7 @@ const AdminAttendance = () => {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All Classes</SelectItem>
-                  {classes.map((classItem) => (
+                  {classesForYear.map((classItem) => (
                     <SelectItem key={classItem.id} value={classItem.id}>
                       {classItem.name || `${classItem.grade}-${classItem.section}`}
                     </SelectItem>
@@ -768,7 +845,13 @@ const AdminAttendance = () => {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredStudents.length === 0 ? (
+                {!rosterReady ? (
+                  <TableRow>
+                    <TableCell colSpan={5} className="py-6">
+                      <div className="h-8 animate-pulse rounded bg-muted" />
+                    </TableCell>
+                  </TableRow>
+                ) : filteredStudents.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={5} className="text-center text-muted-foreground py-8">
                       No students found.

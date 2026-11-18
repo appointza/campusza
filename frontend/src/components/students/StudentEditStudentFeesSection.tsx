@@ -36,7 +36,7 @@ export function StudentEditStudentFeesSection({
 }: StudentEditStudentFeesSectionProps) {
   const { toast } = useToast();
   const placement = useStudentCurrentEnrollment(studentId, enrollment, enabled);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [rows, setRows] = useState<StudentFeeRecord[]>([]);
   const [showForm, setShowForm] = useState(false);
