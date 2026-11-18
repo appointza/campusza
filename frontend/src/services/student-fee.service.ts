@@ -46,6 +46,39 @@ class StudentFeeService {
     };
   }
 
+  public async selectPage(filters?: {
+    studentId?: string;
+    classId?: string;
+    academicYear?: string;
+    termId?: string;
+    search?: string;
+    page?: number;
+    pageSize?: number;
+  }): Promise<{ fees: StudentFeeRecord[]; totalCount: number; page: number; pageSize: number; pendingTotal: number }> {
+    const response = await apiClient.post<ActionRes<Record<string, unknown>>>(`${this.endpoint}/SelectPage`, {
+      item: {
+        organizationid: staffService.getOrganizationId(),
+        email: staffService.getSessionEmail(),
+        studentid: filters?.studentId ?? "",
+        classid: filters?.classId ?? "",
+        academicyear: filters?.academicYear ?? "",
+        termid: filters?.termId ?? "",
+        search: filters?.search ?? "",
+        page: filters?.page ?? 1,
+        pagesize: filters?.pageSize ?? 50,
+      },
+    });
+    const item = response.data.item ?? {};
+    const fees = Array.isArray(item.fees) ? item.fees.map((row) => this.mapFromServer(row as Record<string, unknown>)) : [];
+    return {
+      fees,
+      totalCount: Number(item.totalcount ?? fees.length),
+      page: Number(item.page ?? 1),
+      pageSize: Number(item.pagesize ?? 50),
+      pendingTotal: Number(item.pendingtotal ?? 0),
+    };
+  }
+
   public async select(filters?: {
     studentId?: string;
     classId?: string;
@@ -91,7 +124,7 @@ class StudentFeeService {
         currency: fee.currency ?? "INR",
         totalamount: fee.totalAmount ?? 0,
         paidamount: fee.paidAmount ?? 0,
-        duedate: fee.dueDate ? `${fee.dueDate}T00:00:00Z` : null,
+        duedate: fee.dueDate ? fee.dueDate.slice(0, 10) : null,
         notes: fee.notes ?? "",
         source: fee.source ?? "manual",
       },
@@ -138,7 +171,7 @@ class StudentFeeService {
           totalamount: payload.totalAmount,
           currency: payload.currency ?? "INR",
           feetype: payload.feeType ?? "tuition",
-          duedate: payload.dueDate ? `${payload.dueDate}T00:00:00Z` : null,
+          duedate: payload.dueDate ? payload.dueDate.slice(0, 10) : null,
           notes: payload.notes ?? "",
           classfeeconfigurationid: payload.classFeeConfigurationId ?? "",
           skipexisting: payload.skipExisting !== false,

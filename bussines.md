@@ -1,7 +1,7 @@
 # Campusza — Business rules by screen
 
 > **Living document.** When you change a feature, workflow, or validation rule, update the matching section here in the same change.  
-> Last updated: 2026-11-11
+> Last updated: 2026-11-18
 
 ---
 
@@ -20,30 +20,34 @@ Routes: `school-hub/src/App.tsx`.
 | `student` | `/student` or `/parent` (guardian view) — one login: mobile + DOB on `/signin` → **Student & parent** tab |
 | `parent` | `/parent` (legacy school-issued parent **email** on Staff tab only; multi-child links) |
 
-**Route guard:** Admin, staff, student, and **parent** app URLs require a valid **`campusza_user`** session in the browser (login stores email/role/org; no separate bearer token yet). Opening a protected URL while signed out sends you to **`/signin`** and returns you to that URL after login when the role allows it. Already signed in → **`/signin`** redirects into the app. **`/`** (marketing home) also redirects into the app when a session exists.
+**Route guard:** Admin, staff, student, and **parent** app URLs require a valid **`campusza_user`** session in the browser (login stores email/role/org; no separate bearer token yet). Opening a protected URL while signed out sends you to **`/signin`** and returns you to that URL after login when the role allows it. Already signed in → **`/signin`** redirects into the app. **`/`** (marketing home) also redirects into the app when a session exists. **Sign out** clears the signed-in user. The sidebar academic year stays in the browser. The old Analytics address (`/admin/batch-analytics` and its batch id) is not kept; it opens the dashboard, and sign-in does not return there.
 
 ### Admin (`admin` / `admin_staff`)
 
-**Sidebar** — collapsible groups (`AdminSidebarNavMenu`); active route highlighted; parent group auto-expands. **Dashboard** is a top-level link. **Settings** and **My Profile** live under the **Administration** group (same pattern as other sections).
+**Sidebar** — collapsible groups (`AdminSidebarNavMenu`); active route highlighted; parent group auto-expands. **Dashboard** is a top-level link. **Settings** and **My Profile** live under the **Administration** group (same pattern as other sections). The **Academic year** list at the top shows each year **once**, and only years that belong to the signed-in school or college.
 
 | Group | Label | Route | Notes |
 |-------|--------|--------|--------|
-| *(top)* | Dashboard | `/admin` | Overview |
-| People & Students | Students | `/admin/students` | Roster; edit at `/admin/students/:id/:tab` |
-| People & Students | Fees | `/admin/fees` | Org-wide `student_fees` by year/term/class |
-| People & Students | Staff | `/admin/staff` | |
-| People & Students | Promotion | `/admin/promotion` | Promote & transfer |
-| People & Students | Classes | `/admin/classes` | |
-| Timetable & Scheduling | School Calendar | `/admin/school-calendar` | |
-| Timetable & Scheduling | Notifications | `/admin/notifications` | Calendar + notices publish |
-| Timetable & Scheduling | Timetable | `/admin/schedule` | Leave & substitutes |
-| Timetable & Scheduling | Bell Schedule | `/admin/bell-schedule` | Grade periods |
-| **Exams** | Exam series | `/admin/exams` | Series, sessions, seating |
-| **Exams** | Exam marks | `/admin/exam-marks` | Class registers & publish |
-| Teaching & Attendance | Attendance | `/admin/attendance` | |
-| Teaching & Attendance | Homework | `/admin/homework` | |
-| Administration | Settings | `/admin/settings` | **`admin` only** |
-| Administration | My Profile | `/admin/profile` | Also in user dropdown |
+| *(top)* | Dashboard | `/admin` | Today at a glance. The sidebar year chooses which classes appear. |
+| People | Classes | `/admin/classes` | College menu says **Sections**. One group of students for the sidebar year. |
+| People | Students | `/admin/students` | Roster; edit at `/admin/students/:id/:tab` |
+| People | Staff | `/admin/staff` | |
+| People | Fees | `/admin/fees` | Org-wide `student_fees` by year/term/class |
+| People | Move students | `/admin/promotion` | **School only.** Next grade, or one student to another class. Hidden for college. |
+| **College** | Courses | `/admin/courses` | College or university only. The degree and its subjects. |
+| **College** | Batches | `/admin/admission-batches` | One course plus the year students joined. |
+| **College** | Next semester | `/admin/academic-progress` | Move a batch to the next semester. |
+| Day plan | Period times | `/admin/bell-schedule` | Set period start and end times before the timetable. |
+| Day plan | Class timetable | `/admin/schedule` | Weekly class grid, leave, and substitutes. |
+| Day plan | Holidays | `/admin/school-calendar` | Closed days and half days for a term. |
+| **Exams** | Exams | `/admin/exams` | Series, sessions, seating |
+| **Exams** | Marks | `/admin/exam-marks` | Class registers & publish |
+| Daily work | Attendance | `/admin/attendance` | |
+| Daily work | Homework | `/admin/homework` | |
+| More | Notices | `/admin/notifications` | Messages for everyone, staff, or students. |
+| More | Download | `/admin/reports` | School: one Excel file per academic year. College: one Excel file after a course duration is complete. |
+| More | Settings | `/admin/settings` | **`admin` only** |
+| More | My Profile | `/admin/profile` | Also in user dropdown |
 
 **Routes without sidebar** (direct URL / in-app links)
 
@@ -52,7 +56,6 @@ Routes: `school-hub/src/App.tsx`.
 | `/admin/onboarding` | First-time setup; auto-redirect until complete |
 | `/admin/students/:id` | Student detail |
 | `/admin/class-config` | Fees, documents, class config |
-| `/admin/reports` | Reports |
 | `/admin/rooms`, `/admin/exam-rooms`, `/admin/terms` | Redirect to **Settings → References** (`?tab=references&ref=rooms` or `ref=terms`) |
 | `/admin/exams/:seriesId` | Exam series detail — subject sessions & combined classes |
 
@@ -67,7 +70,8 @@ Routes: `school-hub/src/App.tsx`.
 | Timetable | `/staff/schedule` | |
 | Homework | `/staff/classes?tab=homework` | Same page as classes; homework tab |
 | Students | `/staff/students` |
-| Notifications | `/staff/notifications` | Calendar today + notices |
+| Exam marks | `/staff/exam-marks` | |
+| Notices | `/staff/notifications` | Calendar today + notices |
 | Profile | `/staff/profile` |
 
 **Routes without sidebar**
@@ -82,13 +86,14 @@ Routes: `school-hub/src/App.tsx`.
 
 ### Student (`student`)
 
-**Navigation:** On **desktop (lg+)**, sidebar shows **Home, Schedule, Homework, Results, Profile**. On **mobile**, **bottom tab bar** uses the same five tabs (short labels). **URL-only** (linked from dashboard): `/student/exams`, `/student/notifications`.
+**Navigation:** Desktop sidebar and the mobile bottom bar use the same items: **Home, Schedule, Homework, Exams, Results, Profile**. Notices stay on `/student/notifications`.
 
 | Label | Route |
 |-------|--------|
 | Home | `/student` |
 | Schedule | `/student/timetable` |
 | Homework | `/student/homework` |
+| Exams | `/student/exams` |
 | Results | `/student/exam-results` |
 | Profile | `/student/profile` |
 
@@ -96,17 +101,19 @@ Routes: `school-hub/src/App.tsx`.
 
 ### Parent (`parent`)
 
-**Navigation:** Mobile-first **bottom tab bar** (Home, Schedule, Homework, Results, Profile). Deep links: attendance, exams, notifications, fees.
+**Navigation:** Home, Schedule, Attendance, Homework, Fees, Results, and Profile are in the menu. Exam dates and notices stay on `/parent/exams` and `/parent/notifications`.
 
 | Label | Route |
 |-------|--------|
 | Home (dashboard) | `/parent` |
 | Schedule | `/parent/schedule` |
+| Attendance | `/parent/attendance` |
 | Homework | `/parent/homework` |
+| Fees | `/parent/fees` |
 | Results | `/parent/results` |
 | Profile | `/parent/profile` |
 
-**Also (URL / dashboard links):** `/parent/attendance`, `/parent/exams`, `/parent/notifications`, `/parent/fees`.
+**Also (URL / dashboard links):** `/parent/exams`, `/parent/notifications`.
 
 **Rules:**
 - **Default (one login per student):** Student admission creates **`users.role = student`** (mobile + DOB). The same login opens the **student app** or **parent (guardian) view** on `/signin` → **Student & parent** (mobile + DOB). Parent APIs accept **`student`** role for the user’s own **`profile_id`** (that student only).
@@ -206,6 +213,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 ### `/register`
 - **Who:** Public
 - **Purpose:** New organization signup.
+- **Rules:** Organization type has two choices: **School** and **College**. A new organization is saved as `school` or `college`.
 
 ---
 
@@ -230,15 +238,43 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 
 ## Admin — setup & onboarding
 
+### `/admin/import`
+- **Who:** Admin, admin_staff
+- **Purpose:** Add many students or staff from Excel or CSV, and download the same list.
+- **Rules:**
+  - Student columns: name, gender, date of birth (`12-04-2010`), class, section, roll no, admission no, parent name, parent phone, parent email, address. Staff columns: name, role, subjects, phone, email, joining date.
+  - A class written as `1-A`, or class `1` plus section `A`, must already exist for the sidebar year. A missing class is an error on that row. Import never creates a class.
+  - Before saving, the screen shows ready rows, rows with a problem (row number and reason), and duplicates. A duplicate is the same admission number, or the same name, date of birth, and parent phone.
+  - Save stores only the ready rows, in batches. The user can download the problem rows, fix them, and upload again.
+  - An imported student gets a random temporary password. The date of birth is never the password. Nothing is emailed or texted. The password file downloads on this computer.
+  - Export uses the same columns as the template.
+
 ### `/admin/onboarding`
 - **Who:** Admin, admin_staff
 - **Nav:** Not in sidebar; forced redirect until complete.
 - **Purpose:** First-time school setup (reference values, terms, optional staff).
 - **Rules:**
-  - Flow order: welcome → **staff** (roles, departments, leave types + optional add staff) → academic structure → teaching setup → grading → finish.
+  - Flow order: welcome → **staff** (roles, departments, leave types + optional add staff) → academic structure → teaching setup → grading → **rooms** (at least one room, such as Room 101) → terms → finish. A class cannot be saved without a room. The Add Class form can also create a room in the room list.
   - Reference chips can be added; suggested/added chips are not shown as removable clutter on wrong steps.
   - Staff roles/departments belong on the staff step, not the grading step.
-  - **Terms step:** Term names are **unique per academic year** (e.g. one **Term 1** per year). Changing the academic year suggests **Term 1** again for the new year; duplicate name + year is blocked. Lists existing terms for the selected year.
+  - **Terms step:** A school year can hold **Term 1, Term 2, and Term 3** (or more). Each name is unique in that year. Dates should cover the year and not overlap. The next year can use Term 1 again. Duplicate name + year is blocked. Lists existing terms for the selected year.
+  - **Settings → References → Academic terms** lists **every** term (all years). The year column is the term’s academic year. Sidebar year does not hide terms on this screen. Dates show as **1 Jan 2017 – 13 Mar 2017**.
+  - **College** organizations use these same terms as Odd/Even calendar terms. A course semester (Semester 5 of the degree) is not the same as a term.
+
+### College (`/admin/courses`, `/admin/admission-batches`, `/admin/academic-progress`)
+- **Who:** Admin, admin_staff, when the organization type is **college** or **university**.
+- **School:** These screens and the College sidebar group stay hidden. School classes, grades, terms, attendance, homework, and fees are unchanged.
+- **Purpose:** Run several admission batches on one shared academic calendar.
+- **Rules:**
+  - A course is 3 years (6 semesters) or 4 years (8 semesters). Saving a course creates the semester list and an initial syllabus version. Old syllabus rows are not rewritten when a later version is added.
+  - Subjects belong to a course semester, not to a teacher. Each semester lists every subject already used on any course and every subject in **Settings → References → Subject**. Choosing one adds it to that semester. **Add subject** asks for a code and a name, saves it on the semester, and puts it in that shared list so another semester can choose it. A subject already on the semester is not offered again. Each subject on the semester has **Remove**. Remove takes it off that semester only. It stays in the shared list, and adding the same code again puts it back. A teacher assignment for that subject on this semester is cleared with it.
+  - An admission batch is one course plus one admission academic year. Several batches can be active in the same sidebar year. The college menu does not show a separate Analytics screen.
+  - Semester 1 is mapped to the first academic term of the admission year, then each following course semester uses the next term. Two terms per year (for example Odd and Even) live in **Settings → References → Academic terms**.
+  - The running section is a normal class (`BSC-CS · 2021 · Sem 5 · A`) for that sidebar year and term. Attendance, homework, exams, and fees keep using that class.
+  - **Promote** is an admin action while another semester remains. It completes the current semester, opens the next one, creates the same sections, and moves current students onto the new class. The old class and its attendance stay. Promoting the same semester again does not create a second copy. Each student who moves gets a promotion history row from the old section to the new section.
+  - The last semester of the course (semester 6 of a 3-year course, semester 8 of a 4-year course) shows **Complete**. There is no further semester. Complete finishes that semester, marks the batch complete, and closes the students’ current enrollment. After that the row says **Complete** and the button is gone.
+  - A student has one profile and one active course admission. Placing them in a section updates the current enrollment and leaves the previous enrollment as history. The student **History** tab lists every past semester and every promotion. Semester 1 is the admission term, so those students have an enrollment and no promotion yet. Years show by name.
+  - A teacher can be assigned to more than one section and subject. The staff profile is not copied.
 
 ### `/admin/terms` (redirect)
 - **URL:** `/admin/terms` redirects to **`/admin/settings?tab=references&ref=terms`**.
@@ -247,7 +283,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 ### `/admin/school-calendar`
 - **Who:** Admin
 - **Purpose:** Per-term calendar: closed days, half-days, weekly patterns.
-- **Rules:** Day types: `open`, `closed`, `half_day`. Used to constrain attendance and school-day logic.
+- **Rules:** Day types: `open`, `closed`, `half_day`. Used to constrain attendance and school-day logic. The term list shows **every** term, not only the sidebar year, and the year is shown by name (for example Term 1 (2026-2027)). The term that contains today opens first. Sunday closed, Saturday half day, and a dated holiday show on that term.
 
 ### `/admin/notifications`
 - **Who:** Admin, admin_staff
@@ -264,6 +300,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 - **Purpose:** Bell schedule / period times per grade; grade subjects and staff-by-class.
 - **Rules:**
   - Admin picks **academic year** and **term** first. Every bell period row is stored for **organization + academic year + term + grade** (not shared across years or terms).
+  - A **school** class of the selected year is listed for every term of that year, so Term 2 and Term 3 can have their own bell times without a second copy of the class. A **college** section stays on its own term.
   - Grade subjects in step 1 are saved per year/term on grade metadata (`subjectIdsByScope`); legacy global `subjectIds` is still read as fallback.
   - **Step 1:** Select subjects for the grade and **Save grade subjects** (stored on grade metadata; synced to all classes in that grade).
   - **Step 2:** After subjects are saved, **Staff by class** shows one card per class; each saved subject has a **Select staff** dropdown (same layout as before). Empty selections are filled automatically from staff who teach that subject (class homeroom preferred when they match); admins can change any dropdown before **Save all classes** or per-class **Save**. Classes are matched to the grade by reference id or name (e.g. UKG stored as id or label on `/admin/classes`).
@@ -286,8 +323,8 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
   - **Brand color:** click the logo preview (or use the color picker / hex field) to set **`brand_primary_color`** (`#RRGGBB`). Saved with **Save school information**. Drives **primary**, **accent**, gradients, shadows, sidebar, and **student bottom navigation** on all student routes.
   - Preview shows the next admission number (format: prefix + zero-padded number + suffix).
   - When auto-generate is on, admin/staff can leave admission no blank on add student; system assigns and increments the series.
-  - **References** tab: sidebar shows **School rooms**, **Academic terms**, and school lookup lists only (academic year, grade, section, subject, department, exam types, grade columns, staff role, leave type)—same set as onboarding. System/status lookups (gender, fee status, report type, payment mode, etc.) are not listed here even if they exist in the database. Reference rows for `room_number` and `term_status` stay hidden. **Add record** applies to the selected lookup category.
-  - **Academic structure** tab: choose an **academic year** (from References → Academic year). Shows **terms** for that year (dates, status) and **classes** grouped under each term (grade, section, teacher, enrollment). Classes in the year with no term appear in a separate warning block. Links to manage terms and `/admin/classes`. URL: `/admin/settings?tab=academic-structure&year={referenceId}`.
+  - **References** tab: sidebar shows **School rooms**, **Academic terms**, and school lookup lists only (academic year, grade, section, subject, department, exam types, grade columns, staff role, leave type)—same set as onboarding. System/status lookups (gender, fee status, report type, payment mode, etc.) are not listed here even if they exist in the database. Reference rows for `room_number` and `term_status` stay hidden. **Add record** applies to the selected lookup category. Each new lookup, including an academic year, is saved with the signed-in **organization id**. Lists load by that id, so a year created for this school or college always appears, and another organization's year does not.
+  - **Academic structure** tab: choose an **academic year** (from References → Academic year). A **school** year lists its terms (Term 1, Term 2, Term 3) and the year’s classes once. Those classes are used in every term; calendar, exams, fees, and bell times are saved for the term you pick. A **college** year still groups each section under its term. College sections with no term appear in a warning block. Links to manage terms and `/admin/classes`. URL: `/admin/settings?tab=academic-structure&year={referenceId}`.
 
 ---
 
@@ -301,17 +338,27 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
   - Enrollment is per academic year; history is not overwritten on promotion.
   - Add student requires phone + date of birth (DOB is student login password).
   - Roster **class / year** column reflects the student’s **current enrollment**, resolved from the linked **class** record (not stale copied names on the enrollment row alone).
-  - **Tabs:** **Students** (roster with year/class filters), **Fees** (same org-wide ledger as `/admin/fees`), **Promotion history**, **Transfer history**.
+  - Single **roster** view with year/class filters (no Fees / promotion / transfer tabs on this page — use **`/admin/fees`**, **`/admin/promotion`**, and student **History** tab).
+  - The list is **50 students at a time** for the sidebar academic year. Search by name, student number, or class runs on the server. **Previous** and **Next** move the page. The count is everyone who matches, including students on other pages. Address, medical notes, and photo stay on the open student.
   - Saving the student **profile** does not change class or academic year; placement updates only through enrollment APIs (promote / transfer / **re-admission**).
   - **Re-admission:** `POST …/StudentEnrollment/ReEnrollStudent` for students with status **transferred** or **inactive** and no current enrollment (reuse same student id and admission number).
 
 ### `/admin/fees`
 - **Who:** Admin, admin_staff
-- **Purpose:** Organization-wide **student_fees** ledger (read, filter, archive).
+- **Purpose:** Organization-wide **student_fees** ledger (read, filter, create).
 - **Rules:**
-  - Filter by **academic year**, **term**, and **class**; search student/title/class. **Class** list appears after **academic year** is chosen (narrowed further when a term is chosen).
+  - **Academic year** comes from the admin sidebar (no year picker on this page). Filter by **term** and **class**; search student/title/class. **Class** list appears after **academic year** is chosen (narrowed further when a term is chosen).
+  - The ledger shows **50 fee rows at a time**. Search runs on the server. **Pending** is the total for the filtered year, term, class, and search, including rows on other pages. Opening one student still loads that student's own fees.
   - **Create fees** button opens a dialog: **academic year** required; **term**, **class**, and **student** optional. Scope summary updates live. Creates one row per enrolled student via `GenerateForClass` (or single `Save` when a student is chosen). Optional **Load from class config**.
-  - **Archive** soft-deactivates a row (`is_active = false`). Create/edit per student under **Students → Edit → Fees**; bulk from **Class config**.
+  - For a **school**, the year’s classes stay available when Term 1, Term 2, or Term 3 is chosen. The fee row stores the term you picked. A **college** section is offered only for its own term.
+  - A **fee plan** is a fee head (Tuition, Transport, Admission, Exam, or Other), an amount, how often it is due (monthly, every 3 months, once a term, or once a year), due dates, and an optional late fee. Assigning the plan adds one fee row per student in that class. It does not create a class.
+  - A concession (sibling, staff child, scholarship, or other) needs a reason and is taken off before the plan is assigned.
+  - **Record payment** is on the Fees list and on the student Fees tab. It saves the amount, how it was paid (cash, UPI, cheque, bank transfer, or card), the date, and a reference. A smaller amount is a partial payment.
+  - A receipt has a running number, the school name, the student, class, roll number, parent, the fee, the amount in figures and words, the payment, and the cashier. Print A4 or A5. Reprint the same receipt. Cancel it with a reason. A cancelled receipt stays cancelled and is not edited.
+  - **Who still has to pay** filters by class and days late, downloads Excel, and records a reminder. Reminders are not texted or emailed.
+  - **Money collected** shows the day's total by payment type and by the person who recorded it.
+  - The due date is saved as the calendar day you pick.
+  - No archive on this screen (read-only ledger aside from **Create fees** and **Record payment**). Archive remains under **Students → Edit → Fees**.
 
 ### `/admin/promotion`
 - **Who:** Admin, admin_staff
@@ -386,9 +433,13 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 - **Purpose:** Classes, sections, academic year, term assignment.
 - **Rules:**
   - **Class homeroom:** Each **active class** may use a given **school room** at most once per **academic year** (e.g. Room 1 for LKG-A in 2025–26 blocks another class in **that same year**; the same room may be reused for a new year’s classes). Timetable and exams may still use the same room in other periods; this rule applies to the class **Room** field on `/admin/classes` only.
-  - **Room picker:** Homeroom choices come from **Settings → References → School rooms**. Inline **Add room** on create/edit class still allowed when the list is empty.
+  - **Room picker:** Homeroom choices come from **Settings → References → School rooms**. The room dropdown on add and edit always ends with **Add room**. Clicking it opens a name and capacity form in that same list, saves the room, and selects it.
+  - **Staff picker:** Class mentor and assistant mentor dropdowns on add and edit always end with **Add staff**. Clicking it closes the list and opens the form under that field: first name, last name, email, department, and role. Every field can be clicked. Save creates the staff member, selects them, and sends the same password-setup email as **Staff**.
+  - **Year, term, grade, and section pickers:** Academic year, grade, and section dropdowns end with **Add** and ask for a name. Term asks for a name plus start and end dates, and uses the year already chosen on the form. A name that already exists for that list is selected instead of saved again. Term dates must not end before they start. The same add action is on the edit card for academic year and term.
   - Term dropdown filters by **selected academic year** (term’s `academicyear` / name must match).
   - Empty term list usually means term is tied to a different year label (e.g. 2026–2028 vs 2026–2027).
+  - **Class cards** follow the **sidebar academic year**. A section from an earlier year stays on that year's list and appears when that year is selected. The timetable uses the same year.
+  - **School terms:** Create the class once for the year. Do not copy it for Term 1, Term 2, and Term 3. Those terms are periods inside the year.
   - **Class cards** list the same summary fields as edit: academic year, term, subject, teacher, room, student count, schedule, class mentor, assistant mentor (empty assistant shows **No Assistant Mentor**).
   - Card actions: **Edit** (inline on card, Save/Cancel) and **Delete** icon buttons; one class editable at a time (no edit dialog).
   - Roster cards are **compact** in view mode (summary line + short grid); editing expands one **full-width** row for the form (from `sm` breakpoint up; single column on small phones).
@@ -401,9 +452,10 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 - **Who:** Admin
 - **Purpose:** Class timetables, leave, substitute teachers.
 - **Rules:**
+  - **Classes on the timetable** are the same set as `/admin/classes` for the **sidebar academic year**. Earlier college semesters appear when that year is selected.
   - **Week navigator:** Column headers show **day + date** (en-GB) for the selected week.
   - **Timetable cells:** Weekly template; **substitutions** show per **date** (yellow ring + “Sub” + substitute name on that weekday’s date).
-  - **Leave:** Cannot record overlapping **pending/approved** leave for same staff and overlapping dates.
+  - **Leave:** The signed-in email identifies who is saving. An admin records leave for the staff member they choose. A staff member’s own request is saved on their staff profile. Cannot record overlapping **pending/approved** leave for the same staff and overlapping dates.
   - **Leave duration:** Replacement needed only on **actual leave days** in range, not whole week.
   - **Assign replacement:** (1) Pick **free teacher** at slot, (2) Pick **subject** from that teacher’s profile (default = scheduled subject if they teach it).
   - After assign: card removed from “needs replacement”; entry appears in **Replacement history**.
@@ -417,7 +469,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 ### `/admin/attendance`
 - **Who:** Admin
 - **Purpose:** View/manage attendance across school.
-- **Rules:** Dates formatted consistently (en-GB). School calendar enforcement planned/extend as needed.
+- **Rules:** **Academic year** from admin sidebar is sent as `academicyear` on attendance **Select**. The server uses that id (and the matching year name) to return **current students** enrolled in that year and **staff** linked to classes in that year, including people with no mark yet. Class filter lists classes for that year only. Dates formatted consistently (en-GB). School calendar enforcement planned/extend as needed. The daily register still stores each day for one class and one date. Marking, changing, or clearing a student's day updates that student's saved total (days marked, and days present including late).
 
 ### `/admin/homework`
 - **Who:** Admin
@@ -430,6 +482,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
   - **List layout:** **Cards** (default) or **List** table toggle on the series list; search filters by name, term, type, and status. Choice is remembered for the browser session.
   - **Save details** on edit keeps you on the list; **Edit grade timetable** / **Save & open timetable** opens `/admin/exams/:seriesId` for subject dates. Create flow still opens timetable after save.
   - Series dates must fall within the selected **term**; academic year must match the term.
+  - The **Term** dropdown on create and edit shows the term with its year, for example **Term 1 (2026-2027)**.
   - Lifecycle: **Draft → Scheduled → Published** (Cancel allowed with reason). **Validate** runs calendar, overlap, and session checks before Schedule/Publish.
   - **Publish** sets all non-cancelled sessions in the series to **Published** (students only see published series + published sessions).
   - Sessions support **multiple classes** on one sitting (combined exam).
@@ -488,9 +541,11 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 - **Rules:** API rejects other students’ IDs and unpublished series; totals exclude exempt subjects; absent rows do not invent marks.
 
 ### `/admin/reports`
-- **Who:** Admin
-- **Nav:** URL only (not in sidebar).
-- **Purpose:** Reports and exports.
+- **Who:** Admin, admin_staff
+- **Purpose:** Download the organization’s records as Excel.
+- **Rules:**
+  - A **school** lists each academic year. **Download Excel** saves that year: students, classes, fees, attendance (days marked and days present), homework, and published results.
+  - A **college** lists each batch, labeled like **BSC-CS · 2024–2027**. **Download Excel** is available only when that course is **complete**. The file covers the whole duration: students, semesters, fees, and published results. A course that is still running says so, and the button stays off.
 
 ### `/admin/profile`
 - **Who:** Admin
@@ -651,6 +706,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 | Area | Rule |
 |------|------|
 | **Student portal reads** | `GetStudentHomeworkPage`, `GetStudentTimetablePage`, `GetStudentExamTimetablePage`, **`GetStudentDashboardPage`** require session **email**; server rejects **`parent`** and **`staff`** roles (parents use **`GetParent*`** only). Students may only read their own **`studentid`** (resolved from **`users.profile_id`** on dashboard). |
+| **Academic year** | Sidebar **Academic year** (admin, admin staff, and staff) lists each year once for the signed-in organization. It is stored in the browser and stamped on creates and updates the same way **organization id** is. School activity (classes, terms, enrollments, fees, attendance, homework, exams, calendar, notices, leave, timetable, replacements) is saved against that year. Organization, users, reference lists, rooms, subjects, and staff/student **profiles** stay organization-level; a person’s year placement is the enrollment, not the profile. |
 | **Replacements** | One active replacement per schedule + **date**; status `active`, `is_active` true. |
 | **Staff ID** | Page APIs resolve staff via session `staffId` or email → `ResolveStaffIdAsync`. |
 | **Assets** | Org files live in **`organization_assets`** (metadata + storage key). Upload via API → store **`photo_asset_id`**, **`logo_asset_id`**, or **`document_uploads.asset_id`**. Max **25 MB**; images, PDF, common Office docs. Local disk under server **`AssetStorage/`** when S3 is off; enable **`ApplicationSettings:awss3config:iss3enabled`** for S3. Download: `GET .../OrganizationAsset/Download/{id}?organizationid=&email=`. |
@@ -664,9 +720,47 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 
 | Date | Area | Change |
 |------|------|--------|
+| 2026-11-18 | Fees | Fee plans, concessions, receipts, dues, and a daily collection report. The due date saves as the day you pick. Reminders are not sent. |
+| 2026-11-18 | Import | Students and staff can be checked, imported, and exported from Excel. A missing class is an error. Imported students get a random password, not their date of birth. |
+| 2026-11-18 | Setup | School setup asks for at least one room before the first term. |
+| 2026-11-14 | Sign out | Sign out keeps the sidebar academic year. The old Analytics address and its batch id are not kept. |
+| 2026-11-14 | Signup | Organization type offers School and College. |
+| 2026-11-14 | College | The Analytics screen is removed from the college menu and from Batches. |
+| 2026-11-14 | Download | A school downloads one Excel file per academic year. A college downloads one Excel file after a course duration is complete. |
+| 2026-11-14 | Leave | Recording leave uses the signed-in person. An admin can record it for a chosen staff member. A staff member applies on their own profile. |
+| 2026-11-14 | Scale | Student and fee lists show 50 rows at a time for the sidebar year. Analytics totals one batch in the database and loads fee lines for the open student. Attendance keeps a saved present/marked total. |
+| 2026-11-14 | Analytics | A college batch has one screen for students, attendance, and fees still to pay. |
+| 2026-11-14 | Next semester | The last semester of a course shows Complete. Promote stays only while another semester remains. |
+| 2026-11-14 | Courses | Each subject on a semester can be removed. It stays in the shared list and can be added again. |
+| 2026-11-14 | Courses | A semester can pick a subject already created, or add a new code and name that other semesters can pick later. |
+| 2026-11-14 | Classes | Add staff, room, year, term, grade, and section forms inside a dropdown can be clicked field by field. |
+| 2026-11-14 | Classes | Academic year, term, grade, and section dropdowns end with Add, so each can be created in the list. |
+| 2026-11-14 | Classes | Class mentor and assistant mentor dropdowns end with Add staff, using the same required fields as the staff page. |
+| 2026-11-14 | Classes | The room dropdown ends with Add room, so a new room can be typed and saved in the list. |
+| 2026-11-14 | Navigation | Menu labels and order use everyday words: Classes, Period times, Class timetable, Holidays, Notices. College uses Sections, Batches, and Next semester. School Move students is hidden for a college. Students see Exams. Parents see Attendance and Fees. |
+| 2026-11-14 | Exams | The exam series term dropdown shows the term name with its academic year. |
+| 2026-11-14 | School terms | One school year can hold Term 1, Term 2, and Term 3. Classes stay for the year; calendar, exams, fees, and bell times are per term. |
+| 2026-11-14 | Classes and timetable | Class cards and the timetable both follow the sidebar academic year. |
+| 2026-11-14 | Bell schedule | Bell periods are stored with academic year and term so the page can load. |
+| 2026-11-14 | Settings references | Lookups, including academic years, are saved with the organization id and listed by that id. |
+| 2026-11-14 | Sidebar | Academic year list shows each year once for the signed-in school or college. |
+| 2026-11-13 | College | Each student keeps promotion history for every semester they have already completed. |
+| 2026-11-13 | School calendar | Term list shows every term and opens the term that contains today. |
+| 2026-11-13 | Settings references | Lookup lists stay on the organization even when the organization id is not a number. |
+| 2026-11-13 | College | Courses, admission batches, and batch promotion for college and university. School screens stay on year, grade, and class. |
 | 2026-11-11 | Admin students | Student edit routes `/admin/students/:id/:tab` (fees, documents, etc.). |
 | 2026-11-11 | Admin students | Fees tab: **Mark paid** / **Record payment** updates `paid_amount` → status. |
 | 2026-11-11 | Admin students | Edit **Fees** / **Documents**: removed year/term bar; fetch all for student; add uses current enrollment. |
+| 2026-11-13 | Settings terms | Academic terms dates show as 1 Jan 2017 – 13 Mar 2017. |
+| 2026-11-13 | Settings terms | Academic terms list shows every term, not only the sidebar year. |
+| 2026-11-13 | Academic year | Every select, save, update, and delete request includes the sidebar academic year id. Lists match that id or the year name. |
+| 2026-11-13 | Academic year | Creates and updates stamp the sidebar academic year, like organization id. Attendance, homework, notices, calendar, leave, schedules, and replacements store that year. |
+| 2026-11-13 | Admin attendance | Attendance Select sends sidebar academic year id; roster (students and linked staff) comes from that year, including unmarked people. |
+| 2026-11-13 | Admin attendance | Student roster from current enrollments; stable filters (no reload loop); status not only `active`. |
+| 2026-11-13 | Admin attendance | Students/staff lists scoped by sidebar academic year. |
+| 2026-11-13 | Admin nav | Sidebar academic year scopes students, classes, fees, bell schedule. |
+| 2026-11-13 | Admin students | Removed Fees / promotion / transfer tabs; roster only on `/admin/students`. |
+| 2026-11-13 | Admin fees | Removed archive action from org-wide `/admin/fees` ledger table. |
 | 2026-11-11 | Admin fees | `/admin/fees` **Create fees** dialog (year required; term/class/student optional); inline create removed. |
 | 2026-11-11 | Nav / fees | **Fees** under People & Students (`/admin/fees`); **Fees** tab on `/admin/students` ledger view. |
 | 2026-11-11 | Admin students | Split **Fees** and **Documents** tabs; year/term scope for ledger and document issue/collect status. |

@@ -124,6 +124,8 @@ namespace Campusza
             services.AddScoped<Campusza.Services.Campusza.StudentPromotionService>();
             services.AddScoped<Campusza.Services.Campusza.StudentEnrollmentService>();
             services.AddScoped<Campusza.Services.Campusza.StudentFeeService>();
+            services.AddScoped<Campusza.Services.Campusza.FeeBillingService>();
+            services.AddSingleton<Campusza.Services.Campusza.ISchoolMessageProvider, Campusza.Services.Campusza.NoOpSchoolMessageProvider>();
             services.AddScoped<Campusza.Services.Campusza.OrganizationIdResolver>();
             services.AddScoped<Campusza.Services.Campusza.AdmissionNumberService>();
             services.AddScoped<Campusza.Services.Campusza.PageService>();

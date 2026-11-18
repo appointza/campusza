@@ -42,12 +42,25 @@ namespace Campusza.Models.Campusza
         public string termid { get; set; } = "";
         public string sourcebatchid { get; set; } = "";
         public bool includeinactive { get; set; }
+        public string search { get; set; } = "";
+        public int page { get; set; }
+        public int pagesize { get; set; }
+    }
+
+    public class StudentFeePage
+    {
+        public List<StudentFee> fees { get; set; } = new();
+        public int totalcount { get; set; }
+        public int page { get; set; }
+        public int pagesize { get; set; }
+        public decimal pendingtotal { get; set; }
     }
 
     public class StudentFeeDeactivateReq
     {
         public string id { get; set; } = "";
         public string organizationid { get; set; } = "";
+        public string academicyear { get; set; } = "";
         public string email { get; set; } = "";
     }
 

@@ -25,6 +25,66 @@ namespace Campusza.Services.Campusza
             this.requeststate = requeststate;
         }
 
+        public async Task<StudentFeePage> SelectPage(StudentFeeSelectReq req)
+        {
+            var size = req.pagesize <= 0 ? 50 : Math.Clamp(req.pagesize, 1, 100);
+            var page = req.page <= 0 ? 1 : req.page;
+            req.pagesize = size;
+            req.page = page;
+            var orgId = await organizationIdResolver.RequireTrustedAsync(req.organizationid, req.email);
+            req.organizationid = orgId;
+            using IDb db = await dbprovider.GetDb();
+            await db.Connect();
+            var rows = await SelectTransaction(db, req);
+            var totals = await FeeFilterTotals(db, req);
+            return new StudentFeePage
+            {
+                fees = rows,
+                totalcount = totals.Count,
+                page = page,
+                pagesize = size,
+                pendingtotal = totals.Pending
+            };
+        }
+
+        private async Task<(int Count, decimal Pending)> FeeFilterTotals(IDb db, StudentFeeSelectReq req)
+        {
+            var query = @"
+                SELECT COUNT(*),
+                       COALESCE(SUM(CASE WHEN LOWER(COALESCE(status, '')) = 'waived' THEN 0
+                                         ELSE GREATEST(total_amount - paid_amount, 0) END), 0)
+                FROM student_fees
+                WHERE organization_id = @organization_id";
+            if (!req.includeinactive)
+                query += " AND is_active = true";
+            if (!string.IsNullOrWhiteSpace(req.classid))
+                query += " AND class_id = @class_id";
+            if (!string.IsNullOrWhiteSpace(req.academicyear))
+                query += " AND " + AcademicYearScope.MatchSql("academic_year");
+            if (!string.IsNullOrWhiteSpace(req.termid))
+                query += " AND term_id = @term_id";
+            if (!string.IsNullOrWhiteSpace(req.search))
+                query += " AND (student_name ILIKE @search OR title ILIKE @search OR COALESCE(class_name, '') ILIKE @search)";
+            var command = db.GetCommand(query);
+            db.AddParameter(command, "organization_id", DbTypes.Types.String).Value = req.organizationid;
+            if (!string.IsNullOrWhiteSpace(req.classid))
+                db.AddParameter(command, "class_id", DbTypes.Types.String).Value = req.classid;
+            if (!string.IsNullOrWhiteSpace(req.academicyear))
+                db.AddParameter(command, "academic_year", DbTypes.Types.String).Value = req.academicyear;
+            if (!string.IsNullOrWhiteSpace(req.termid))
+                db.AddParameter(command, "term_id", DbTypes.Types.String).Value = req.termid;
+            if (!string.IsNullOrWhiteSpace(req.search))
+                db.AddParameter(command, "search", DbTypes.Types.String).Value = "%" + req.search.Trim() + "%";
+            using var reader = await db.Execute(command);
+            if (await reader.ReadAsync())
+            {
+                var count = reader[0] == DBNull.Value ? 0 : Convert.ToInt32(reader[0], CultureInfo.InvariantCulture);
+                var pending = reader[1] == DBNull.Value ? 0m : Convert.ToDecimal(reader[1], CultureInfo.InvariantCulture);
+                return (count, pending);
+            }
+            return (0, 0m);
+        }
+
         public async Task<List<StudentFee>> Select(StudentFeeSelectReq req)
         {
             var orgId = await organizationIdResolver.RequireTrustedAsync(req.organizationid, req.email);
@@ -55,13 +115,17 @@ namespace Campusza.Services.Campusza
             if (!string.IsNullOrWhiteSpace(req.classid))
                 query += " AND class_id = @class_id";
             if (!string.IsNullOrWhiteSpace(req.academicyear))
-                query += " AND academic_year = @academic_year";
+                query += " AND " + AcademicYearScope.MatchSql("academic_year");
             if (!string.IsNullOrWhiteSpace(req.termid))
                 query += " AND term_id = @term_id";
             if (!string.IsNullOrWhiteSpace(req.sourcebatchid))
                 query += " AND source_batch_id = @source_batch_id";
+            if (!string.IsNullOrWhiteSpace(req.search))
+                query += " AND (student_name ILIKE @search OR title ILIKE @search OR COALESCE(class_name, '') ILIKE @search)";
 
             query += " ORDER BY due_date DESC NULLS LAST, created_at DESC";
+            if (req.pagesize > 0)
+                query += " LIMIT @limit OFFSET @offset";
 
             var command = db.GetCommand(query);
             db.AddParameter(command, "organization_id", DbTypes.Types.String).Value = req.organizationid;
@@ -77,6 +141,15 @@ namespace Campusza.Services.Campusza
                 db.AddParameter(command, "term_id", DbTypes.Types.String).Value = req.termid;
             if (!string.IsNullOrWhiteSpace(req.sourcebatchid))
                 db.AddParameter(command, "source_batch_id", DbTypes.Types.String).Value = req.sourcebatchid;
+            if (!string.IsNullOrWhiteSpace(req.search))
+                db.AddParameter(command, "search", DbTypes.Types.String).Value = "%" + req.search.Trim() + "%";
+            if (req.pagesize > 0)
+            {
+                var size = Math.Clamp(req.pagesize, 1, 100);
+                var page = req.page <= 0 ? 1 : req.page;
+                db.AddParameter(command, "limit", DbTypes.Types.Integer).Value = size;
+                db.AddParameter(command, "offset", DbTypes.Types.Integer).Value = (page - 1) * size;
+            }
 
             using var reader = await db.Execute(command);
             while (await reader.ReadAsync())
@@ -342,7 +415,7 @@ namespace Campusza.Services.Campusza
             db.AddParameter(command, "paid_amount", DbTypes.Types.Decimal).Value = fee.paidamount;
             db.AddParameter(command, "status", DbTypes.Types.String).Value = fee.status ?? "unpaid";
             db.AddParameter(command, "due_date", DbTypes.Types.Date).Value =
-                fee.duedate.HasValue ? fee.duedate.Value : DBNull.Value;
+                FeeDate.Unspecified(fee.duedate) is DateTime due ? due : DBNull.Value;
             db.AddParameter(command, "notes", DbTypes.Types.String).Value = fee.notes ?? "";
             db.AddParameter(command, "source", DbTypes.Types.String).Value = fee.source ?? "manual";
             db.AddParameter(command, "source_batch_id", DbTypes.Types.String).Value = fee.sourcebatchid ?? "";

@@ -16,6 +16,13 @@ namespace Campusza.Controllers.Campusza
             this.studentFeeService = studentFeeService;
         }
 
+        [HttpPost("SelectPage")]
+        public async Task<ActionResult<ActionRes<CampusModels.StudentFeePage>>> SelectPage(
+            ActionReq<CampusModels.StudentFeeSelectReq> req)
+        {
+            return Ok(new ActionRes<CampusModels.StudentFeePage> { item = await studentFeeService.SelectPage(req.item) });
+        }
+
         [HttpPost("Select")]
         public async Task<ActionResult<ActionRes<List<CampusModels.StudentFee>>>> Select(
             ActionReq<CampusModels.StudentFeeSelectReq> req)

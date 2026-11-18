@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -37,15 +36,24 @@ import { academicYearsMatch, formatAcademicYearLabel } from "@/utils/academic-ye
 import type { Term } from "@/models/term.model";
 import type { Class } from "@/models/class.model";
 import { formatShortDate } from "@/utils/date";
-import { Archive, Plus, RefreshCw, Search } from "lucide-react";
+import { Plus, RefreshCw, Search } from "lucide-react";
 import { CreateStudentFeesDialog } from "@/components/admin/CreateStudentFeesDialog";
+import { FeeDesk } from "@/components/admin/FeeDesk";
+import { RecordFeePaymentDialog } from "@/components/admin/RecordFeePaymentDialog";
+import { useAdminAcademicYear } from "@/contexts/AdminAcademicYearContext";
 
 export function StudentFeesWorkspace() {
   const { toast } = useToast();
+  const { selectedYearId, selectedYearName, ready: yearReady } = useAdminAcademicYear();
   const [loading, setLoading] = useState(true);
   const [rows, setRows] = useState<StudentFeeRecord[]>([]);
   const [search, setSearch] = useState("");
-  const [filterYearId, setFilterYearId] = useState("all");
+  const [appliedSearch, setAppliedSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const [pendingTotal, setPendingTotal] = useState(0);
+  const pageSize = 50;
+  const filterYearId = selectedYearId;
   const [filterTermId, setFilterTermId] = useState("all");
   const [filterClassId, setFilterClassId] = useState("all");
   const [academicYears, setAcademicYears] = useState<{ id: string; name: string }[]>([]);
@@ -53,6 +61,7 @@ export function StudentFeesWorkspace() {
   const [allClasses, setAllClasses] = useState<Class[]>([]);
   const [referenceValues, setReferenceValues] = useState<ReferenceValue[]>([]);
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
+  const [payFeeId, setPayFeeId] = useState("");
 
   const loadMeta = useCallback(async () => {
     const [refs, classes, termList] = await Promise.all([
@@ -71,36 +80,53 @@ export function StudentFeesWorkspace() {
     setLoading(true);
     try {
       const yearName =
-        filterYearId === "all"
-          ? ""
-          : resolveReferenceValueName(referenceValues, ReferenceValueCategory.ACADEMIC_YEAR, filterYearId) ||
-            academicYears.find((y) => y.id === filterYearId)?.name ||
-            filterYearId;
-      const list = await studentFeeService.select({
-        academicYear: filterYearId === "all" ? undefined : yearName,
+        resolveReferenceValueName(referenceValues, ReferenceValueCategory.ACADEMIC_YEAR, filterYearId) ||
+        academicYears.find((y) => y.id === filterYearId)?.name ||
+        selectedYearName ||
+        filterYearId;
+      const list = await studentFeeService.selectPage({
+        academicYear: yearName || undefined,
         termId: filterTermId === "all" ? undefined : filterTermId,
         classId: filterClassId === "all" ? undefined : filterClassId,
+        search: appliedSearch,
+        page,
+        pageSize,
       });
-      setRows(list);
+      setRows(list.fees);
+      setTotalCount(list.totalCount);
+      setPendingTotal(list.pendingTotal);
     } catch {
       toast({ title: "Could not load fees", variant: "destructive" });
       setRows([]);
     } finally {
       setLoading(false);
     }
-  }, [filterYearId, filterTermId, filterClassId, referenceValues, academicYears, toast]);
+  }, [filterYearId, filterTermId, filterClassId, referenceValues, academicYears, selectedYearName, appliedSearch, page, toast]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setAppliedSearch(search.trim());
+      setPage(1);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [filterYearId, filterTermId, filterClassId]);
 
   useEffect(() => {
     void loadMeta();
   }, [loadMeta]);
 
   useEffect(() => {
-    if (referenceValues.length === 0) return;
+    if (referenceValues.length === 0 || !yearReady) return;
+    if (!filterYearId) return;
     void loadFees();
-  }, [loadFees, referenceValues.length]);
+  }, [loadFees, referenceValues.length, yearReady, filterYearId]);
 
   const termsForYear = useMemo(() => {
-    if (filterYearId === "all") return terms;
+    if (!filterYearId) return terms;
     const yearName = academicYears.find((y) => y.id === filterYearId)?.name ?? "";
     return terms.filter(
       (t) => t.academicYear === filterYearId || (yearName && t.academicYear === yearName)
@@ -112,7 +138,7 @@ export function StudentFeesWorkspace() {
     if (!termsForYear.some((t) => t.id === filterTermId)) setFilterTermId("all");
   }, [termsForYear, filterTermId]);
 
-  const yearSelected = filterYearId !== "all";
+  const yearSelected = Boolean(filterYearId);
 
   const classesForYear = useMemo(() => {
     if (!yearSelected) return [];
@@ -134,42 +160,9 @@ export function StudentFeesWorkspace() {
     }
   }, [classesForScope, filterClassId]);
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return rows;
-    return rows.filter((r) => {
-      const hay = [
-        r.studentName,
-        r.title,
-        r.className,
-        r.academicYear,
-        r.termName,
-        r.status,
-      ]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase();
-      return hay.includes(q);
-    });
-  }, [rows, search]);
+  const filtered = rows;
 
-  const totals = useMemo(() => {
-    let pending = 0;
-    filtered.forEach((r) => {
-      pending += Math.max(0, r.totalAmount - r.paidAmount);
-    });
-    return { count: filtered.length, pending };
-  }, [filtered]);
-
-  const handleDeactivate = async (id: string) => {
-    try {
-      await studentFeeService.deactivate(id);
-      toast({ title: "Fee archived" });
-      await loadFees();
-    } catch {
-      toast({ title: "Archive failed", variant: "destructive" });
-    }
-  };
+  const totals = { count: totalCount, pending: pendingTotal };
 
   return (
     <div className="space-y-4">
@@ -177,8 +170,8 @@ export function StudentFeesWorkspace() {
         <div>
           <h2 className="text-2xl font-display font-bold">Student fees</h2>
           <p className="text-sm text-muted-foreground">
-            Ledger by academic year and term. Use <strong className="font-medium">Create fees</strong> to add
-            records (year required; term and class optional).
+            Ledger for <strong className="font-medium text-foreground">{selectedYearName || "—"}</strong> (sidebar).
+            Use <strong className="font-medium">Create fees</strong> to add records.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -194,11 +187,7 @@ export function StudentFeesWorkspace() {
       </div>
 
       <Card className="border-border/50 shadow-sm">
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base font-display">Filters</CardTitle>
-          <CardDescription>Scope the ledger list (separate from the create dialog).</CardDescription>
-        </CardHeader>
-        <CardContent className="pt-0 pb-6">
+        <CardContent className="pt-6 pb-6">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-12 md:items-end">
             <div className="space-y-2 md:col-span-12 lg:col-span-5">
               <Label htmlFor="fees-search" className="text-xs font-medium text-muted-foreground">
@@ -215,23 +204,7 @@ export function StudentFeesWorkspace() {
                 />
               </div>
             </div>
-            <div className="space-y-2 md:col-span-4 lg:col-span-2">
-              <Label className="text-xs font-medium text-muted-foreground">Academic year</Label>
-              <Select value={filterYearId} onValueChange={setFilterYearId}>
-                <SelectTrigger className="h-9 w-full">
-                  <SelectValue placeholder="All years" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All years</SelectItem>
-                  {academicYears.map((y) => (
-                    <SelectItem key={y.id} value={y.id}>
-                      {y.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2 md:col-span-4 lg:col-span-2">
+            <div className="space-y-2 md:col-span-4 lg:col-span-3">
               <Label className="text-xs font-medium text-muted-foreground">Term</Label>
               <Select value={filterTermId} onValueChange={setFilterTermId}>
                 <SelectTrigger className="h-9 w-full">
@@ -310,7 +283,7 @@ export function StudentFeesWorkspace() {
                 <TableHead>Paid</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Due</TableHead>
-                <TableHead className="text-right"> </TableHead>
+                <TableHead />
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -348,26 +321,34 @@ export function StudentFeesWorkspace() {
                     <TableCell className="text-sm">
                       {row.dueDate ? formatShortDate(row.dueDate) : "—"}
                     </TableCell>
-                    <TableCell className="text-right">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="text-muted-foreground"
-                        onClick={() => void handleDeactivate(row.id)}
-                        title="Archive"
-                      >
-                        <Archive className="h-4 w-4" />
-                      </Button>
+                    <TableCell>
+                      {row.status !== "paid" && row.status !== "waived" ? (
+                        <Button type="button" size="sm" variant="outline" onClick={() => setPayFeeId(row.id)}>Record payment</Button>
+                      ) : null}
                     </TableCell>
                   </TableRow>
                 ))
               )}
             </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
+            </Table>
+            <div className="flex items-center justify-between gap-3 px-4 py-3">
+              <p className="text-sm text-muted-foreground">
+                {totalCount === 0 ? "No fee rows" : `Page ${page} of ${Math.max(1, Math.ceil(totalCount / pageSize))}`}
+              </p>
+              <div className="flex gap-2">
+                <Button variant="outline" size="sm" disabled={page <= 1 || loading} onClick={() => setPage((current) => Math.max(1, current - 1))}>
+                  Previous
+                </Button>
+                <Button variant="outline" size="sm" disabled={loading || page * pageSize >= totalCount} onClick={() => setPage((current) => current + 1)}>
+                  Next
+                </Button>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
 
+      <FeeDesk classes={classesForScope} yearId={filterYearId} />
+      <RecordFeePaymentDialog feeId={payFeeId} open={!!payFeeId} onOpenChange={(open) => !open && setPayFeeId("")} onSaved={() => void loadFees()} />
       <CreateStudentFeesDialog
         open={createDialogOpen}
         onOpenChange={setCreateDialogOpen}

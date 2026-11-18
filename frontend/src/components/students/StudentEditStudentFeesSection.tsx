@@ -17,40 +17,11 @@ import { classConfigurationService } from "@/services/class-configuration.servic
 import type { StudentFeeRecord } from "@/models/student-fee.model";
 import { getFeeStatusLabel } from "@/models/fee.model";
 import { formatShortDate } from "@/utils/date";
+import { RecordFeePaymentDialog } from "@/components/admin/RecordFeePaymentDialog";
 import type { StudentEnrollmentContext } from "@/components/students/StudentEditDialog";
 import { useStudentCurrentEnrollment } from "@/components/students/useStudentCurrentEnrollment";
 import { formatAcademicYearLabel } from "@/utils/academic-year-match";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Plus, Archive, FilePlus2, Banknote, CheckCircle2 } from "lucide-react";
-
-function feeToSavePayload(row: StudentFeeRecord, paidAmount: number) {
-  return {
-    id: row.id,
-    studentId: row.studentId,
-    studentName: row.studentName,
-    title: row.title,
-    academicYear: row.academicYear,
-    termId: row.termId,
-    termName: row.termName,
-    enrollmentId: row.enrollmentId,
-    classId: row.classId,
-    className: row.className,
-    feeType: row.feeType,
-    currency: row.currency,
-    totalAmount: row.totalAmount,
-    paidAmount,
-    dueDate: row.dueDate,
-    notes: row.notes,
-    source: row.source,
-  };
-}
+import { Plus, Archive, FilePlus2, Banknote } from "lucide-react";
 
 type StudentEditStudentFeesSectionProps = {
   studentId: string;
@@ -69,9 +40,7 @@ export function StudentEditStudentFeesSection({
   const [saving, setSaving] = useState(false);
   const [rows, setRows] = useState<StudentFeeRecord[]>([]);
   const [showForm, setShowForm] = useState(false);
-  const [payDialogRow, setPayDialogRow] = useState<StudentFeeRecord | null>(null);
-  const [payAmountInput, setPayAmountInput] = useState("");
-  const [paymentSaving, setPaymentSaving] = useState(false);
+  const [receiptFeeId, setReceiptFeeId] = useState("");
   const [draft, setDraft] = useState({
     title: "",
     totalAmount: "",
@@ -132,7 +101,7 @@ export function StudentEditStudentFeesSection({
         className: e.className,
         currency: draft.currency || "INR",
         totalAmount: total,
-        paidAmount: Number(draft.paidAmount) || 0,
+        paidAmount: 0,
         dueDate: draft.dueDate || undefined,
         notes: draft.notes,
         source: "manual",
@@ -207,33 +176,6 @@ export function StudentEditStudentFeesSection({
     }
   };
 
-  const savePaidAmount = async (row: StudentFeeRecord, paidAmount: number) => {
-    if (paidAmount < 0 || paidAmount > row.totalAmount) {
-      toast({
-        title: "Invalid paid amount",
-        description: `Enter 0 to ${row.totalAmount.toFixed(2)}.`,
-        variant: "destructive",
-      });
-      return;
-    }
-    setPaymentSaving(true);
-    try {
-      await studentFeeService.save(feeToSavePayload(row, paidAmount));
-      toast({ title: paidAmount >= row.totalAmount ? "Marked paid" : "Payment recorded" });
-      setPayDialogRow(null);
-      await load();
-    } catch {
-      toast({ title: "Could not save payment", variant: "destructive" });
-    } finally {
-      setPaymentSaving(false);
-    }
-  };
-
-  const openPayDialog = (row: StudentFeeRecord) => {
-    setPayDialogRow(row);
-    setPayAmountInput(String(row.paidAmount > 0 ? row.paidAmount : row.totalAmount));
-  };
-
   const handleDeactivate = async (id: string) => {
     try {
       await studentFeeService.deactivate(id);
@@ -301,16 +243,6 @@ export function StudentEditStudentFeesSection({
               />
             </div>
             <div>
-              <Label>Paid so far</Label>
-              <Input
-                type="number"
-                min={0}
-                step="0.01"
-                value={draft.paidAmount}
-                onChange={(e) => setDraft({ ...draft, paidAmount: e.target.value })}
-              />
-            </div>
-            <div>
               <Label>Currency</Label>
               <Input value={draft.currency} onChange={(e) => setDraft({ ...draft, currency: e.target.value })} />
             </div>
@@ -373,7 +305,7 @@ export function StudentEditStudentFeesSection({
                   <TableCell className="text-sm">
                     {formatAcademicYearLabel(row.academicYear, placement.academicYears)}
                   </TableCell>
-                  <TableCell className="text-sm">{row.termName || row.termId || "—"}</TableCell>
+                  <TableCell className="text-sm">{row.termName || "—"}</TableCell>
                   <TableCell className="text-sm">{row.className || "—"}</TableCell>
                   <TableCell className="text-sm whitespace-nowrap">
                     {row.currency} {row.totalAmount.toFixed(2)}
@@ -389,29 +321,16 @@ export function StudentEditStudentFeesSection({
                   </TableCell>
                   <TableCell className="text-right">
                     <div className="flex justify-end gap-0.5">
-                      {row.status !== "paid" && row.totalAmount > 0 ? (
-                        <>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            title="Mark paid"
-                            disabled={paymentSaving}
-                            onClick={() => void savePaidAmount(row, row.totalAmount)}
-                          >
-                            <CheckCircle2 className="h-4 w-4 text-primary" />
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            title="Record payment"
-                            disabled={paymentSaving}
-                            onClick={() => openPayDialog(row)}
-                          >
-                            <Banknote className="h-4 w-4" />
-                          </Button>
-                        </>
+                      {row.status !== "paid" && row.status !== "waived" && row.totalAmount > 0 ? (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          title="Record payment"
+                          onClick={() => setReceiptFeeId(row.id)}
+                        >
+                          <Banknote className="h-4 w-4" />
+                        </Button>
                       ) : null}
                       <Button
                         type="button"
@@ -432,48 +351,7 @@ export function StudentEditStudentFeesSection({
         </Table>
       </div>
 
-      <Dialog open={payDialogRow !== null} onOpenChange={(open) => !open && setPayDialogRow(null)}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader>
-            <DialogTitle>Record payment</DialogTitle>
-            <DialogDescription>
-              {payDialogRow
-                ? `${payDialogRow.title} — due ${payDialogRow.currency} ${payDialogRow.totalAmount.toFixed(2)}`
-                : ""}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-2 py-2">
-            <Label htmlFor="fee-paid-amount">Paid so far</Label>
-            <Input
-              id="fee-paid-amount"
-              type="number"
-              min={0}
-              step="0.01"
-              max={payDialogRow?.totalAmount ?? undefined}
-              value={payAmountInput}
-              onChange={(e) => setPayAmountInput(e.target.value)}
-            />
-            <p className="text-xs text-muted-foreground">
-              Set equal to the total amount to mark <strong className="text-foreground">paid</strong>.
-            </p>
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setPayDialogRow(null)}>
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              disabled={paymentSaving || !payDialogRow}
-              onClick={() => {
-                if (!payDialogRow) return;
-                void savePaidAmount(payDialogRow, Number(payAmountInput));
-              }}
-            >
-              {paymentSaving ? "Saving…" : "Save"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <RecordFeePaymentDialog feeId={receiptFeeId} open={!!receiptFeeId} onOpenChange={(open) => !open && setReceiptFeeId("")} onSaved={() => void load()} />
     </div>
   );
 }
