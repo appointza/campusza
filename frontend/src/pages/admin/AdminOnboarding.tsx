@@ -21,6 +21,8 @@ import { termService } from "@/services/term.service";
 import { pageService, mapReferenceValuesFromPage } from "@/services/page.service";
 import { onboardingService } from "@/services/onboarding.service";
 import { staffService } from "@/services/staff.service";
+import { schoolRoomApi } from "@/services/school-room.service";
+import type { SchoolRoom } from "@/models/school-room.model";
 import type { Staff } from "@/models/staff.model";
 import type { ReferenceValue } from "@/models/referencevalue.model";
 import {
@@ -46,6 +48,7 @@ import {
   Check,
   CheckCircle2,
   Circle,
+  DoorOpen,
   GraduationCap,
   Plus,
   Sparkles,
@@ -71,7 +74,7 @@ const GROUPS: { title: string; description: string; categories: ReferenceValueCa
   },
   {
     title: "Teaching setup",
-    description: "Subjects, departments, and rooms for staff and timetable.",
+    description: "Subjects and departments for staff and the timetable.",
     categories: [
       ReferenceValueCategory.SUBJECT,
       ReferenceValueCategory.DEPARTMENT,
@@ -84,7 +87,7 @@ const GROUPS: { title: string; description: string; categories: ReferenceValueCa
   },
 ];
 
-const STEP_COUNT = GROUPS.length + 4; // welcome + staff + groups + term + done
+const STEP_COUNT = GROUPS.length + 5; // welcome + staff + groups + rooms + term + done
 
 function suggestTermNameForYear(terms: Term[], yearRefId: string, refs: ReferenceValue[]): string {
   const forYear = terms.filter((t) => termMatchesAcademicYear(t, yearRefId, refs));
@@ -280,6 +283,8 @@ const AdminOnboarding = () => {
     description: "",
   });
   const [dismissedSuggestions, setDismissedSuggestions] = useState<Record<string, string[]>>({});
+  const [rooms, setRooms] = useState<SchoolRoom[]>([]);
+  const [roomForm, setRoomForm] = useState({ name: "", capacity: "40" });
   const [staffList, setStaffList] = useState<Staff[]>([]);
   const [staffForm, setStaffForm] = useState({
     firstName: "",
@@ -312,6 +317,11 @@ const AdminOnboarding = () => {
       setStaffList(staff);
     } catch {
       setStaffList([]);
+    }
+    try {
+      setRooms(await schoolRoomApi.select(true));
+    } catch {
+      setRooms([]);
     }
     return { values, termList, isComplete: Boolean(page.iscomplete) };
   }, []);
@@ -554,6 +564,30 @@ const AdminOnboarding = () => {
     }
   };
 
+  const saveRoom = async () => {
+    const name = roomForm.name.trim();
+    const capacity = Number(roomForm.capacity);
+    if (!name) {
+      toast({ title: "Room name is required", description: "Example: Room 101.", variant: "destructive" });
+      return;
+    }
+    if (!Number.isFinite(capacity) || capacity < 1) {
+      toast({ title: "Capacity is required", description: "Enter how many students fit in this room.", variant: "destructive" });
+      return;
+    }
+    setBusy(true);
+    try {
+      await schoolRoomApi.save({ name, capacity, isActive: true });
+      setRooms(await schoolRoomApi.select(true));
+      setRoomForm({ name: "", capacity: "40" });
+      toast({ title: "Room saved", description: name });
+    } catch {
+      toast({ title: "Could not save room", description: "Try a different room name.", variant: "destructive" });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const saveTerm = async () => {
     if (!termForm.name || !termForm.startDate || !termForm.endDate || !termForm.academicYear) {
       toast({
@@ -657,6 +691,18 @@ const AdminOnboarding = () => {
       return;
     }
     if (step === GROUPS.length + 2) {
+      if (rooms.length === 0) {
+        toast({
+          title: "Add a room",
+          description: "Each class needs a room. Add at least one before you continue.",
+          variant: "destructive",
+        });
+        return;
+      }
+      setStep(step + 1);
+      return;
+    }
+    if (step === GROUPS.length + 3) {
       if (terms.length === 0) {
         toast({
           title: "Create a term",
@@ -680,8 +726,9 @@ const AdminOnboarding = () => {
 
   const isStaffStep = step === 1;
   const groupIndex = step >= 2 && step <= GROUPS.length + 1 ? step - 2 : -1;
-  const isTermStep = step === GROUPS.length + 2;
-  const isDoneStep = step === GROUPS.length + 3;
+  const isRoomStep = step === GROUPS.length + 2;
+  const isTermStep = step === GROUPS.length + 3;
+  const isDoneStep = step === GROUPS.length + 4;
 
   return (
     <div className="min-h-screen bg-background relative overflow-hidden">
@@ -706,7 +753,7 @@ const AdminOnboarding = () => {
             <CardHeader>
               <CardTitle className="font-display text-2xl">Welcome — let’s set up your school</CardTitle>
               <CardDescription>
-                Start with staff, then the lookup lists and first term the rest of Campusza uses.
+                Start with staff, then the lists, a room, and the first term. A class needs a room.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -746,6 +793,20 @@ const AdminOnboarding = () => {
                     </li>
                   );
                 })}
+                <li className="flex gap-3 text-sm">
+                  {rooms.length > 0 ? (
+                    <CheckCircle2 className="h-5 w-5 text-green-600 shrink-0" />
+                  ) : (
+                    <Circle className="h-5 w-5 text-muted-foreground shrink-0" />
+                  )}
+                  <div>
+                    <span className="font-medium">Rooms</span>
+                    <span className="text-xs text-muted-foreground"> · required</span>
+                    <p className="text-muted-foreground text-xs">
+                      Add at least one room, such as Room 101. The first class needs a room.
+                    </p>
+                  </div>
+                </li>
                 <li className="flex gap-3 text-sm">
                   {status.hasTerm ? (
                     <CheckCircle2 className="h-5 w-5 text-green-600 shrink-0" />
@@ -951,6 +1012,67 @@ const AdminOnboarding = () => {
           </Card>
         )}
 
+        {isRoomStep && (
+          <Card className="shadow-xl border-border/50">
+            <CardHeader>
+              <CardTitle className="font-display flex items-center gap-2">
+                <DoorOpen className="h-5 w-5 text-primary" />
+                Add rooms
+              </CardTitle>
+              <CardDescription>
+                A room is where a class meets, like Room 101. Add at least one. You can add more later on Classes.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {rooms.length > 0 ? (
+                <div className="flex flex-wrap gap-1.5">
+                  {rooms.map((room) => (
+                    <Badge key={room.id} variant="secondary" className="font-normal">
+                      {room.name}
+                      {room.capacity > 0 ? ` · ${room.capacity}` : ""}
+                    </Badge>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">No rooms yet. Add one to continue.</p>
+              )}
+              <div className="space-y-2">
+                <Label htmlFor="setup-room-name">Room name *</Label>
+                <Input
+                  id="setup-room-name"
+                  placeholder="Room 101"
+                  value={roomForm.name}
+                  onChange={(e) => setRoomForm({ ...roomForm, name: e.target.value })}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="setup-room-capacity">How many students fit *</Label>
+                <Input
+                  id="setup-room-capacity"
+                  type="number"
+                  min={1}
+                  value={roomForm.capacity}
+                  onChange={(e) => setRoomForm({ ...roomForm, capacity: e.target.value })}
+                />
+              </div>
+              <Button variant="hero" className="w-full" onClick={() => void saveRoom()} disabled={busy}>
+                <Plus className="h-4 w-4 mr-2" />
+                Save room
+              </Button>
+              <div className="flex justify-between pt-2">
+                <Button variant="outline" onClick={() => setStep(step - 1)}>
+                  <ArrowLeft className="h-4 w-4 mr-2" />
+                  Back
+                </Button>
+                <Button variant="hero" onClick={goNext} disabled={busy || rooms.length === 0}>
+                  Continue
+                  <ArrowRight className="h-4 w-4 ml-2" />
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
         {isTermStep && (
           <Card className="shadow-xl border-border/50">
             <CardHeader>
@@ -959,7 +1081,7 @@ const AdminOnboarding = () => {
                 Create your first term
               </CardTitle>
               <CardDescription>
-                Example: Term 1 for the current academic year. You can add more later under Terms.
+                Example: Term 1 for this academic year. Add Term 2 and Term 3 later with the same year.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -1014,7 +1136,7 @@ const AdminOnboarding = () => {
                       </li>
                     ))}
                   </ul>
-                  <p>Each term name is unique within one academic year. Changing the year lets you add Term 1 again.</p>
+                  <p>A school year can hold Term 1, Term 2, and Term 3. Each name is unique in that year. The next year can use Term 1 again.</p>
                 </div>
               ) : null}
               {termNameConflict ? (
