@@ -22,6 +22,10 @@ import { pageService, mapReferenceValuesFromPage } from "@/services/page.service
 import { onboardingService } from "@/services/onboarding.service";
 import { staffService } from "@/services/staff.service";
 import { schoolRoomApi } from "@/services/school-room.service";
+import { classService } from "@/services/class.service";
+import { useAdminAcademicYear } from "@/contexts/AdminAcademicYearContext";
+import { shortYear } from "@/utils/class-label";
+import { writeAcademicYearId } from "@/utils/academic-year-session";
 import type { SchoolRoom } from "@/models/school-room.model";
 import type { Staff } from "@/models/staff.model";
 import type { ReferenceValue } from "@/models/referencevalue.model";
@@ -87,7 +91,7 @@ const GROUPS: { title: string; description: string; categories: ReferenceValueCa
   },
 ];
 
-const STEP_COUNT = GROUPS.length + 5; // welcome + staff + groups + rooms + term + done
+const STEP_COUNT = GROUPS.length + 6; // welcome + staff + groups + rooms + term + class + done
 
 function suggestTermNameForYear(terms: Term[], yearRefId: string, refs: ReferenceValue[]): string {
   const forYear = terms.filter((t) => termMatchesAcademicYear(t, yearRefId, refs));
@@ -270,6 +274,7 @@ function CategoryBlock({
 const AdminOnboarding = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { reloadYears } = useAdminAcademicYear();
   const [step, setStep] = useState(0);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -285,6 +290,8 @@ const AdminOnboarding = () => {
   const [dismissedSuggestions, setDismissedSuggestions] = useState<Record<string, string[]>>({});
   const [rooms, setRooms] = useState<SchoolRoom[]>([]);
   const [roomForm, setRoomForm] = useState({ name: "", capacity: "40" });
+  const [setupClasses, setSetupClasses] = useState<{ id: string; name: string }[]>([]);
+  const [classForm, setClassForm] = useState({ grade: "", section: "", roomId: "" });
   const [staffList, setStaffList] = useState<Staff[]>([]);
   const [staffForm, setStaffForm] = useState({
     firstName: "",
@@ -647,7 +654,7 @@ const AdminOnboarding = () => {
     }
   };
 
-  const finish = () => {
+  const finish = async () => {
     const latest = getOnboardingStatus(refs, terms.length);
     if (!latest.complete) {
       toast({
@@ -657,8 +664,51 @@ const AdminOnboarding = () => {
       });
       return;
     }
+    const yearId = termForm.academicYear || academicYears[0]?.id || "";
+    if (yearId) writeAcademicYearId(yearId);
+    try {
+      await reloadYears(yearId);
+    } catch {
+      /* The saved year id is still selected on the next page. */
+    }
     onboardingService.markCompleteLocally();
     navigate("/admin", { replace: true });
+  };
+
+  const saveClass = async () => {
+    const grade = getReferenceValuesByCategory(refs, ReferenceValueCategory.GRADE).find((item) => item.id === classForm.grade);
+    const section = getReferenceValuesByCategory(refs, ReferenceValueCategory.CLASS_SECTION).find((item) => item.id === classForm.section);
+    const room = rooms.find((item) => item.id === classForm.roomId);
+    const yearName = academicYears.find((item) => item.id === termForm.academicYear)?.name || "";
+    const term = terms.find((item) => termMatchesAcademicYear(item, termForm.academicYear, refs));
+    if (!grade || !section || !room || !yearName || !term) {
+      toast({
+        title: "Class needs a grade, section, and room",
+        description: "Create the term for this year first.",
+        variant: "destructive",
+      });
+      return;
+    }
+    setBusy(true);
+    try {
+      const created = await classService.create({
+        name: `${grade.name}-${section.name}`,
+        grade: grade.id,
+        section: section.id,
+        room: room.name,
+        capacity: Number(room.capacity) || 40,
+        academicYear: yearName,
+        termId: term.id,
+        status: "active",
+      });
+      setSetupClasses((current) => [{ id: created.id, name: created.name || `${grade.name}-${section.name}` }, ...current]);
+      setClassForm({ grade: "", section: "", roomId: "" });
+      toast({ title: "Class created", description: `${grade.name}-${section.name} is ready.` });
+    } catch {
+      toast({ title: "Could not create the class", description: "Check the room and term, then try again.", variant: "destructive" });
+    } finally {
+      setBusy(false);
+    }
   };
 
   const goNext = () => {
@@ -711,6 +761,18 @@ const AdminOnboarding = () => {
         });
         return;
       }
+      setStep(step + 1);
+      return;
+    }
+    if (step === GROUPS.length + 4) {
+      if (setupClasses.length === 0) {
+        toast({
+          title: "Create a class",
+          description: "Add the first class, such as 1-A, before you continue.",
+          variant: "destructive",
+        });
+        return;
+      }
       onboardingService.markCompleteLocally();
       setStep(step + 1);
     }
@@ -728,7 +790,8 @@ const AdminOnboarding = () => {
   const groupIndex = step >= 2 && step <= GROUPS.length + 1 ? step - 2 : -1;
   const isRoomStep = step === GROUPS.length + 2;
   const isTermStep = step === GROUPS.length + 3;
-  const isDoneStep = step === GROUPS.length + 4;
+  const isClassStep = step === GROUPS.length + 4;
+  const isDoneStep = step === GROUPS.length + 5;
 
   return (
     <div className="min-h-screen bg-background relative overflow-hidden">
@@ -818,6 +881,20 @@ const AdminOnboarding = () => {
                     <span className="text-xs text-muted-foreground"> · required</span>
                     <p className="text-muted-foreground text-xs">
                       Classes, attendance, fees, and grades attach to a term.
+                    </p>
+                  </div>
+                </li>
+                <li className="flex gap-3 text-sm">
+                  {setupClasses.length > 0 ? (
+                    <CheckCircle2 className="h-5 w-5 text-green-600 shrink-0" />
+                  ) : (
+                    <Circle className="h-5 w-5 text-muted-foreground shrink-0" />
+                  )}
+                  <div>
+                    <span className="font-medium">First class</span>
+                    <span className="text-xs text-muted-foreground"> · required</span>
+                    <p className="text-muted-foreground text-xs">
+                      Create one class, such as 1-A, after the room and the term.
                     </p>
                   </div>
                 </li>
@@ -1115,7 +1192,7 @@ const AdminOnboarding = () => {
                   <SelectContent>
                     {academicYears.map((y) => (
                       <SelectItem key={y.id} value={y.id}>
-                        {y.name}
+                        {shortYear(y.name) || y.name}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -1125,8 +1202,9 @@ const AdminOnboarding = () => {
                 <div className="rounded-md border bg-muted/40 px-3 py-2 text-xs text-muted-foreground space-y-1">
                   <p className="font-medium text-foreground">
                     Terms for{" "}
-                    {resolveReferenceValueName(refs, ReferenceValueCategory.ACADEMIC_YEAR, termForm.academicYear) ||
-                      termForm.academicYear}
+                    {shortYear(resolveReferenceValueName(refs, ReferenceValueCategory.ACADEMIC_YEAR, termForm.academicYear)) ||
+                      shortYear(termForm.academicYear) ||
+                      "this year"}
                   </p>
                   <ul className="list-disc pl-4">
                     {termsForSelectedYear.map((t) => (
@@ -1194,6 +1272,74 @@ const AdminOnboarding = () => {
           </Card>
         )}
 
+        {isClassStep && (
+          <Card className="shadow-xl border-border/50">
+            <CardHeader>
+              <CardTitle className="font-display flex items-center gap-2">
+                <GraduationCap className="h-5 w-5 text-primary" />
+                Create your first class
+              </CardTitle>
+              <CardDescription>
+                Example: grade 1, section A, in {rooms[0]?.name || "Room 101"}. The year is {shortYear(academicYears.find((item) => item.id === termForm.academicYear)?.name) || "2026-27"}.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {setupClasses.length > 0 ? (
+                <div className="rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-800">
+                  {setupClasses.map((item) => item.name).join(", ")} saved.
+                </div>
+              ) : null}
+              <div className="space-y-2">
+                <Label>Grade *</Label>
+                <Select value={classForm.grade} onValueChange={(grade) => setClassForm({ ...classForm, grade })}>
+                  <SelectTrigger><SelectValue placeholder="Choose a grade" /></SelectTrigger>
+                  <SelectContent>
+                    {getReferenceValuesByCategory(refs, ReferenceValueCategory.GRADE).map((item) => (
+                      <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Section *</Label>
+                <Select value={classForm.section} onValueChange={(section) => setClassForm({ ...classForm, section })}>
+                  <SelectTrigger><SelectValue placeholder="Choose a section" /></SelectTrigger>
+                  <SelectContent>
+                    {getReferenceValuesByCategory(refs, ReferenceValueCategory.CLASS_SECTION).map((item) => (
+                      <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Room *</Label>
+                <Select value={classForm.roomId} onValueChange={(roomId) => setClassForm({ ...classForm, roomId })}>
+                  <SelectTrigger><SelectValue placeholder="Choose a room" /></SelectTrigger>
+                  <SelectContent>
+                    {rooms.map((room) => (
+                      <SelectItem key={room.id} value={room.id}>{room.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <Button variant="hero" className="w-full" onClick={() => void saveClass()} disabled={busy}>
+                <Plus className="h-4 w-4 mr-2" />
+                Save class
+              </Button>
+              <div className="flex justify-between pt-2">
+                <Button variant="outline" onClick={() => setStep(step - 1)}>
+                  <ArrowLeft className="h-4 w-4 mr-2" />
+                  Back
+                </Button>
+                <Button variant="hero" onClick={goNext} disabled={busy || setupClasses.length === 0}>
+                  Continue
+                  <ArrowRight className="h-4 w-4 ml-2" />
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
         {isDoneStep && (
           <Card className="shadow-xl border-border/50">
             <CardHeader>
@@ -1206,7 +1352,7 @@ const AdminOnboarding = () => {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
-              <Button variant="hero" className="w-full h-11" onClick={finish}>
+              <Button variant="hero" className="w-full h-11" onClick={() => void finish()}>
                 <GraduationCap className="h-4 w-4 mr-2" />
                 Go to dashboard
               </Button>

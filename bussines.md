@@ -254,7 +254,8 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 - **Nav:** Not in sidebar; forced redirect until complete.
 - **Purpose:** First-time school setup (reference values, terms, optional staff).
 - **Rules:**
-  - Flow order: welcome → **staff** (roles, departments, leave types + optional add staff) → academic structure → teaching setup → grading → **rooms** (at least one room, such as Room 101) → terms → finish. A class cannot be saved without a room. The Add Class form can also create a room in the room list.
+  - Flow order: welcome → **staff** (roles, departments, leave types + optional add staff) → academic structure → teaching setup → grading → **rooms** (at least one room, such as Room 101) → terms → **first class** (grade, section, and room, such as 1-A) → finish. A class cannot be saved without a room. The Add Class form can also create a room in the room list.
+  - Finishing setup reloads the academic year list and selects the year used for the term, shown as 2026-27. Classes does not ask you to choose a year again.
   - Reference chips can be added; suggested/added chips are not shown as removable clutter on wrong steps.
   - Staff roles/departments belong on the staff step, not the grading step.
   - **Terms step:** A school year can hold **Term 1, Term 2, and Term 3** (or more). Each name is unique in that year. Dates should cover the year and not overlap. The next year can use Term 1 again. Duplicate name + year is blocked. Lists existing terms for the selected year.
@@ -725,6 +726,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 
 | Date | Area | Change |
 |------|------|--------|
+| 2026-11-18 | Setup | The wizard asks for the first class, then selects that academic year as 2026-27. |
 | 2026-11-18 | Fees | Recording a payment shows the student, fee, and balance, then a receipt with print and done. |
 | 2026-11-18 | Students | Add Student marks required fields, and sign-in uses the student's mobile on the form, the sign-in page, and the import sheet. |
 | 2026-11-18 | Students | Adding a student no longer shows the date of birth as a password. |
