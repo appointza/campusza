@@ -28,6 +28,11 @@ namespace Campusza.Models.Campusza
         /// <summary>students.id when logged in as student.</summary>
         public string studentId { get; set; } = "";
         public string mobile { get; set; } = "";
+        public string displayname { get; set; } = "";
+        public string classname { get; set; } = "";
+        public string rollnumber { get; set; } = "";
+        public string photourl { get; set; } = "";
+        public bool passwordsetuprequired { get; set; }
         /// <summary>Platform super admin (users.isfactory = true).</summary>
         public bool isfactory { get; set; }
         /// <summary>True when this sign-in still used the date of birth or a temporary password.</summary>

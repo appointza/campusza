@@ -21,6 +21,15 @@ const emptyDashboard = (): ParentDashboardPage => ({
   upcoming: [],
 });
 
+function sessionName(): string {
+  try {
+    const raw = JSON.parse(localStorage.getItem("campusza_user") || "{}") as Record<string, unknown>;
+    return String(raw.displayname || raw.displayName || "").trim();
+  } catch {
+    return "";
+  }
+}
+
 export default function ParentDashboard() {
   const { children, studentId, loading: childrenLoading, selectStudent } = useParentStudent();
   const [page, setPage] = useState<ParentDashboardPage>(emptyDashboard);
@@ -41,10 +50,10 @@ export default function ParentDashboard() {
   }, [studentId]);
 
   return (
-    <DashboardLayout role="parent" userName="Parent">
+    <DashboardLayout role="parent" userName={sessionName() || "Parent"}>
       <div className="mx-auto max-w-lg space-y-6">
         <div>
-          <h1 className="text-2xl font-display font-bold">Good morning!</h1>
+          <h1 className="text-2xl font-display font-bold">Good morning{sessionName() ? `, ${sessionName().split(" ")[0]}` : ""}!</h1>
           <p className="text-muted-foreground text-sm">Welcome to Campusza Parent Portal</p>
         </div>
 

@@ -29,17 +29,18 @@ import {
   readAuthSessionOrClear,
 } from "@/utils/auth-session";
 import { useOrganizationBranding } from "@/hooks/use-organization-branding";
+import { AdminSidebarAcademicYearSelect } from "@/components/dashboard/AdminSidebarAcademicYearSelect";
 
 /** Prefer session email (login stores it on `campusza_user`); fall back to the prop from each page. */
 function getSessionDisplayName(fallback: string): string {
   try {
     const raw = localStorage.getItem("campusza_user");
     if (!raw) return fallback;
-    const u = JSON.parse(raw) as { email?: string; username?: string };
-    if (typeof u.username === "string" && u.username.trim()) {
-      return u.username.trim();
-    }
+    const u = JSON.parse(raw) as { email?: string; username?: string; displayname?: string; displayName?: string };
+    const named = (u.displayname || u.displayName || "").trim();
+    if (named && !named.includes("@")) return named;
     const email = typeof u.email === "string" ? u.email.trim() : "";
+    if (email.toLowerCase().endsWith("@campusza.local")) return fallback;
     if (email && email.includes("@")) {
       return email.split("@")[0].replace(/[._-]+/g, " ").trim() || fallback;
     }
@@ -158,7 +159,7 @@ export const DashboardLayout = ({
   const handleLogout = () => {
     onboardingService.clearLocalMark();
     clearAuthSession();
-    navigate("/signin");
+    navigate("/signin", { replace: true });
   };
 
   const getRoleLabel = (role: UserRole): string => {
@@ -180,6 +181,8 @@ export const DashboardLayout = ({
   const { schoolName, logoSrc, showSchoolBrand } = useOrganizationBranding(isStudent || isParent);
   const studentBrandLink = "/student";
   const parentBrandLink = "/parent";
+  const isAdminRole = role === "admin" || role === "admin_staff";
+  const usesAcademicYear = isAdminRole || role === "staff";
 
   return (
     <div className={cn("min-h-screen bg-background", (isStudent || isParent) && "student-portal")}>
@@ -218,8 +221,10 @@ export const DashboardLayout = ({
             </button>
           </div>
 
+          {usesAcademicYear ? <AdminSidebarAcademicYearSelect /> : null}
+
           {/* Navigation */}
-          {role === "admin" || role === "admin_staff" ? (
+          {isAdminRole ? (
             <AdminSidebarNavMenu role={role} onNavigate={() => setSidebarOpen(false)} />
           ) : (
             <nav className="flex-1 px-3 py-2 space-y-0.5 overflow-y-auto">

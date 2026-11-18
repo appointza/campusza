@@ -99,8 +99,29 @@ function calendarDotClass(status: string): string {
   return "bg-muted";
 }
 
+function sessionCard(): Partial<StudentDashboardPage> {
+  try {
+    const raw = JSON.parse(localStorage.getItem("campusza_user") || "{}") as Record<string, unknown>;
+    return {
+      studentname: String(raw.displayname || raw.displayName || ""),
+      classname: String(raw.classname || raw.className || ""),
+      photourl: String(raw.photourl || raw.photoUrl || ""),
+    };
+  } catch {
+    return {};
+  }
+}
+
 export default function StudentDashboard() {
-  const [page, setPage] = useState<StudentDashboardPage>(emptyPage);
+  const [page, setPage] = useState<StudentDashboardPage>(() => ({ ...emptyPage(), ...sessionCard() }));
+  const [rollNumber] = useState(() => {
+    try {
+      const raw = JSON.parse(localStorage.getItem("campusza_user") || "{}") as Record<string, unknown>;
+      return String(raw.rollnumber || raw.rollNumber || "");
+    } catch {
+      return "";
+    }
+  });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
 
@@ -149,6 +170,7 @@ export default function StudentDashboard() {
               ) : null}
               <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground mt-1">
                 {page.admissionnumber ? <span>Adm. {page.admissionnumber}</span> : null}
+                {rollNumber ? <span>Roll no. {rollNumber}</span> : null}
                 {page.classteachername && page.classteachername !== "—" ? (
                   <span>Class teacher: {page.classteachername}</span>
                 ) : null}

@@ -14,7 +14,15 @@ function readStoredUser(): UserLoginRes | null {
   const raw = localStorage.getItem("campusza_user");
   if (!raw) return null;
   try {
-    return JSON.parse(raw) as UserLoginRes;
+    const parsed = JSON.parse(raw) as UserLoginRes & Record<string, unknown>;
+    return {
+      ...parsed,
+      displayName: String(parsed.displayName || parsed.displayname || ""),
+      className: String(parsed.className || parsed.classname || ""),
+      rollNumber: String(parsed.rollNumber || parsed.rollnumber || ""),
+      photoUrl: String(parsed.photoUrl || parsed.photourl || ""),
+      passwordSetupRequired: parsed.passwordSetupRequired === true || parsed.passwordsetuprequired === true,
+    };
   } catch {
     return null;
   }
@@ -53,13 +61,15 @@ const Profile = () => {
   }, [navigate]);
 
   const role = layoutRoleFromUser(session);
-  const displayName = session?.email?.split("@")[0] || "User";
+  const generatedEmail = (session?.email || "").toLowerCase().endsWith("@campusza.local");
+  const neverSetPassword = session?.passwordSetupRequired === true;
+  const displayName = session?.displayName || (generatedEmail ? "Student" : session?.email?.split("@")[0] || "User");
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!session?.userId) return;
 
-    if (!currentPassword.trim()) {
+    if (!neverSetPassword && !currentPassword.trim()) {
       toast({
         title: "Current password required",
         description: "Enter your current password to save changes.",
@@ -168,6 +178,22 @@ const Profile = () => {
           </Card>
         ) : null}
 
+        {role === "student" || role === "parent" ? (
+          <Card className="shadow-lg border-border/50">
+            <CardContent className="py-4 flex items-center gap-3">
+              <div className="h-14 w-14 overflow-hidden rounded-full bg-muted">
+                {session.photoUrl ? <img src={session.photoUrl} alt="" className="h-full w-full object-cover" /> : null}
+              </div>
+              <div>
+                <p className="font-medium">{session.displayName || displayName}</p>
+                <p className="text-sm text-muted-foreground">
+                  {[session.className, session.rollNumber ? `Roll no. ${session.rollNumber}` : ""].filter(Boolean).join(" · ") || "Class details load after you sign in again."}
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+        ) : null}
+
         <Card className="shadow-lg border-border/50">
           <CardHeader>
             <CardTitle className="font-display">Account</CardTitle>
@@ -184,6 +210,7 @@ const Profile = () => {
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-4">
+              {generatedEmail ? null : (
               <div className="space-y-2">
                 <Label htmlFor="profile-email">Email</Label>
                 <Input
@@ -195,7 +222,9 @@ const Profile = () => {
                   className="h-11"
                 />
               </div>
+              )}
 
+              {neverSetPassword ? null : (
               <div className="space-y-2">
                 <Label htmlFor="profile-current-password">Current password</Label>
                 <div className="relative">
@@ -217,6 +246,7 @@ const Profile = () => {
                 </div>
                 <p className="text-xs text-muted-foreground">Required to confirm any change.</p>
               </div>
+              )}
 
               <div className="space-y-2 pt-2 border-t border-border">
                 <Label htmlFor="profile-new-password">New password (optional)</Label>

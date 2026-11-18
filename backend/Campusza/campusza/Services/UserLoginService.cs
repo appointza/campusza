@@ -85,7 +85,7 @@ namespace Campusza.Services.Campusza
 
             var org = await GetOrganization(db, user.organizationId);
 
-            return new UserLoginRes
+            var result = new UserLoginRes
             {
                 userId = user.id,
                 email = user.email,
@@ -95,8 +95,11 @@ namespace Campusza.Services.Campusza
                 organizationSlug = org?.Slug ?? "",
                 studentId = user.profileId,
                 mobile = mobile,
-                mustchoosesecret = matchedDob || user.passwordSetupRequired
+                mustchoosesecret = matchedDob || user.passwordSetupRequired,
+                passwordsetuprequired = user.passwordSetupRequired
             };
+            await AttachStudentCard(db, result);
+            return result;
         }
 
         public async Task SetFamilySecret(FamilySecretReq req)
@@ -204,12 +207,31 @@ namespace Campusza.Services.Campusza
             await SetFamilySecret(new FamilySecretReq { userId = req.userId, pin = code });
         }
 
+        private static async Task AttachStudentCard(IDb db, UserLoginRes res)
+        {
+            if (string.IsNullOrWhiteSpace(res.studentId)) return;
+            var cmd = db.GetCommand(@"
+                SELECT full_name, first_name, last_name, class_name, roll_number, photo_url
+                FROM students
+                WHERE id = @id
+                LIMIT 1");
+            db.AddParameter(cmd, "id", DbTypes.Types.String).Value = res.studentId.Trim();
+            using var reader = await db.Execute(cmd);
+            if (!await reader.ReadAsync()) return;
+            string full = reader["full_name"]?.ToString() ?? "";
+            string first = reader["first_name"]?.ToString() ?? "";
+            string last = reader["last_name"]?.ToString() ?? "";
+            res.displayname = string.IsNullOrWhiteSpace(full) ? $"{first} {last}".Trim() : full.Trim();
+            res.classname = reader["class_name"]?.ToString() ?? "";
+            res.rollnumber = reader["roll_number"] == DBNull.Value ? "" : reader["roll_number"]?.ToString() ?? "";
+            res.photourl = reader["photo_url"]?.ToString() ?? "";
+        }
+
         public async Task<UserLoginRes> UpdateProfile(UserProfileUpdateReq req)
         {
             if (string.IsNullOrWhiteSpace(req.userId))
                 throw new AppException(AppException.ErrorCodes.BadRequest, "User id is required.");
-            if (string.IsNullOrWhiteSpace(req.currentPassword))
-                throw new AppException(AppException.ErrorCodes.BadRequest, "Current password is required.");
+            bool skipCurrent = false;
 
             using (IDb db = await dbprovider.GetDb())
             {
@@ -219,9 +241,15 @@ namespace Campusza.Services.Campusza
                 if (user == null)
                     throw new AppException(AppException.ErrorCodes.UserNotFound, "User not found.");
 
-                string currentHash = cryptography.CalculateSHA256Hash(req.currentPassword);
-                if (!string.Equals(user.passwordHash, currentHash, StringComparison.OrdinalIgnoreCase))
-                    throw new AppException(AppException.ErrorCodes.InvalidCredential, "Current password is incorrect.");
+                skipCurrent = user.passwordSetupRequired;
+                if (!skipCurrent)
+                {
+                    if (string.IsNullOrWhiteSpace(req.currentPassword))
+                        throw new AppException(AppException.ErrorCodes.BadRequest, "Current password is required.");
+                    string currentHash = cryptography.CalculateSHA256Hash(req.currentPassword);
+                    if (!string.Equals(user.passwordHash, currentHash, StringComparison.OrdinalIgnoreCase))
+                        throw new AppException(AppException.ErrorCodes.InvalidCredential, "Current password is incorrect.");
+                }
 
                 string targetEmail = user.email;
                 if (!string.IsNullOrWhiteSpace(req.newEmail))
@@ -247,6 +275,12 @@ namespace Campusza.Services.Campusza
                 string targetUsername = UsernameFromEmail(targetEmail);
 
                 await UpdateUserProfileRow(db, user.id, targetEmail, targetUsername, targetPasswordHash);
+                if (!string.IsNullOrWhiteSpace(req.newPassword))
+                {
+                    var clear = db.GetCommand("UPDATE users SET password_setup_required = false WHERE id = @id");
+                    db.AddParameter(clear, "id", DbTypes.Types.String).Value = user.id;
+                    await db.ExecuteNonQuery(clear);
+                }
 
                 if (IsStaffLinkedUserRole(user.role)
                     && !string.IsNullOrWhiteSpace(user.profileId))
@@ -258,7 +292,7 @@ namespace Campusza.Services.Campusza
                 string staffId = await ResolveStaffIdForLoginAsync(db, user);
                 var effectiveRole = await ResolveEffectiveLoginRoleAsync(db, user, staffId);
 
-                return new UserLoginRes
+                var profileResult = new UserLoginRes
                 {
                     userId = user.id,
                     email = targetEmail,
@@ -267,8 +301,12 @@ namespace Campusza.Services.Campusza
                     organizationName = org?.Name ?? "",
                     organizationSlug = org?.Slug ?? "",
                     staffId = staffId,
-                    isfactory = user.isFactory
+                    studentId = user.profileId,
+                    isfactory = user.isFactory,
+                    passwordsetuprequired = user.passwordSetupRequired && string.IsNullOrWhiteSpace(req.newPassword)
                 };
+                await AttachStudentCard(db, profileResult);
+                return profileResult;
             }
         }
 

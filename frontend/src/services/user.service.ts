@@ -23,6 +23,11 @@ export interface UserLoginRes {
     staffId?: string;
     studentId?: string;
     mobile?: string;
+    displayName?: string;
+    className?: string;
+    rollNumber?: string;
+    photoUrl?: string;
+    passwordSetupRequired?: boolean;
     /** Platform super admin — stored as `isfactory` in DB and localStorage. */
     isfactory?: boolean;
     isFactory?: boolean;
@@ -49,6 +54,11 @@ export function mapUserLoginFromApi(raw: Record<string, unknown> | null | undefi
     staffId: String(item.staffId ?? item.staffid ?? ""),
     studentId: String(item.studentId ?? item.studentid ?? ""),
     mobile: String(item.mobile ?? item.Mobile ?? ""),
+    displayName: String(item.displayname ?? item.displayName ?? ""),
+    className: String(item.classname ?? item.className ?? ""),
+    rollNumber: String(item.rollnumber ?? item.rollNumber ?? ""),
+    photoUrl: String(item.photourl ?? item.photoUrl ?? ""),
+    passwordSetupRequired: item.passwordsetuprequired === true || item.passwordSetupRequired === true,
     isfactory: isFactory,
     isFactory,
     mustChooseSecret: item.mustchoosesecret === true || item.mustChooseSecret === true,
