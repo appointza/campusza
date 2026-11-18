@@ -61,21 +61,21 @@ namespace Campusza.Services.Campusza
         {
             string mobile = StudentUserService.NormalizeMobile(req.mobile);
             if (string.IsNullOrWhiteSpace(mobile) || string.IsNullOrWhiteSpace(req.password))
-                throw new AppException(AppException.ErrorCodes.BadRequest, "Mobile number and date of birth are required.");
-
-            if (!StudentUserService.TryNormalizeDobPassword(req.password, out string dobPassword))
-                throw new AppException(AppException.ErrorCodes.BadRequest, "Enter a valid date of birth.");
+                throw new AppException(AppException.ErrorCodes.BadRequest, "Mobile number and password are required.");
 
             using IDb db = await dbprovider.GetDb();
             await db.Connect();
 
             var user = await GetStudentUserByMobile(db, mobile, req.organizationid?.Trim());
             if (user == null)
-                throw new AppException(AppException.ErrorCodes.InvalidCredential, "Invalid mobile number or date of birth.");
+                throw new AppException(AppException.ErrorCodes.InvalidCredential, "Invalid mobile number or password.");
 
-            string passwordHash = cryptography.CalculateSHA256Hash(dobPassword);
-            if (!string.Equals(user.passwordHash, passwordHash, StringComparison.OrdinalIgnoreCase))
-                throw new AppException(AppException.ErrorCodes.InvalidCredential, "Invalid mobile number or date of birth.");
+            string rawHash = cryptography.CalculateSHA256Hash(req.password.Trim());
+            bool dobShaped = StudentUserService.TryNormalizeDobPassword(req.password, out string dobPassword);
+            string dobHash = dobShaped ? cryptography.CalculateSHA256Hash(dobPassword) : "";
+            if (!string.Equals(user.passwordHash, rawHash, StringComparison.OrdinalIgnoreCase)
+                && (string.IsNullOrEmpty(dobHash) || !string.Equals(user.passwordHash, dobHash, StringComparison.OrdinalIgnoreCase)))
+                throw new AppException(AppException.ErrorCodes.InvalidCredential, "Invalid mobile number or password.");
 
             if (!string.Equals(user.status, "active", StringComparison.OrdinalIgnoreCase))
                 throw new AppException(AppException.ErrorCodes.InvalidCredential, "User is not active.");

@@ -2,7 +2,8 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, Outlet } from "react-router-dom";
+import { AdminAcademicYearProvider } from "@/contexts/AdminAcademicYearContext";
 import { GuestOnly, RequireAuth, AdminSchoolRouteGuard } from "@/components/auth/RequireAuth";
 import Index from "./pages/Index";
 import SignIn from "./pages/SignIn";
@@ -14,6 +15,7 @@ import AdminOnboarding from "./pages/admin/AdminOnboarding";
 import AdminDashboard from "./pages/admin/AdminDashboard";
 import AdminPlatformSchools from "./pages/admin/AdminPlatformSchools";
 import AdminStudents from "./pages/admin/AdminStudents";
+import AdminImport from "./pages/admin/AdminImport";
 import AdminStudentFees from "./pages/admin/AdminStudentFees";
 import AdminStudentDetail from "./pages/admin/AdminStudentDetail";
 import AdminStudentPromotion from "./pages/admin/AdminStudentPromotion";
@@ -25,6 +27,7 @@ import AdminAttendance from "./pages/admin/AdminAttendance";
 import AdminReports from "./pages/admin/AdminReports";
 import AdminSettings from "./pages/admin/AdminSettings";
 import AdminClassConfig from "./pages/admin/AdminClassConfig";
+import AdminCollege from "./pages/admin/AdminCollege";
 import AdminSchoolCalendar from "./pages/admin/AdminSchoolCalendar";
 import AdminSchoolNotifications from "./pages/admin/AdminSchoolNotifications";
 import AdminGradePeriods from "./pages/admin/AdminGradePeriods";
@@ -81,10 +84,12 @@ const App = () => (
           {/* Admin — nested under /admin so the auth layout always matches */}
           <Route path="/admin" element={<RequireAuth allowedRoles={["admin", "admin_staff"]} />}>
             <Route element={<AdminSchoolRouteGuard />}>
+            <Route element={<AcademicYearLayout />}>
             <Route index element={<AdminDashboard />} />
             <Route path="platform" element={<AdminPlatformSchools />} />
             <Route path="onboarding" element={<AdminOnboarding />} />
             <Route path="students" element={<AdminStudents />} />
+            <Route path="import" element={<AdminImport />} />
             <Route path="students/:id" element={<AdminStudentDetail />} />
             <Route path="students/:id/:tab" element={<AdminStudentDetail />} />
             <Route path="fees" element={<AdminStudentFees />} />
@@ -93,6 +98,10 @@ const App = () => (
             <Route path="staff/new" element={<AdminStaffForm mode="create" />} />
             <Route path="staff/:id/edit" element={<AdminStaffForm mode="edit" />} />
             <Route path="classes" element={<AdminClasses />} />
+            <Route path="courses" element={<AdminCollege />} />
+            <Route path="admission-batches" element={<AdminCollege />} />
+            <Route path="batch-analytics" element={<Navigate to="/admin" replace />} />
+            <Route path="academic-progress" element={<AdminCollege />} />
             <Route
               path="terms"
               element={<Navigate to="/admin/settings?tab=references&ref=terms" replace />}
@@ -120,9 +129,11 @@ const App = () => (
             <Route path="settings" element={<AdminSettings />} />
             <Route path="profile" element={<Profile />} />
             </Route>
+            </Route>
           </Route>
           {/* Staff — nested under /staff */}
           <Route path="/staff" element={<RequireAuth allowedRoles={["staff"]} />}>
+            <Route element={<AcademicYearLayout />}>
             <Route index element={<StaffDashboard />} />
             <Route path="classes" element={<StaffClasses />} />
             <Route path="attendance" element={<StaffAttendance />} />
@@ -136,6 +147,7 @@ const App = () => (
             <Route path="documents/:documentId/students" element={<StaffDocumentStudents />} />
             <Route path="notifications" element={<StaffNotifications />} />
             <Route path="profile" element={<Profile />} />
+            </Route>
           </Route>
           {/* Student — nested under /student */}
           <Route path="/student" element={<RequireAuth allowedRoles={["student"]} />}>
@@ -164,5 +176,13 @@ const App = () => (
     </TooltipProvider>
   </QueryClientProvider>
 );
+
+function AcademicYearLayout() {
+  return (
+    <AdminAcademicYearProvider enabled>
+      <Outlet />
+    </AdminAcademicYearProvider>
+  );
+}
 
 export default App;

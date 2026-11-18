@@ -96,6 +96,7 @@ namespace Campusza
             services.AddScoped<Campusza.Services.Campusza.ClassService>();
             services.AddScoped<Campusza.Services.Campusza.SubjectService>();
             services.AddScoped<Campusza.Services.Campusza.TermService>();
+            services.AddScoped<Campusza.Services.Campusza.CollegeService>();
             services.AddScoped<Campusza.Services.Campusza.AssessmentService>();
             services.AddScoped<Campusza.Services.Campusza.GradeService>();
             services.AddScoped<Campusza.Services.Campusza.ClassConfigurationService>();
@@ -103,6 +104,8 @@ namespace Campusza
             services.AddScoped<Campusza.Services.Campusza.FeeService>();
             services.AddScoped<Campusza.Services.Campusza.CertificateService>();
             services.AddScoped<Campusza.Services.Campusza.ReportService>();
+            services.AddScoped<Campusza.Services.Campusza.YearExportService>();
+            services.AddScoped<Campusza.Services.Campusza.RosterImportService>();
             services.AddScoped<Campusza.Services.Campusza.SettingsService>();
             services.AddScoped<Campusza.Services.Campusza.DashboardService>();
             services.AddScoped<Campusza.Services.Campusza.DashboardInsightService>();

@@ -71,8 +71,8 @@ namespace Campusza.Services.Campusza
                 query += " AND id = @id";
             if (!string.IsNullOrWhiteSpace(req.studentid))
                 query += " AND student_id = @student_id";
-            if (!string.IsNullOrWhiteSpace(req.academicyear))
-                query += " AND academic_year = @academic_year";
+            if (!req.listallyears && !string.IsNullOrWhiteSpace(req.academicyear))
+                query += " AND " + AcademicYearScope.MatchSql("academic_year");
             if (!string.IsNullOrWhiteSpace(req.classid))
                 query += " AND class_id = @class_id";
             if (!string.IsNullOrWhiteSpace(req.section))
@@ -104,6 +104,46 @@ namespace Campusza.Services.Campusza
             await db.Connect();
             await EnforceEnrollmentReadScopeAsync(db, orgId, ResolveCallerEmail(req.email), req.studentid);
             return await SelectWithProfileTransaction(db, req);
+        }
+
+        public async Task<int> CountWithProfile(StudentEnrollmentSelectReq req)
+        {
+            var orgId = await RequireTrustedOrganizationAsync(req.organizationid, req.email);
+            req.organizationid = orgId;
+            using IDb db = await dbprovider.GetDb();
+            await db.Connect();
+            await EnforceEnrollmentReadScopeAsync(db, orgId, ResolveCallerEmail(req.email), req.studentid);
+            var query = @"
+                SELECT COUNT(*)
+                FROM student_enrollments e
+                INNER JOIN students s ON s.id = e.student_id AND s.organization_id = e.organization_id
+                LEFT JOIN classes cl ON cl.id = e.class_id AND cl.organization_id = e.organization_id AND cl.is_active = true
+                WHERE e.is_active = true AND e.organization_id = @organization_id";
+            if (!string.IsNullOrWhiteSpace(req.id))
+                query += " AND e.id = @id";
+            if (!string.IsNullOrWhiteSpace(req.studentid))
+                query += " AND e.student_id = @student_id";
+            if (!req.listallyears && !string.IsNullOrWhiteSpace(req.academicyear))
+                query += " AND " + AcademicYearScope.MatchSql("e.academic_year");
+            if (!string.IsNullOrWhiteSpace(req.classid))
+                query += " AND e.class_id = @class_id";
+            if (!string.IsNullOrWhiteSpace(req.section))
+                query += " AND e.section = @section";
+            if (!string.IsNullOrWhiteSpace(req.status))
+                query += " AND e.status = @status";
+            if (req.iscurrent.HasValue)
+                query += " AND e.is_current = @is_current";
+            if (!string.IsNullOrWhiteSpace(req.search))
+                query += @" AND (
+                    s.full_name ILIKE @search OR s.first_name ILIKE @search OR s.last_name ILIKE @search
+                    OR s.student_id ILIKE @search OR COALESCE(s.phone, '') ILIKE @search
+                    OR COALESCE(cl.name, e.class_name, '') ILIKE @search)";
+            var command = db.GetCommand(query);
+            BindSelectParams(db, command, req, orgId);
+            using var reader = await db.Execute(command);
+            if (await reader.ReadAsync() && reader[0] != DBNull.Value)
+                return Convert.ToInt32(reader[0], CultureInfo.InvariantCulture);
+            return 0;
         }
 
         public async Task<List<StudentEnrollmentWithProfile>> SelectWithProfileTransaction(IDb db, StudentEnrollmentSelectReq req)
@@ -139,8 +179,8 @@ namespace Campusza.Services.Campusza
                 query += " AND e.id = @id";
             if (!string.IsNullOrWhiteSpace(req.studentid))
                 query += " AND e.student_id = @student_id";
-            if (!string.IsNullOrWhiteSpace(req.academicyear))
-                query += " AND e.academic_year = @academic_year";
+            if (!req.listallyears && !string.IsNullOrWhiteSpace(req.academicyear))
+                query += " AND " + AcademicYearScope.MatchSql("e.academic_year");
             if (!string.IsNullOrWhiteSpace(req.classid))
                 query += " AND e.class_id = @class_id";
             if (!string.IsNullOrWhiteSpace(req.section))
@@ -149,11 +189,26 @@ namespace Campusza.Services.Campusza
                 query += " AND e.status = @status";
             if (req.iscurrent.HasValue)
                 query += " AND e.is_current = @is_current";
+            if (!string.IsNullOrWhiteSpace(req.search))
+                query += @" AND (
+                    s.full_name ILIKE @search OR s.first_name ILIKE @search OR s.last_name ILIKE @search
+                    OR s.student_id ILIKE @search OR COALESCE(s.phone, '') ILIKE @search
+                    OR COALESCE(cl.name, e.class_name, '') ILIKE @search)";
 
-            query += " ORDER BY e.roll_number ASC NULLS LAST, s.full_name ASC";
+            if (req.pagesize > 0)
+                query += " ORDER BY e.roll_number ASC NULLS LAST, s.full_name ASC LIMIT @limit OFFSET @offset";
+            else
+                query += " ORDER BY e.roll_number ASC NULLS LAST, s.full_name ASC";
 
             DbCommand command = db.GetCommand(query);
             BindSelectParams(db, command, req, orgFilter);
+            if (req.pagesize > 0)
+            {
+                var size = Math.Clamp(req.pagesize, 1, 100);
+                var page = req.page <= 0 ? 1 : req.page;
+                db.AddParameter(command, "limit", DbTypes.Types.Integer).Value = size;
+                db.AddParameter(command, "offset", DbTypes.Types.Integer).Value = (page - 1) * size;
+            }
 
             using DbDataReader reader = await db.Execute(command);
             while (await reader.ReadAsync())
@@ -415,6 +470,36 @@ namespace Campusza.Services.Campusza
                 await db.RollbackTransaction();
                 throw;
             }
+        }
+
+        public async Task ImportPreparedStudentTransaction(
+            IDb db,
+            Student student,
+            StudentEnrollment enrollment,
+            string temporaryPassword,
+            bool createLogin,
+            string actor)
+        {
+            student.classid = "";
+            student.classname = "";
+            student.grade = "";
+            student.section = "";
+            student.rollnumber = 0;
+            await studentService.InsertTransaction(db, student);
+
+            enrollment.studentid = student.id;
+            enrollment.organizationid = student.organizationid;
+            enrollment.iscurrent = true;
+            enrollment.status = "current";
+            enrollment.enrollmentstatus = "enrolled";
+            enrollment.isactive = true;
+            if (!enrollment.joineddate.HasValue || enrollment.joineddate == DateTime.MinValue)
+                enrollment.joineddate = student.admissiondate == default ? DateTime.UtcNow.Date : student.admissiondate;
+
+            await InsertTransaction(db, enrollment);
+            await SyncStudentPointerTransaction(db, student.id, enrollment);
+            if (createLogin && !string.IsNullOrWhiteSpace(temporaryPassword))
+                await studentUserService.CreateImportedLoginTransaction(db, student, temporaryPassword, actor);
         }
 
         public async Task<StudentEnrollment> Insert(StudentEnrollment enrollment)
@@ -1280,6 +1365,10 @@ namespace Campusza.Services.Campusza
             if (req.iscurrent.HasValue)
             {
                 db.AddParameter(command, "is_current", DbTypes.Types.Boolean).Value = req.iscurrent.Value;
+            }
+            if (!string.IsNullOrWhiteSpace(req.search))
+            {
+                db.AddParameter(command, "search", DbTypes.Types.String).Value = "%" + req.search.Trim() + "%";
             }
         }
 

@@ -17,9 +17,12 @@ import {
   Presentation,
   Shield,
   BellRing,
+  FileSpreadsheet,
+  Upload,
   ScrollText,
   Building2,
   Wallet,
+  Library,
 } from "lucide-react";
 import { isNavItemActive } from "@/config/nav-active";
 
@@ -34,6 +37,12 @@ export interface NavItem {
   roles?: UserRole[];
   /** Visible only when session has users.isfactory (platform super admin). */
   superAdminOnly?: boolean;
+  /** Visible only when the organization type is college or university. */
+  collegeOnly?: boolean;
+  /** Hidden for a college or university. School grade promotion is not the college path. */
+  schoolOnly?: boolean;
+  /** Plain label used when the organization is a college or university. */
+  collegeLabel?: string;
 }
 
 export interface NavGroup {
@@ -70,19 +79,20 @@ export const adminSidebarNav: AdminSidebarNav = {
   groups: [
     {
       id: "people",
-      label: "People & Students",
+      label: "People",
       icon: navIcon(UsersRound),
       items: [
+        {
+          label: "Classes",
+          collegeLabel: "Sections",
+          href: "/admin/classes",
+          icon: navIcon(BookOpen),
+          roles: ["admin", "admin_staff"],
+        },
         {
           label: "Students",
           href: "/admin/students",
           icon: navIcon(GraduationCap),
-          roles: ["admin", "admin_staff"],
-        },
-        {
-          label: "Fees",
-          href: "/admin/fees",
-          icon: navIcon(Wallet),
           roles: ["admin", "admin_staff"],
         },
         {
@@ -92,46 +102,75 @@ export const adminSidebarNav: AdminSidebarNav = {
           roles: ["admin", "admin_staff"],
         },
         {
-          label: "Promotion",
-          href: "/admin/promotion",
-          icon: navIcon(TrendingUp),
+          label: "Import",
+          href: "/admin/import",
+          icon: navIcon(Upload),
           roles: ["admin", "admin_staff"],
         },
         {
-          label: "Classes",
-          href: "/admin/classes",
+          label: "Fees",
+          href: "/admin/fees",
+          icon: navIcon(Wallet),
+          roles: ["admin", "admin_staff"],
+        },
+        {
+          label: "Move students",
+          href: "/admin/promotion",
+          icon: navIcon(TrendingUp),
+          roles: ["admin", "admin_staff"],
+          schoolOnly: true,
+        },
+      ],
+    },
+    {
+      id: "college",
+      label: "College",
+      icon: navIcon(Library),
+      items: [
+        {
+          label: "Courses",
+          href: "/admin/courses",
           icon: navIcon(BookOpen),
           roles: ["admin", "admin_staff"],
+          collegeOnly: true,
+        },
+        {
+          label: "Batches",
+          href: "/admin/admission-batches",
+          icon: navIcon(UsersRound),
+          roles: ["admin", "admin_staff"],
+          collegeOnly: true,
+        },
+        {
+          label: "Next semester",
+          href: "/admin/academic-progress",
+          icon: navIcon(TrendingUp),
+          roles: ["admin", "admin_staff"],
+          collegeOnly: true,
         },
       ],
     },
     {
       id: "timetable",
-      label: "Timetable & Scheduling",
+      label: "Day plan",
       icon: navIcon(CalendarClock),
       items: [
         {
-          label: "School Calendar",
-          href: "/admin/school-calendar",
-          icon: navIcon(CalendarDays),
+          label: "Period times",
+          href: "/admin/bell-schedule",
+          icon: navIcon(CalendarClock),
           roles: ["admin", "admin_staff"],
         },
         {
-          label: "Notifications",
-          href: "/admin/notifications",
-          icon: navIcon(BellRing),
-          roles: ["admin", "admin_staff"],
-        },
-        {
-          label: "Timetable",
+          label: "Class timetable",
           href: "/admin/schedule",
           icon: navIcon(CalendarRange),
           roles: ["admin", "admin_staff"],
         },
         {
-          label: "Bell Schedule",
-          href: "/admin/bell-schedule",
-          icon: navIcon(BellRing),
+          label: "Holidays",
+          href: "/admin/school-calendar",
+          icon: navIcon(CalendarDays),
           roles: ["admin", "admin_staff"],
         },
       ],
@@ -142,13 +181,13 @@ export const adminSidebarNav: AdminSidebarNav = {
       icon: navIcon(ScrollText),
       items: [
         {
-          label: "Exam series",
+          label: "Exams",
           href: "/admin/exams",
           icon: navIcon(ClipboardList),
           roles: ["admin", "admin_staff"],
         },
         {
-          label: "Exam marks",
+          label: "Marks",
           href: "/admin/exam-marks",
           icon: navIcon(NotebookPen),
           roles: ["admin", "admin_staff"],
@@ -157,7 +196,7 @@ export const adminSidebarNav: AdminSidebarNav = {
     },
     {
       id: "teaching",
-      label: "Teaching & Attendance",
+      label: "Daily work",
       icon: navIcon(Presentation),
       items: [
         {
@@ -176,9 +215,21 @@ export const adminSidebarNav: AdminSidebarNav = {
     },
     {
       id: "administration",
-      label: "Administration",
+      label: "More",
       icon: navIcon(Shield),
       items: [
+        {
+          label: "Notices",
+          href: "/admin/notifications",
+          icon: navIcon(BellRing),
+          roles: ["admin", "admin_staff"],
+        },
+        {
+          label: "Download",
+          href: "/admin/reports",
+          icon: navIcon(FileSpreadsheet),
+          roles: ["admin", "admin_staff"],
+        },
         {
           label: "Settings",
           href: "/admin/settings",
@@ -196,8 +247,15 @@ export const adminSidebarNav: AdminSidebarNav = {
   ],
 };
 
-function filterNavItems(items: NavItem[], role: UserRole, includeSuperAdmin: boolean): NavItem[] {
+function filterNavItems(
+  items: NavItem[],
+  role: UserRole,
+  includeSuperAdmin: boolean,
+  college: boolean
+): NavItem[] {
   return items.filter((item) => {
+    if (item.collegeOnly && !college) return false;
+    if (item.schoolOnly && college) return false;
     if (includeSuperAdmin) {
       return item.superAdminOnly && (!item.roles || item.roles.includes(role));
     }
@@ -206,19 +264,26 @@ function filterNavItems(items: NavItem[], role: UserRole, includeSuperAdmin: boo
   });
 }
 
-export function getAdminSidebarNav(role: UserRole, includeSuperAdmin = false): AdminSidebarNav {
+export function getAdminSidebarNav(
+  role: UserRole,
+  includeSuperAdmin = false,
+  institutionType = "school"
+): AdminSidebarNav {
+  const college = institutionType === "college" || institutionType === "university";
   if (includeSuperAdmin) {
     return {
-      standalone: filterNavItems(adminSidebarNav.standalone, role, true),
+      standalone: filterNavItems(adminSidebarNav.standalone, role, true, college),
       groups: [],
     };
   }
   return {
-    standalone: filterNavItems(adminSidebarNav.standalone, role, false),
+    standalone: filterNavItems(adminSidebarNav.standalone, role, false, college),
     groups: adminSidebarNav.groups
       .map((group) => ({
         ...group,
-        items: filterNavItems(group.items, role, false),
+        items: filterNavItems(group.items, role, false, college).map((item) =>
+          college && item.collegeLabel ? { ...item, label: item.collegeLabel } : item
+        ),
       }))
       .filter((group) => group.items.length > 0),
   };
@@ -276,7 +341,7 @@ export const staffNavItems: NavItem[] = [
     roles: ["staff"],
   },
   {
-    label: "Notifications",
+    label: "Notices",
     href: "/staff/notifications",
     icon: navIcon(BellRing),
     roles: ["staff"],
@@ -309,6 +374,12 @@ export const studentNavItems: NavItem[] = [
     roles: ["student"],
   },
   {
+    label: "Exams",
+    href: "/student/exams",
+    icon: navIcon(ScrollText),
+    roles: ["student"],
+  },
+  {
     label: "Results",
     href: "/student/exam-results",
     icon: navIcon(TrendingUp),
@@ -325,7 +396,9 @@ export const studentNavItems: NavItem[] = [
 export const parentNavItems: NavItem[] = [
   { label: "Home", href: "/parent", icon: navIcon(LayoutDashboard), roles: ["parent"] },
   { label: "Schedule", href: "/parent/schedule", icon: navIcon(CalendarDays), roles: ["parent"] },
+  { label: "Attendance", href: "/parent/attendance", icon: navIcon(ClipboardList), roles: ["parent"] },
   { label: "Homework", href: "/parent/homework", icon: navIcon(NotebookPen), roles: ["parent"] },
+  { label: "Fees", href: "/parent/fees", icon: navIcon(Wallet), roles: ["parent"] },
   { label: "Results", href: "/parent/results", icon: navIcon(TrendingUp), roles: ["parent"] },
   { label: "Profile", href: "/parent/profile", icon: navIcon(UserCircle), roles: ["parent"] },
 ];
