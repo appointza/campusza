@@ -61,7 +61,7 @@ import type { Class } from "@/models/class.model";
 import { referenceValueService } from "@/services/reference-value.service";
 import { ReferenceValueCategory, getReferenceValuesByCategory, type ReferenceValue } from "@/models/referencevalue.model";
 import { AttendanceSchoolCalendarDialog } from "@/components/attendance/AttendanceSchoolCalendarDialog";
-import { formatDisplayDate, isPastDateYmd, localDateYmd, shiftYmd } from "@/utils/date";
+import { formatShortDate, isPastDateYmd, localDateYmd, shiftYmd } from "@/utils/date";
 import { describeApiError } from "@/utils/api-error";
 import { useAdminAcademicYear } from "@/contexts/AdminAcademicYearContext";
 
@@ -653,7 +653,7 @@ const AdminAttendance = () => {
               onClick={() => setIsCalendarOpen(true)}
             >
               <CalendarIcon className="w-4 h-4 mr-2" />
-              {formatDisplayDate(selectedDate)}
+              {formatShortDate(selectedDate)}
             </Button>
             <Button
               variant="outline"

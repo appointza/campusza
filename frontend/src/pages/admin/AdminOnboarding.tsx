@@ -26,6 +26,7 @@ import { classService } from "@/services/class.service";
 import { collegeErrorMessage, collegeService, isCollegeInstitution } from "@/services/college.service";
 import { useAdminAcademicYear } from "@/contexts/AdminAcademicYearContext";
 import { shortYear } from "@/utils/class-label";
+import { formatShortDate } from "@/utils/date";
 import { writeAcademicYearId } from "@/utils/academic-year-session";
 import type { SchoolRoom } from "@/models/school-room.model";
 import type { Staff } from "@/models/staff.model";
@@ -1295,7 +1296,7 @@ const AdminOnboarding = () => {
                     {termsForSelectedYear.map((t) => (
                       <li key={t.id}>
                         {t.name}
-                        {t.startDate && t.endDate ? ` (${t.startDate} → ${t.endDate})` : ""}
+                        {t.startDate && t.endDate ? ` (${formatShortDate(t.startDate)} → ${formatShortDate(t.endDate)})` : ""}
                       </li>
                     ))}
                   </ul>

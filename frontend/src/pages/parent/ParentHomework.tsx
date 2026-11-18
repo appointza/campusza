@@ -3,7 +3,7 @@ import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
 import { ParentChildSelector } from "@/components/parent/ParentChildSelector";
 import { useParentStudent } from "@/hooks/useParentStudent";
 import { parentService } from "@/services/parent.service";
-import { localDateYmd } from "@/utils/date";
+import { formatShortDate, localDateYmd } from "@/utils/date";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 export default function ParentHomework() {
@@ -60,7 +60,7 @@ export default function ParentHomework() {
                 {g.homework.map((h, i) => (
                   <div key={i} className="text-sm">
                     <p className="font-medium">{h.title}</p>
-                    {h.duedate ? <p className="text-xs text-muted-foreground">Due {h.duedate}</p> : null}
+                    {h.duedate ? <p className="text-xs text-muted-foreground">Due {formatShortDate(h.duedate)}</p> : null}
                   </div>
                 ))}
               </CardContent>

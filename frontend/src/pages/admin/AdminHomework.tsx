@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { classDisplayName } from "@/utils/class-label";
+import { formatShortDate } from "@/utils/date";
 import {
   homeworkService,
   type AdminHomeworkClassCard,
@@ -151,7 +152,7 @@ const AdminHomework = () => {
                           {item.staffname}
                         </span>
                       )}
-                      {item.duedate ? <span>Due: {item.duedate}</span> : <span>No due date</span>}
+                      {item.duedate ? <span>Due: {formatShortDate(item.duedate)}</span> : <span>No due date</span>}
                     </div>
                   </div>
                 ))}

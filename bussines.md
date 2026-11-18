@@ -728,6 +728,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 
 | Date | Area | Change |
 |------|------|--------|
+| 2026-11-18 | Dates | Dates on setup, fees, homework, and attendance show as 1 Jul 2026. |
 | 2026-11-18 | Classes | The class list says it is loading the year instead of asking you to choose one. |
 | 2026-11-18 | Students | The missing-field message says sign-in mobile. |
 | 2026-11-18 | College | Setup wording uses department, programme, semester, faculty, HOD, and class advisor. School grades stay hidden. |

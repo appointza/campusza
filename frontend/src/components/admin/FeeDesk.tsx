@@ -8,6 +8,7 @@ import { useToast } from "@/hooks/use-toast";
 import { feeBillingService, type FeeDue } from "@/services/fee-billing.service";
 import type { Class } from "@/models/class.model";
 import { RecordFeePaymentDialog } from "@/components/admin/RecordFeePaymentDialog";
+import { formatShortDate } from "@/utils/date";
 
 const heads = [
   { id: "tuition", label: "Tuition" },
@@ -200,7 +201,7 @@ export function FeeDesk({ classes, yearId }: { classes: Class[]; yearId: string 
                     <td className="p-2">{row.studentname}</td>
                     <td className="p-2">{row.classname}</td>
                     <td className="p-2">{row.title}</td>
-                    <td className="p-2">{row.duedate}</td>
+                    <td className="p-2">{row.duedate ? formatShortDate(row.duedate) : "—"}</td>
                     <td className="p-2">{row.overduedays}</td>
                     <td className="p-2">{row.balance.toFixed(2)}</td>
                     <td className="p-2"><Button type="button" size="sm" onClick={() => setPayId(row.studentfeeid)}>Record payment</Button></td>

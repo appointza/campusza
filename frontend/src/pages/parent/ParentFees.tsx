@@ -4,6 +4,7 @@ import { ParentChildSelector } from "@/components/parent/ParentChildSelector";
 import { useParentStudent } from "@/hooks/useParentStudent";
 import { parentService } from "@/services/parent.service";
 import { Badge } from "@/components/ui/badge";
+import { formatShortDate } from "@/utils/date";
 
 type FeeLine = {
   id: string;
@@ -98,7 +99,7 @@ export default function ParentFees() {
                 </span>
                 <span className="text-muted-foreground text-xs">
                   Due {line.pendingamount} {line.currency} of {line.totalamount} · paid {line.paidamount}
-                  {line.duedate ? ` · due ${line.duedate}` : ""}
+                  {line.duedate ? ` · due ${formatShortDate(line.duedate)}` : ""}
                 </span>
               </li>
             ))}
