@@ -353,7 +353,7 @@ const AdminStudents = () => {
     if (!addFormData.firstName || !addFormData.lastName || !addFormData.phone || !addFormData.dateOfBirth || !addFormData.classId || !addFormData.currentAcademicYear) {
       toast({
         title: "Missing fields",
-        description: "First name, last name, phone, date of birth, class, and academic year are required.",
+        description: "First name, last name, sign-in mobile, date of birth, class, and academic year are required.",
         variant: "destructive",
       });
       return;

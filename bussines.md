@@ -728,6 +728,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 
 | Date | Area | Change |
 |------|------|--------|
+| 2026-11-18 | Students | The missing-field message says sign-in mobile. |
 | 2026-11-18 | College | Setup wording uses department, programme, semester, faculty, HOD, and class advisor. School grades stay hidden. |
 | 2026-11-18 | College | Setup creates a programme, batch, and section. Exams and Add Student use that section, and its subjects. |
 | 2026-11-18 | Sidebar | The signed-in owner's name from registration is shown, such as Test Owner. |

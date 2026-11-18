@@ -354,7 +354,7 @@ const StaffStudents = () => {
   const handleAddStudent = async () => {
     setAddAttempted(true);
     if (!addForm.firstName || !addForm.lastName || !addForm.phone || !addForm.dateOfBirth || !addForm.classId || !addForm.currentAcademicYear) {
-      toast({ title: "Missing fields", description: "First name, last name, phone, date of birth, class, and academic year are required.", variant: "destructive" });
+      toast({ title: "Missing fields", description: "First name, last name, sign-in mobile, date of birth, class, and academic year are required.", variant: "destructive" });
       return;
     }
     const selectedClass = classes.find((c) => c.id === addForm.classId);
