@@ -126,6 +126,8 @@ const AdminSettings = () => {
   const [categorySidebarSearch, setCategorySidebarSearch] = useState("");
   const [selectedRefCategory, setSelectedRefCategory] = useState<string | null>(null);
   const [admissionSettings, setAdmissionSettings] = useState<AdmissionNumberSettings>(defaultAdmissionNumberSettings());
+  const [halfDayEnd, setHalfDayEnd] = useState("12:00");
+  const [halfDaySaving, setHalfDaySaving] = useState(false);
   const [admissionSaving, setAdmissionSaving] = useState(false);
   const [orgBranding, setOrgBranding] = useState<OrganizationBranding>(defaultOrganizationBranding);
   const [orgSaving, setOrgSaving] = useState(false);
@@ -172,6 +174,7 @@ const AdminSettings = () => {
         if (page.admissionnumber) {
           setAdmissionSettings(mapAdmissionNumberFromApi(page.admissionnumber as Record<string, unknown>));
         }
+        if (page.halfdaylatestend) setHalfDayEnd(String(page.halfdaylatestend).slice(0, 5));
         const orgRaw = page.organization as Record<string, unknown> | undefined;
         if (orgRaw) {
           setOrgBranding(mapOrganizationBrandingFromApi(orgRaw));
@@ -280,7 +283,7 @@ const AdminSettings = () => {
       try {
         const [rooms, terms] = await Promise.all([
           schoolRoomApi.select(true),
-          termService.getAll(),
+          termService.getAll({ allYears: true }),
         ]);
         if (!cancelled) {
           setManagedRecordCounts({
@@ -720,6 +723,17 @@ const AdminSettings = () => {
                     />
                   </div>
                 </div>
+                <div className="space-y-2 max-w-xs">
+                  <Label htmlFor="halfDayEnd">Latest exam end time on half days</Label>
+                  <Input
+                    id="halfDayEnd"
+                    type="time"
+                    value={halfDayEnd}
+                    onChange={(e) => setHalfDayEnd(e.target.value)}
+                  />
+                  <p className="text-xs text-muted-foreground">On a half day, an exam must finish by this time.</p>
+                </div>
+                <div className="flex flex-wrap gap-2">
                 <Button
                   variant="hero"
                   onClick={handleSaveOrganizationBranding}
@@ -727,6 +741,24 @@ const AdminSettings = () => {
                 >
                   {orgSaving ? "Saving…" : "Save school information"}
                 </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={halfDaySaving}
+                  onClick={() => {
+                    setHalfDaySaving(true);
+                    void pageService.saveExamHalfDayLatestEnd(halfDayEnd)
+                      .then((saved) => {
+                        if (saved) setHalfDayEnd(String(saved).slice(0, 5));
+                        toast({ title: "Saved", description: "Half-day exams use this end time." });
+                      })
+                      .catch(() => toast({ title: "Could not save the time", variant: "destructive" }))
+                      .finally(() => setHalfDaySaving(false));
+                  }}
+                >
+                  {halfDaySaving ? "Saving…" : "Save half-day time"}
+                </Button>
+                </div>
               </CardContent>
             </Card>
 

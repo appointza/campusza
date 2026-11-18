@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Campusza.Models;
 using Campusza.Models.Campusza;
 using Campusza.Utils;
@@ -86,6 +87,28 @@ namespace Campusza.Services.Campusza
         {
             var json = await GetOrganizationSettingsJsonAsync(db, organizationId);
             return ResolveExamHalfDayLatestEnd(json);
+        }
+
+        public static string MergeHalfDayLatestEnd(string? settingsJson, string stored)
+        {
+            JsonNode root;
+            try
+            {
+                root = JsonNode.Parse(string.IsNullOrWhiteSpace(settingsJson) || settingsJson == "null" ? "{}" : settingsJson) ?? new JsonObject();
+            }
+            catch
+            {
+                root = new JsonObject();
+            }
+            if (root is not JsonObject obj)
+                obj = new JsonObject();
+            if (obj["exams"] is not JsonObject exams)
+            {
+                exams = new JsonObject();
+                obj["exams"] = exams;
+            }
+            exams["halfDayLatestEnd"] = stored;
+            return obj.ToJsonString();
         }
     }
 
@@ -235,7 +258,7 @@ namespace Campusza.Services.Campusza
                 return "Exam cannot be scheduled on a closed school day.";
             if (normalized == "half_day" && endTime > latestEnd)
             {
-                return $"Half-day sessions must end by {latestEnd:hh\\:mm} (configure exams.halfDayLatestEnd in organization settings).";
+                return $"On a half day, the exam must end by {latestEnd:hh\\:mm}.";
             }
             if (endTime <= startTime)
                 return "End time must be after start time.";

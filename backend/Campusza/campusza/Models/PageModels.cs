@@ -13,6 +13,7 @@ namespace Campusza.Models.Campusza
         public string classid { get; set; } = "";
         public int page { get; set; }
         public int pagesize { get; set; }
+        public string halfdaylatestend { get; set; } = "";
     }
 
     public class ReferenceValueItem
@@ -366,6 +367,7 @@ namespace Campusza.Models.Campusza
         public Dictionary<string, int> categorycounts { get; set; } = new();
         public AdmissionNumberSettings admissionnumber { get; set; } = new();
         public OrganizationBrandingItem organization { get; set; } = new();
+        public string halfdaylatestend { get; set; } = "12:00";
     }
 
     // --- Admin Onboarding ---

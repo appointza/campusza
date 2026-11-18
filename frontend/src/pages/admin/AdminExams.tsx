@@ -234,7 +234,6 @@ const AdminExams = () => {
   const [series, setSeries] = useState<SeriesRow[]>([]);
   const [terms, setTerms] = useState<TermOption[]>([]);
   const [referenceValues, setReferenceValues] = useState<ReferenceValue[]>([]);
-  const [halfDayPolicy, setHalfDayPolicy] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editRow, setEditRow] = useState<SeriesRow | null>(null);
   const [form, setForm] = useState<Partial<ExamSeries>>({
@@ -268,6 +267,13 @@ const AdminExams = () => {
     [referenceValues]
   );
 
+  const termOptionLabel = (term: TermOption) => {
+    const year =
+      resolveReferenceValueName(referenceValues, ReferenceValueCategory.ACADEMIC_YEAR, term.academicYear) ||
+      term.academicYear.trim();
+    return year ? `${term.name} (${year})` : term.name;
+  };
+
   const filteredSeries = useMemo(() => {
     const needle = searchTerm.trim().toLowerCase();
     if (!needle) return series;
@@ -285,8 +291,6 @@ const AdminExams = () => {
     setLoading(true);
     try {
       const page = await pageService.getAdminExamsPage();
-      const policy = page.schedulingpolicy as Record<string, unknown> | undefined;
-      setHalfDayPolicy(String(policy?.halfdaypolicy ?? ""));
       const rows = Array.isArray(page.series) ? page.series : [];
       setSeries(
         rows.map((row) => {
@@ -569,7 +573,7 @@ const AdminExams = () => {
                     <SelectContent>
                       {terms.map((t) => (
                         <SelectItem key={t.id} value={t.id}>
-                          {t.name}
+                          {termOptionLabel(t)}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -663,10 +667,6 @@ const AdminExams = () => {
             </DialogContent>
           </Dialog>
         </div>
-
-        {halfDayPolicy ? (
-          <p className="text-xs text-muted-foreground border rounded-md p-3">{halfDayPolicy}</p>
-        ) : null}
 
         <Card className="shadow-sm border-border/50">
           <CardHeader className="space-y-4">

@@ -25,7 +25,7 @@ public class ExamCalendarRulesTests
             new TimeSpan(13, 0, 0),
             new TimeSpan(15, 0, 0));
         Assert.NotNull(error);
-        Assert.Contains("halfDayLatestEnd", error, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("half day", error, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

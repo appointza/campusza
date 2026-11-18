@@ -9,6 +9,11 @@ export interface PageReq {
     email?: string;
     /** yyyy-MM-dd — effective timetable for this date */
     date?: string;
+    search?: string;
+    classid?: string;
+    page?: number;
+    pagesize?: number;
+    halfdaylatestend?: string;
 }
 
 export interface ReferenceValueItem {
@@ -130,8 +135,14 @@ class PageService {
         return response.data.item;
     }
 
-    getAdminStudentsPage() {
-        return fetchPage<Record<string, unknown>>('GetAdminStudentsPage', orgReq());
+    getAdminStudentsPage(filters?: { search?: string; classid?: string; page?: number; pagesize?: number }) {
+        return fetchPage<Record<string, unknown>>('GetAdminStudentsPage', {
+            ...orgReq(),
+            search: filters?.search ?? '',
+            classid: filters?.classid ?? '',
+            page: filters?.page ?? 1,
+            pagesize: filters?.pagesize ?? 50,
+        });
     }
 
     getAdminStaffPage() {
@@ -148,6 +159,10 @@ class PageService {
 
     getAdminSettingsPage() {
         return fetchPage<Record<string, unknown>>('GetAdminSettingsPage', orgReq());
+    }
+
+    saveExamHalfDayLatestEnd(time: string) {
+        return fetchPage<string>('SaveExamHalfDayLatestEnd', { ...orgReq(), halfdaylatestend: time });
     }
 
     getOrganizationBranding() {

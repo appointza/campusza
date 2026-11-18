@@ -128,6 +128,14 @@ namespace Campusza.Controllers.Campusza
             return Ok(result);
         }
 
+        [HttpPost("SaveExamHalfDayLatestEnd")]
+        public async Task<ActionResult<ActionRes<string>>> SaveExamHalfDayLatestEnd(ActionReq<CampusModels.PageReq> req)
+        {
+            ActionRes<string> result = new ActionRes<string>();
+            result.item = await pageService.SaveExamHalfDayLatestEnd(req.item);
+            return Ok(result);
+        }
+
         [HttpPost("GetAdminSettingsPage")]
         public async Task<ActionResult<ActionRes<CampusModels.AdminSettingsPageRes>>> GetAdminSettingsPage(ActionReq<CampusModels.PageReq> req)
         {

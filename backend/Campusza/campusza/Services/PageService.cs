@@ -1180,8 +1180,7 @@ namespace Campusza.Services.Campusza
                 schedulingpolicy = new AdminExamSchedulingPolicyItem
                 {
                     halfdaylatestend = halfDayStr,
-                    halfdaypolicy =
-                        "On school calendar half-days, exam sessions must end on or before the configured latest end time. Set organizations.settings JSON: { \"exams\": { \"halfDayLatestEnd\": \"12:00:00\" } }.",
+                    halfdaypolicy = "",
                 },
             };
         }
@@ -1347,6 +1346,13 @@ namespace Campusza.Services.Campusza
             var admissionNumber = await admissionNumberService.GetSettings(orgId, req.email);
 
             var organization = await GetOrganizationBranding(orgId);
+            string halfDay = "12:00";
+            using (IDb db = await dbprovider.GetDb())
+            {
+                await db.Connect();
+                var end = await examOrganizationTimeService.GetExamHalfDayLatestEndAsync(db, orgId);
+                halfDay = end.ToString(@"hh\:mm", CultureInfo.InvariantCulture);
+            }
 
             return new AdminSettingsPageRes
             {
@@ -1354,7 +1360,33 @@ namespace Campusza.Services.Campusza
                 categorycounts = categoryCounts,
                 admissionnumber = admissionNumber,
                 organization = organization,
+                halfdaylatestend = halfDay,
             };
+        }
+
+        public async Task<string> SaveExamHalfDayLatestEnd(PageReq req)
+        {
+            var orgId = await organizationIdResolver.RequireAsync(req.organizationid, req.email);
+            var raw = (req.halfdaylatestend ?? "").Trim();
+            if (raw.Length == 5) raw += ":00";
+            if (!TimeSpan.TryParse(raw, CultureInfo.InvariantCulture, out var parsed)
+                || parsed < TimeSpan.Zero
+                || parsed >= TimeSpan.FromDays(1))
+                throw new AppException(AppException.ErrorCodes.BadRequest, "Enter a time like 12:00.");
+            var stored = parsed.ToString(@"hh\:mm\:ss", CultureInfo.InvariantCulture);
+            using IDb db = await dbprovider.GetDb();
+            await db.Connect();
+            var current = await examOrganizationTimeService.GetOrganizationSettingsJsonAsync(db, orgId);
+            var next = ExamOrganizationTimeService.MergeHalfDayLatestEnd(current, stored);
+            var cmd = db.GetCommand(@"
+                UPDATE organizations
+                SET settings = @settings, updated_at = @updated_at
+                WHERE id = @id AND is_active = true");
+            db.AddParameter(cmd, "settings", DbTypes.Types.Json).Value = next;
+            db.AddParameter(cmd, "updated_at", DbTypes.Types.DateTime).Value = DateTime.UtcNow;
+            db.AddParameter(cmd, "id", DbTypes.Types.String).Value = orgId;
+            await db.ExecuteNonQuery(cmd);
+            return parsed.ToString(@"hh\:mm", CultureInfo.InvariantCulture);
         }
 
         public async Task<OrganizationBrandingItem> GetOrganizationBranding(string organizationId)
