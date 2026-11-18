@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -78,8 +78,17 @@ export function StudentEditDialog({
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
   const [student, setStudent] = useState<Student | null>(null);
-  const [extended, setExtended] = useState<StudentExtendedProfile>(defaultExtendedProfile());
+  const [dirty, setDirty] = useState(false);
+  const enrollmentRef = useRef(enrollment);
+  enrollmentRef.current = enrollment;
+  const [extended, setExtendedState] = useState<StudentExtendedProfile>(defaultExtendedProfile());
+  const setExtended = (next: StudentExtendedProfile) => {
+    setDirty(true);
+    setSaved(false);
+    setExtendedState(next);
+  };
   const [internalTab, setInternalTab] = useState<StudentEditTab>("basic");
   const activeTab =
     activeTabProp && isStudentEditTab(activeTabProp) ? activeTabProp : internalTab;
@@ -89,20 +98,30 @@ export function StudentEditDialog({
     else setInternalTab(next);
   };
 
+  const requestClose = (nextOpen: boolean) => {
+    if (!nextOpen && dirty && !window.confirm("You have unsaved changes")) return;
+    onOpenChange(nextOpen);
+  };
+
   useEffect(() => {
     if (!open || !studentInternalId) return;
+    let cancelled = false;
     setLoading(true);
+    setSaved(false);
+    setDirty(false);
+    const currentEnrollment = enrollmentRef.current;
     studentService
       .getById(studentInternalId)
       .then((data) => {
+        if (cancelled) return;
         setStudent({
           ...data,
-          rollNumber: enrollment.rollNumber ?? data.rollNumber,
-          currentAcademicYear: enrollment.academicYear || data.currentAcademicYear,
-          classId: enrollment.classId,
-          className: enrollment.className,
-          grade: enrollment.grade,
-          section: enrollment.section,
+          rollNumber: currentEnrollment.rollNumber ?? data.rollNumber,
+          currentAcademicYear: currentEnrollment.academicYear || data.currentAcademicYear,
+          classId: currentEnrollment.classId,
+          className: currentEnrollment.className,
+          grade: currentEnrollment.grade,
+          section: currentEnrollment.section,
           parentGuardian: data.parentGuardian ?? {
             name: "",
             relationship: "guardian",
@@ -111,9 +130,10 @@ export function StudentEditDialog({
           },
           address: data.address ?? { street: "", city: "", state: "", zipCode: "", country: "" },
         });
-        setExtended(data.extendedProfile ?? defaultExtendedProfile());
+        setExtendedState(data.extendedProfile ?? defaultExtendedProfile());
       })
       .catch(() => {
+        if (cancelled) return;
         toast({
           title: "Could not load student",
           description: "Try again or refresh the page.",
@@ -121,25 +141,45 @@ export function StudentEditDialog({
         });
         onOpenChange(false);
       })
-      .finally(() => setLoading(false));
-  }, [open, studentInternalId, enrollment, toast, onOpenChange]);
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, studentInternalId]);
+
+  useEffect(() => {
+    if (!dirty) return;
+    const onLeave = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onLeave);
+    return () => window.removeEventListener("beforeunload", onLeave);
+  }, [dirty]);
 
   const updateStudent = (patch: Partial<Student>) => {
+    setDirty(true);
+    setSaved(false);
     setStudent((prev) => (prev ? { ...prev, ...patch } : prev));
   };
 
   const handleSave = async () => {
     if (!student) return;
     if (!student.studentId?.trim() || !student.firstName?.trim() || !student.gender) {
-      toast({ title: "Missing fields", description: "Admission no, first name, and gender are required.", variant: "destructive" });
+      handleTabChange("basic");
+      toast({ title: "Missing fields", description: "On the Basic tab, add the admission number, first name, and gender.", variant: "destructive" });
       return;
     }
     if (!student.parentGuardian?.name?.trim() || !student.parentGuardian.phone?.trim()) {
-      toast({ title: "Guardian required", description: "Guardian name and phone are required.", variant: "destructive" });
+      handleTabChange("parents");
+      toast({ title: "Add a guardian on the Parents tab", description: "Guardian name and phone are required.", variant: "destructive" });
       return;
     }
     if (enrollment.enrollmentId && (student.rollNumber == null || student.rollNumber < 1)) {
-      toast({ title: "Roll number required", description: "Enter a valid class roll number.", variant: "destructive" });
+      handleTabChange("academic");
+      toast({ title: "Roll number required", description: "Enter the class roll number on the Academic tab.", variant: "destructive" });
       return;
     }
 
@@ -179,11 +219,12 @@ export function StudentEditDialog({
           rollNumber: student.rollNumber,
         });
       }
+      setDirty(false);
+      setSaved(true);
       toast({
         title: "Student updated",
         description: enrollment.enrollmentId ? "Profile and enrollment saved." : "Profile saved.",
       });
-      if (variant === "dialog") onOpenChange(false);
       onSaved?.();
     } catch {
       toast({ title: "Save failed", description: "Could not update student.", variant: "destructive" });
@@ -498,8 +539,9 @@ export function StudentEditDialog({
 
   const footer = (
     <div className="flex justify-end gap-2">
+      {saved ? <span className="text-sm font-medium text-green-600 self-center">Saved</span> : null}
       {variant === "dialog" ? (
-        <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>Cancel</Button>
+        <Button variant="outline" onClick={() => requestClose(false)} disabled={saving}>Cancel</Button>
       ) : null}
       <Button onClick={handleSave} disabled={saving || loading || !student}>
         {saving ? "Saving…" : "Save changes"}
@@ -525,7 +567,7 @@ export function StudentEditDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={requestClose}>
       <DialogContent className="max-w-3xl max-h-[92vh] overflow-hidden flex flex-col p-0">
         <DialogHeader className="px-6 pt-6 pb-2">
           <DialogTitle>Edit student</DialogTitle>

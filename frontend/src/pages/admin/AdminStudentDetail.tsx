@@ -23,9 +23,9 @@ const AdminStudentDetail = () => {
   const [enrollment, setEnrollment] = useState<StudentEnrollmentContext | null>(null);
   const [classLabel, setClassLabel] = useState<string | undefined>();
 
-  const loadEnrollment = useCallback(async () => {
+  const loadEnrollment = useCallback(async (quiet = false) => {
     if (!studentId) return;
-    setLoading(true);
+    if (!quiet) setLoading(true);
     try {
       const enrollments = await studentEnrollmentService.selectWithProfile({
         studentId,
@@ -108,7 +108,7 @@ const AdminStudentDetail = () => {
             classLabel={classLabel}
             activeTab={activeTab}
             onTabChange={onTabChange}
-            onSaved={() => void loadEnrollment()}
+            onSaved={() => void loadEnrollment(true)}
           />
         )}
       </div>

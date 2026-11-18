@@ -334,6 +334,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 - **Who:** Admin
 - **Purpose:** Student roster and profile (enrollment, history).
 - **Rules:**
+  - Typed values stay when you change tabs. Closing the form with unsaved edits asks "You have unsaved changes". If a required field is on another tab, the message names that tab and opens it (for example "Add a guardian on the Parents tab"). After a successful save, a green **Saved** stays next to the button.
   - **Edit** opens `/admin/students/{studentId}/{tab}` (bookmarkable tabs: `basic`, `academic`, `parents`, `address`, `medical`, `transport`, `fees`, `documents`, `history`). `/admin/students/{id}` redirects to `…/basic`. **Fees** and **Documents** have **no year/term picker** on edit — **all** ledger rows and document statuses load for that student (fees show year, term, class columns); **Add fee** / **From class template** use **current enrollment** only; **Mark paid** / **Record payment** on a row sets `paid_amount` (status auto: paid / partial / unpaid / overdue). **Documents:** active rules for the student’s current class/grade (all terms); per-student status **pending** / **issued** / **collected** / **not required**. **History** is read-only enrollments, transfers, promotions. **Back to students** returns to the list.
   - Enrollment is per academic year; history is not overwritten on promotion.
   - Add student requires phone + date of birth (DOB is student login password).
@@ -722,6 +723,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 
 | Date | Area | Change |
 |------|------|--------|
+| 2026-11-18 | Students | Edit form keeps typed values across tabs, names the tab when a required field is missing, and shows Saved. |
 | 2026-11-18 | Sign in | The first phone and date-of-birth sign-in must be followed by a PIN, a password, or a text code. |
 | 2026-11-18 | Staff | Invite to app emails a set-password link. Cards show Not invited, Invited, or Active. |
 | 2026-11-18 | Fees | Fee plans, concessions, receipts, dues, and a daily collection report. The due date saves as the day you pick. Reminders are not sent. |
