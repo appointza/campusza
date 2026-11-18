@@ -643,7 +643,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 
 ### `/signin` (Student & parent)
 - **Who:** Student and guardians (same credentials)
-- **Rules:** Mobile number + **date of birth** as password. API: `User/LoginWithMobile`. After sign-in, choose **Student app** or **Parent (guardian) view** (or deep-link to `/student` / `/parent`). **Staff** tab remains email + password (includes legacy parent email accounts → `/parent`).
+- **Rules:** Mobile number + date of birth the first time. API: `User/LoginWithMobile`. If that sign-in still used the date of birth, or the password was temporary, the next screen asks for a 4 to 6 digit PIN, a password, or a text code. The date of birth is not accepted again after that. Text codes are not sent while messaging is off. After the new secret is saved, they open the student app or the parent view. **Staff** tab remains email + password.
 
 ### `/student` (learning dashboard)
 - **Who:** Student (signed in with mobile + DOB)
@@ -722,6 +722,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 
 | Date | Area | Change |
 |------|------|--------|
+| 2026-11-18 | Sign in | The first phone and date-of-birth sign-in must be followed by a PIN, a password, or a text code. |
 | 2026-11-18 | Staff | Invite to app emails a set-password link. Cards show Not invited, Invited, or Active. |
 | 2026-11-18 | Fees | Fee plans, concessions, receipts, dues, and a daily collection report. The due date saves as the day you pick. Reminders are not sent. |
 | 2026-11-18 | Import | Students and staff can be checked, imported, and exported from Excel. A missing class is an error. Imported students get a random password, not their date of birth. |

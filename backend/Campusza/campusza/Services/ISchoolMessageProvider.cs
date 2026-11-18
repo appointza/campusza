@@ -13,11 +13,13 @@ namespace Campusza.Services.Campusza
     /// </summary>
     public interface ISchoolMessageProvider
     {
+        bool DeliversMessages { get; }
         Task SendAsync(SchoolMessage message);
     }
 
     public sealed class NoOpSchoolMessageProvider : ISchoolMessageProvider
     {
+        public bool DeliversMessages => false;
         public Task SendAsync(SchoolMessage message) => Task.CompletedTask;
     }
 }

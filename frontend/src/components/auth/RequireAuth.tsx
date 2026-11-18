@@ -5,8 +5,10 @@ import {
   canAccessPath,
   getDefaultHomePath,
   isSuperAdminFromStorage,
+  mustChooseSecret,
   readAuthSessionOrClear,
   sessionMatchesRoles,
+  stripClosedScreen,
 } from "@/utils/auth-session";
 
 type RequireAuthProps = {
@@ -35,10 +37,14 @@ export function AdminSchoolRouteGuard() {
 export function RequireAuth({ allowedRoles }: RequireAuthProps) {
   const location = useLocation();
   const session = readAuthSessionOrClear();
-  const returnTo = location.pathname + location.search;
+  const returnTo = stripClosedScreen(location.pathname + location.search);
 
   if (!session) {
-    return <Navigate to="/signin" replace state={{ from: returnTo }} />;
+    return <Navigate to="/signin" replace state={returnTo ? { from: returnTo } : undefined} />;
+  }
+
+  if (mustChooseSecret()) {
+    return <Navigate to="/auth/choose-secret" replace />;
   }
 
   if (!sessionMatchesRoles(session.role, allowedRoles)) {
@@ -52,9 +58,12 @@ export function RequireAuth({ allowedRoles }: RequireAuthProps) {
 export function GuestOnly({ children }: { children: ReactNode }) {
   const location = useLocation();
   const session = readAuthSessionOrClear();
-  const from = (location.state as { from?: string } | null)?.from;
+  const from = stripClosedScreen((location.state as { from?: string } | null)?.from);
 
   if (session) {
+    if (mustChooseSecret()) {
+      return <Navigate to="/auth/choose-secret" replace />;
+    }
     const target =
       from && canAccessPath(from, session.role) ? from : getDefaultHomePath(session.role);
     return <Navigate to={target} replace />;

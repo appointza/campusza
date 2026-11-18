@@ -103,6 +103,27 @@ namespace Campusza.Controllers.Campusza
             return Ok(result);
         }
 
+        [HttpPost("SetFamilySecret")]
+        public async Task<ActionResult<ActionRes<bool>>> SetFamilySecret(ActionReq<FamilySecretReq> req)
+        {
+            await userLoginService.SetFamilySecret(req.item);
+            return Ok(new ActionRes<bool> { item = true });
+        }
+
+        [HttpPost("SendFamilyCode")]
+        public async Task<ActionResult<ActionRes<bool>>> SendFamilyCode(ActionReq<FamilySecretReq> req)
+        {
+            await userLoginService.SendFamilyCode(req.item);
+            return Ok(new ActionRes<bool> { item = true });
+        }
+
+        [HttpPost("ConfirmFamilyCode")]
+        public async Task<ActionResult<ActionRes<bool>>> ConfirmFamilyCode(ActionReq<FamilySecretReq> req)
+        {
+            await userLoginService.ConfirmFamilyCode(req.item);
+            return Ok(new ActionRes<bool> { item = true });
+        }
+
         [HttpPost("GetSuperAdminFlag")]
         public async Task<ActionResult<ActionRes<UserSuperAdminFlagRes>>> GetSuperAdminFlag(
             ActionReq<UserSuperAdminFlagReq> req)

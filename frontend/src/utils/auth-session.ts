@@ -90,6 +90,19 @@ export function readAuthSessionOrClear(): AuthSession | null {
 }
 
 /** Save login response (full user object) after normalizing required fields. */
+export function mustChooseSecret(): boolean {
+  const stored = readStoredAuthUser();
+  if (!stored) return false;
+  return stored.mustchoosesecret === true || stored.mustChooseSecret === true;
+}
+
+export function clearMustChooseSecret(): void {
+  const stored = readStoredAuthUser();
+  if (!stored) return;
+  const next = { ...stored, mustchoosesecret: false, mustChooseSecret: false };
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+}
+
 export function persistAuthSession(loginPayload: Record<string, unknown>): AuthSession | null {
   const session = normalizeAuthUser(loginPayload);
   if (!session) return null;
@@ -136,6 +149,16 @@ export async function syncSuperAdminFlagFromApi(email: string): Promise<boolean>
   }
 }
 
+/** The college Analytics address is gone. Do not reopen it, and drop its batch id. */
+export function stripClosedScreen(path: string | null | undefined): string | null {
+  if (!path || !path.startsWith("/")) return null;
+  const pathname = path.split("?")[0];
+  if (pathname === "/admin/batch-analytics" || pathname.startsWith("/admin/batch-analytics/")) {
+    return null;
+  }
+  return path;
+}
+
 export function getSignInReturnPath(
   stateFrom: unknown,
   searchReturn: string | null | undefined
@@ -143,7 +166,7 @@ export function getSignInReturnPath(
   const fromState = typeof stateFrom === "string" && stateFrom.startsWith("/") ? stateFrom : null;
   const fromQuery =
     typeof searchReturn === "string" && searchReturn.startsWith("/") ? searchReturn : null;
-  return fromState || fromQuery;
+  return stripClosedScreen(fromState || fromQuery);
 }
 
 export function resolvePostLoginPath(role: string, returnTo: string | null): string {

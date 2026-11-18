@@ -26,6 +26,7 @@ export interface UserLoginRes {
     /** Platform super admin — stored as `isfactory` in DB and localStorage. */
     isfactory?: boolean;
     isFactory?: boolean;
+    mustChooseSecret?: boolean;
 }
 
 function parseIsFactory(raw: Record<string, unknown>): boolean {
@@ -50,6 +51,7 @@ export function mapUserLoginFromApi(raw: Record<string, unknown> | null | undefi
     mobile: String(item.mobile ?? item.Mobile ?? ""),
     isfactory: isFactory,
     isFactory,
+    mustChooseSecret: item.mustchoosesecret === true || item.mustChooseSecret === true,
   };
 }
 
@@ -118,6 +120,18 @@ class UserService {
             },
         );
         return mapUserLoginFromApi(response.data.item);
+    }
+
+    public async setFamilySecret(userId: string, pin: string, password: string): Promise<void> {
+        await apiClient.post(`${this.endpoint}/SetFamilySecret`, { item: { userId, pin, password } });
+    }
+
+    public async sendFamilyCode(userId: string): Promise<void> {
+        await apiClient.post(`${this.endpoint}/SendFamilyCode`, { item: { userId } });
+    }
+
+    public async confirmFamilyCode(userId: string, pin: string): Promise<void> {
+        await apiClient.post(`${this.endpoint}/ConfirmFamilyCode`, { item: { userId, pin } });
     }
 
     public async getSuperAdminFlag(email: string): Promise<boolean> {

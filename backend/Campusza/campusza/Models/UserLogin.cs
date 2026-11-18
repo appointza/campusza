@@ -12,6 +12,7 @@ namespace Campusza.Models.Campusza
         /// <summary>Student date of birth (password), e.g. yyyy-MM-dd or dd-MM-yyyy.</summary>
         public string password { get; set; } = "";
         public string organizationid { get; set; } = "";
+        public string academicyear { get; set; } = "";
     }
 
     public class UserLoginRes
@@ -29,6 +30,15 @@ namespace Campusza.Models.Campusza
         public string mobile { get; set; } = "";
         /// <summary>Platform super admin (users.isfactory = true).</summary>
         public bool isfactory { get; set; }
+        /// <summary>True when this sign-in still used the date of birth or a temporary password.</summary>
+        public bool mustchoosesecret { get; set; }
+    }
+
+    public class FamilySecretReq
+    {
+        public string userId { get; set; } = "";
+        public string pin { get; set; } = "";
+        public string password { get; set; } = "";
     }
 
     public class UserSuperAdminFlagReq

@@ -10,6 +10,7 @@ import SignIn from "./pages/SignIn";
 import ForgotPasswordPage from "./pages/auth/ForgotPassword";
 import ResetPasswordPage from "./pages/auth/ResetPassword";
 import SetupPasswordPage from "./pages/auth/SetupPassword";
+import ChooseSecretPage from "./pages/auth/ChooseSecret";
 import OrganizationSignup from "./pages/OrganizationSignup";
 import AdminOnboarding from "./pages/admin/AdminOnboarding";
 import AdminDashboard from "./pages/admin/AdminDashboard";
@@ -80,6 +81,7 @@ const App = () => (
           <Route path="/auth/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/auth/reset-password" element={<ResetPasswordPage />} />
           <Route path="/auth/setup-password" element={<SetupPasswordPage />} />
+          <Route path="/auth/choose-secret" element={<ChooseSecretPage />} />
           <Route path="/register" element={<OrganizationSignup />} />
           {/* Admin — nested under /admin so the auth layout always matches */}
           <Route path="/admin" element={<RequireAuth allowedRoles={["admin", "admin_staff"]} />}>

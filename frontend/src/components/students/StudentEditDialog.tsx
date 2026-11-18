@@ -291,17 +291,11 @@ export function StudentEditDialog({
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="border-t pt-4 space-y-3">
-                  <p className="text-sm font-medium">App login (optional)</p>
-                  <div className="flex items-center justify-between rounded-lg border px-3 py-2">
-                    <Label>Parent login</Label>
-                    <Switch checked={extended.login.parentLoginEnabled} onCheckedChange={(c) => setExtended({ ...extended, login: { ...extended.login, parentLoginEnabled: c } })} />
-                  </div>
-                  <div className="flex items-center justify-between rounded-lg border px-3 py-2">
-                    <Label>Student login</Label>
-                    <Switch checked={extended.login.studentLoginEnabled} onCheckedChange={(c) => setExtended({ ...extended, login: { ...extended.login, studentLoginEnabled: c } })} />
-                  </div>
-                  <div><Label>Username</Label><Input value={extended.login.username} onChange={(e) => setExtended({ ...extended, login: { ...extended.login, username: e.target.value } })} /></div>
+                <div className="rounded-lg border bg-muted/40 p-3 text-sm">
+                  <p className="font-medium">How this student and their parents sign in</p>
+                  <p className="mt-1 text-muted-foreground">
+                    They use the parent phone number. The first time, the password is the date of birth. After that they must choose a 4 to 6 digit PIN, a password, or a text code. The date of birth does not stay the password.
+                  </p>
                 </div>
               </TabsContent>
 

@@ -7,11 +7,13 @@ namespace Campusza.Services.Campusza
     {
         private readonly IDbProvider dbprovider;
         private readonly CustomCryptography cryptography;
+        private readonly ISchoolMessageProvider messages;
 
-        public UserLoginService(IDbProvider dbprovider, CustomCryptography cryptography)
+        public UserLoginService(IDbProvider dbprovider, CustomCryptography cryptography, ISchoolMessageProvider messages)
         {
             this.dbprovider = dbprovider;
             this.cryptography = cryptography;
+            this.messages = messages;
         }
 
         public async Task<UserLoginRes> Login(UserLoginReq req)
@@ -73,8 +75,9 @@ namespace Campusza.Services.Campusza
             string rawHash = cryptography.CalculateSHA256Hash(req.password.Trim());
             bool dobShaped = StudentUserService.TryNormalizeDobPassword(req.password, out string dobPassword);
             string dobHash = dobShaped ? cryptography.CalculateSHA256Hash(dobPassword) : "";
-            if (!string.Equals(user.passwordHash, rawHash, StringComparison.OrdinalIgnoreCase)
-                && (string.IsNullOrEmpty(dobHash) || !string.Equals(user.passwordHash, dobHash, StringComparison.OrdinalIgnoreCase)))
+            bool matchedSecret = string.Equals(user.passwordHash, rawHash, StringComparison.OrdinalIgnoreCase);
+            bool matchedDob = !string.IsNullOrEmpty(dobHash) && string.Equals(user.passwordHash, dobHash, StringComparison.OrdinalIgnoreCase);
+            if (!matchedSecret && !matchedDob)
                 throw new AppException(AppException.ErrorCodes.InvalidCredential, "Invalid mobile number or password.");
 
             if (!string.Equals(user.status, "active", StringComparison.OrdinalIgnoreCase))
@@ -91,8 +94,114 @@ namespace Campusza.Services.Campusza
                 organizationName = org?.Name ?? "",
                 organizationSlug = org?.Slug ?? "",
                 studentId = user.profileId,
-                mobile = mobile
+                mobile = mobile,
+                mustchoosesecret = matchedDob || user.passwordSetupRequired
             };
+        }
+
+        public async Task SetFamilySecret(FamilySecretReq req)
+        {
+            string pin = (req.pin ?? "").Trim();
+            string password = (req.password ?? "").Trim();
+            string secret;
+            bool pinChosen = pin.Length >= 4 && pin.Length <= 6 && pin.All(char.IsDigit);
+            if (pinChosen)
+                secret = pin;
+            else if (password.Length >= 8)
+                secret = password;
+            else
+                throw new AppException(AppException.ErrorCodes.BadRequest, "Choose a 4 to 6 digit PIN, or a password with at least 8 letters.");
+            if (!pinChosen && StudentUserService.TryNormalizeDobPassword(secret, out _))
+                throw new AppException(AppException.ErrorCodes.BadRequest, "Do not use the date of birth.");
+            if (string.IsNullOrWhiteSpace(req.userId))
+                throw new AppException(AppException.ErrorCodes.BadRequest, "Sign in again, then choose a PIN.");
+
+            using IDb db = await dbprovider.GetDb();
+            await db.Connect();
+            var cmd = db.GetCommand(@"
+                UPDATE users
+                SET password_hash = @password_hash, password_setup_required = false, updated_at = @updated_at
+                WHERE id = @id AND is_active = true");
+            db.AddParameter(cmd, "password_hash", DbTypes.Types.String).Value = cryptography.CalculateSHA256Hash(secret);
+            db.AddParameter(cmd, "updated_at", DbTypes.Types.DateTime).Value = DateTime.UtcNow;
+            db.AddParameter(cmd, "id", DbTypes.Types.String).Value = req.userId.Trim();
+            if (await db.ExecuteNonQuery(cmd) == 0)
+                throw new AppException(AppException.ErrorCodes.BadRequest, "That login was not found.");
+        }
+
+        public async Task SendFamilyCode(FamilySecretReq req)
+        {
+            if (!messages.DeliversMessages)
+                throw new AppException(AppException.ErrorCodes.BadRequest, "Text messages are turned off. Choose a PIN.");
+            if (string.IsNullOrWhiteSpace(req.userId))
+                throw new AppException(AppException.ErrorCodes.BadRequest, "Sign in again, then ask for a code.");
+            using IDb db = await dbprovider.GetDb();
+            await db.Connect();
+            var user = await GetUserById(db, req.userId.Trim());
+            if (user == null)
+                throw new AppException(AppException.ErrorCodes.BadRequest, "That login was not found.");
+            var phoneCmd = db.GetCommand("SELECT COALESCE(mobile, '') FROM users WHERE id = @id");
+            db.AddParameter(phoneCmd, "id", DbTypes.Types.String).Value = user.id;
+            string phone = "";
+            using (var reader = await db.Execute(phoneCmd))
+            {
+                if (await reader.ReadAsync())
+                    phone = reader[0]?.ToString() ?? "";
+            }
+            var code = Random.Shared.Next(100000, 999999).ToString();
+            await messages.SendAsync(new SchoolMessage
+            {
+                OrganizationId = user.organizationId,
+                Channel = "sms",
+                To = phone,
+                Body = "Your Campusza code is " + code + ".",
+            });
+            var insert = db.GetCommand(@"
+                INSERT INTO auth_verification_challenges (
+                    id, user_id, organization_id, email, purpose, secret_hash, expires_at, attempt_count, created_at, created_ip
+                ) VALUES (
+                    @id, @user_id, @organization_id, @email, 'family_otp', @secret_hash, @expires_at, 0, @created_at, ''
+                )");
+            db.AddParameter(insert, "id", DbTypes.Types.String).Value = Guid.NewGuid().ToString();
+            db.AddParameter(insert, "user_id", DbTypes.Types.String).Value = user.id;
+            db.AddParameter(insert, "organization_id", DbTypes.Types.String).Value = user.organizationId;
+            db.AddParameter(insert, "email", DbTypes.Types.String).Value = user.email ?? "";
+            db.AddParameter(insert, "secret_hash", DbTypes.Types.String).Value = cryptography.CalculateSHA256Hash(code);
+            db.AddParameter(insert, "expires_at", DbTypes.Types.DateTime).Value = DateTime.UtcNow.AddMinutes(10);
+            db.AddParameter(insert, "created_at", DbTypes.Types.DateTime).Value = DateTime.UtcNow;
+            await db.ExecuteNonQuery(insert);
+        }
+
+        public async Task ConfirmFamilyCode(FamilySecretReq req)
+        {
+            string code = (req.pin ?? "").Trim();
+            if (code.Length != 6 || !code.All(char.IsDigit))
+                throw new AppException(AppException.ErrorCodes.BadRequest, "Enter the 6 digit code.");
+            if (string.IsNullOrWhiteSpace(req.userId))
+                throw new AppException(AppException.ErrorCodes.BadRequest, "Sign in again, then enter the code.");
+            using IDb db = await dbprovider.GetDb();
+            await db.Connect();
+            var cmd = db.GetCommand(@"
+                SELECT id FROM auth_verification_challenges
+                WHERE user_id = @user_id AND purpose = 'family_otp' AND consumed_at IS NULL AND expires_at > @now
+                  AND secret_hash = @secret_hash
+                ORDER BY created_at DESC LIMIT 1");
+            db.AddParameter(cmd, "user_id", DbTypes.Types.String).Value = req.userId.Trim();
+            db.AddParameter(cmd, "now", DbTypes.Types.DateTime).Value = DateTime.UtcNow;
+            db.AddParameter(cmd, "secret_hash", DbTypes.Types.String).Value = cryptography.CalculateSHA256Hash(code);
+            string challengeId = "";
+            using (var reader = await db.Execute(cmd))
+            {
+                if (await reader.ReadAsync())
+                    challengeId = reader["id"]?.ToString() ?? "";
+            }
+            if (challengeId == "")
+                throw new AppException(AppException.ErrorCodes.BadRequest, "That code is not right or it has expired.");
+            var done = db.GetCommand("UPDATE auth_verification_challenges SET consumed_at = @now WHERE id = @id");
+            db.AddParameter(done, "now", DbTypes.Types.DateTime).Value = DateTime.UtcNow;
+            db.AddParameter(done, "id", DbTypes.Types.String).Value = challengeId;
+            await db.ExecuteNonQuery(done);
+            await SetFamilySecret(new FamilySecretReq { userId = req.userId, pin = code });
         }
 
         public async Task<UserLoginRes> UpdateProfile(UserProfileUpdateReq req)

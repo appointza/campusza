@@ -234,6 +234,11 @@ const SignIn = () => {
         });
         return;
       }
+      if (result.mustChooseSecret) {
+        toast({ title: "Choose a PIN", description: "The date of birth works only this once." });
+        navigate("/auth/choose-secret");
+        return;
+      }
       if (returnTo && (returnTo.startsWith("/student") || returnTo.startsWith("/parent"))) {
         toast({ title: "Welcome!", description: "Signed in successfully." });
         navigate(resolvePostLoginPath(session.role, returnTo));
