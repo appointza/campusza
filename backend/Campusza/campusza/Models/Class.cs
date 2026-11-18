@@ -27,6 +27,7 @@ namespace Campusza.Models.Campusza
         public DateTime updatedat { get; set; }
         public string createdby { get; set; } = "";
         public string updatedby { get; set; } = "";
+        public string admissionbatchid { get; set; } = "";
     }
 
     public class ClassSelectReq
@@ -43,11 +44,13 @@ namespace Campusza.Models.Campusza
     {
         public string id { get; set; } = "";
         public string organizationid { get; set; } = "";
+        public string academicyear { get; set; } = "";
     }
 
     public class ClassAssignedToStaffReq
     {
         public string organizationid { get; set; } = "";
+        public string academicyear { get; set; } = "";
         public string staffid { get; set; } = "";
     }
 }

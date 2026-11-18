@@ -45,6 +45,8 @@ import { Copy, Pencil, Plus, Save, Trash2 } from "lucide-react";
 import { referenceValueService } from "@/services/reference-value.service";
 import { gradePeriodService } from "@/services/grade-period.service";
 import { classService } from "@/services/class.service";
+import { collegeService, isCollegeInstitution } from "@/services/college.service";
+import { staffService } from "@/services/staff.service";
 import { termService } from "@/services/term.service";
 import type { Term } from "@/models/term.model";
 import type { GradePeriodScope } from "@/models/grade-period.model";
@@ -72,9 +74,11 @@ import {
   autoAssignTeachersForGrade,
   staffOptionsForSubject,
 } from "@/utils/auto-assign-class-staff";
+import { useAdminAcademicYear } from "@/contexts/AdminAcademicYearContext";
 
 const AdminGradePeriods = () => {
   const { toast } = useToast();
+  const { selectedYearId: sidebarYearId } = useAdminAcademicYear();
   const [grades, setGrades] = useState<ReferenceValue[]>([]);
   const [academicYears, setAcademicYears] = useState<ReferenceValue[]>([]);
   const [terms, setTerms] = useState<Term[]>([]);
@@ -84,6 +88,8 @@ const AdminGradePeriods = () => {
   const [periods, setPeriods] = useState<GradePeriod[]>([]);
   const [allPeriods, setAllPeriods] = useState<GradePeriod[]>([]);
   const [loading, setLoading] = useState(false);
+  const [isCollege, setIsCollege] = useState(false);
+  const [loadError, setLoadError] = useState("");
   const [busy, setBusy] = useState(false);
 
   // Quick setup
@@ -149,13 +155,25 @@ const AdminGradePeriods = () => {
     [staffMembers]
   );
 
-  const gradeSubjects = useMemo(
-    () =>
-      gradeSubjectIds
-        .map((id) => subjectOptions.find((s) => s.id === id))
-        .filter((s): s is ReferenceValue => Boolean(s)),
-    [gradeSubjectIds, subjectOptions]
-  );
+  const gradeSubjects = useMemo(() => {
+    const fromRefs = gradeSubjectIds
+      .map((id) => subjectOptions.find((s) => s.id === id))
+      .filter((s): s is ReferenceValue => Boolean(s));
+    if (!isCollege) return fromRefs;
+    const named = new Map<string, ReferenceValue>();
+    for (const subject of fromRefs) named.set(subject.id, subject);
+    for (const cls of classesForGrade) {
+      for (const subject of cls.subjects || []) {
+        if (!subject.subjectId || named.has(subject.subjectId)) continue;
+        named.set(subject.subjectId, {
+          id: subject.subjectId,
+          name: subject.subjectName || subject.subjectId,
+          category: ReferenceValueCategory.SUBJECT,
+        } as ReferenceValue);
+      }
+    }
+    return gradeSubjectIds.map((id) => named.get(id)).filter((s): s is ReferenceValue => Boolean(s));
+  }, [gradeSubjectIds, subjectOptions, isCollege, classesForGrade]);
 
   const savedGradeSubjectKey = useMemo(() => {
     const meta = selectedGrade?.metadata as Record<string, unknown> | undefined;
@@ -173,8 +191,12 @@ const AdminGradePeriods = () => {
   );
 
   /** Step 2 unlocks only after grade subjects are saved (metadata matches current selection). */
+  const collegeSubjectsReady =
+    isCollege &&
+    gradeSubjectIds.length > 0 &&
+    classesForGrade.some((cls) => (cls.subjects || []).some((subject) => subject.subjectName));
   const subjectsSavedForGrade =
-    gradeSubjectIds.length > 0 && savedGradeSubjectKey === currentGradeSubjectKey;
+    collegeSubjectsReady || (gradeSubjectIds.length > 0 && savedGradeSubjectKey === currentGradeSubjectKey);
 
   const staffChoicesForSubject = (subjectId: string, subjectName: string) =>
     staffOptionsForSubject(activeStaff, subjectOptions, subjectId, subjectName);
@@ -202,10 +224,13 @@ const AdminGradePeriods = () => {
   }, [grades, allPeriods, selectedAcademicYearId, selectedTermId]);
 
   const classMatchesScope = (cls: Class) => {
-    if (selectedTermId && cls.termId !== selectedTermId) return false;
     if (!selectedAcademicYearId) return true;
     const yearName = selectedAcademicYear?.name ?? "";
-    return cls.academicYear === selectedAcademicYearId || (yearName && cls.academicYear === yearName);
+    const yearOk =
+      cls.academicYear === selectedAcademicYearId || (yearName && cls.academicYear === yearName);
+    if (!yearOk) return false;
+    if (isCollege && selectedTermId && cls.termId && cls.termId !== selectedTermId) return false;
+    return true;
   };
 
   const previewSlots = useMemo(
@@ -224,6 +249,7 @@ const AdminGradePeriods = () => {
   const reload = async (gradeId?: string) => {
     if (!scopeReady) return;
     setLoading(true);
+    setLoadError("");
     try {
       const [gradeRefs, yearRefs, subjectRefs, all, staffList, termList] = await Promise.all([
         referenceValueService.getByCategory(ReferenceValueCategory.GRADE),
@@ -250,16 +276,33 @@ const AdminGradePeriods = () => {
       } else {
         setPeriods([]);
       }
-    } catch {
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "The bell schedule could not be loaded.";
+      setLoadError(message);
       toast({
         title: "Failed to load bell schedules",
-        description: "Ensure the grade_periods table exists and try again.",
+        description: message,
         variant: "destructive",
       });
     } finally {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    let cancelled = false;
+    collegeService
+      .institution()
+      .then((info) => {
+        if (!cancelled) setIsCollege(info.iscollege || isCollegeInstitution(info.institutiontype));
+      })
+      .catch(() => {
+        if (!cancelled) setIsCollege(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     const loadMeta = async () => {
@@ -277,7 +320,14 @@ const AdminGradePeriods = () => {
         const yearTerms = termList.filter(
           (t) => t.academicYear === defaultYear || (yearName && t.academicYear === yearName)
         );
-        const defaultTerm = yearTerms[0]?.id ?? termList[0]?.id ?? "";
+        const today = new Date().toISOString().slice(0, 10);
+        const coversToday = (term: Term) => {
+          const start = (term.startDate || "").slice(0, 10);
+          const end = (term.endDate || "").slice(0, 10);
+          return Boolean(start && end && start <= today && today <= end);
+        };
+        const defaultTerm =
+          (yearTerms.find(coversToday) ?? yearTerms[0] ?? termList.find(coversToday) ?? termList[0])?.id ?? "";
         if (defaultTerm) setSelectedTermId((prev) => prev || defaultTerm);
       } catch {
         // keep empty; reload will toast
@@ -285,6 +335,10 @@ const AdminGradePeriods = () => {
     };
     void loadMeta();
   }, []);
+
+  useEffect(() => {
+    if (sidebarYearId) setSelectedAcademicYearId(sidebarYearId);
+  }, [sidebarYearId]);
 
   useEffect(() => {
     if (!scopeReady) return;
@@ -781,9 +835,9 @@ const AdminGradePeriods = () => {
     <DashboardLayout role="admin" userName="Admin User">
       <div className="space-y-6">
         <div>
-          <h1 className="text-3xl font-display font-bold text-foreground">Bell schedule by grade</h1>
+          <h1 className="text-3xl font-display font-bold text-foreground">Period times</h1>
           <p className="text-muted-foreground mt-1">
-            Bell schedules, grade subjects, and staff are scoped to organization, academic year, and term.
+            Set when each period starts and ends. Do this before you build the class timetable. Pick the year, the term, then the grade.
           </p>
         </div>
 
@@ -854,7 +908,7 @@ const AdminGradePeriods = () => {
               </p>
             ) : !selectedGradeId ? (
               <p className="text-sm text-muted-foreground py-8 text-center">
-                Add grades in Settings first, then configure bells here.
+                {loadError || "Add grades in Settings first, then configure bells here."}
               </p>
             ) : (
               <>
@@ -865,12 +919,19 @@ const AdminGradePeriods = () => {
                     <CardTitle className="text-base font-display">Subjects for this grade</CardTitle>
                   </div>
                   <CardDescription>
-                    Select subjects once for {selectedGrade?.name}, then click <strong>Save grade subjects</strong>.
-                    Every class in this grade uses this list in step 2.
+                    {collegeSubjectsReady
+                      ? `These subjects come from the course for ${selectedGrade?.name}. They are already on the section. You do not pick them again.`
+                      : <>Select subjects once for {selectedGrade?.name}, then click <strong>Save grade subjects</strong>. Every class in this grade uses this list in step 2.</>}
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  {subjectOptions.length === 0 ? (
+                  {collegeSubjectsReady ? (
+                    <ul className="list-disc pl-5 text-sm">
+                      {gradeSubjects.map((subject) => (
+                        <li key={subject.id}>{subject.name}</li>
+                      ))}
+                    </ul>
+                  ) : subjectOptions.length === 0 ? (
                     <p className="text-sm text-muted-foreground">
                       Add subjects in{" "}
                       <Link to="/admin/settings" className="underline font-medium">

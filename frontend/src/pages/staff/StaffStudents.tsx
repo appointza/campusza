@@ -58,6 +58,7 @@ import { staffService } from "@/services/staff.service";
 import { studentEnrollmentService } from "@/services/student-enrollment.service";
 import { StudentEditDialog, type StudentEnrollmentContext } from "@/components/students/StudentEditDialog";
 import { pageService, mapReferenceValuesFromPage } from "@/services/page.service";
+import { collegeService, classesForInstitution, isCollegeInstitution } from "@/services/college.service";
 import type { Student } from "@/models/student.model";
 import type { Class } from "@/models/class.model";
 import type { StudentEnrollmentWithProfile, PromotionOutcome } from "@/models/student-enrollment.model";
@@ -114,6 +115,7 @@ const StaffStudents = () => {
   const [selectedClassId, setSelectedClassId] = useState(() => searchParams.get("classId") ?? "");
   const [students, setStudents] = useState<StudentRow[]>([]);
   const [classes, setClasses] = useState<Class[]>([]);
+  const [isCollege, setIsCollege] = useState(false);
   const [referenceValues, setReferenceValues] = useState<ReferenceValue[]>([]);
 
   const [isAddOpen, setIsAddOpen] = useState(false);
@@ -186,16 +188,27 @@ const StaffStudents = () => {
   );
 
   const addFormClassOptions = useMemo(() => {
-    if (!addForm.currentAcademicYear) return classes;
+    const source = classesForInstitution(classes, isCollege);
+    if (!addForm.currentAcademicYear) return source;
     const yearName = resolveReferenceValueName(
       referenceValues,
       ReferenceValueCategory.ACADEMIC_YEAR,
       addForm.currentAcademicYear
     );
-    if (!yearName) return classes;
-    const matched = classes.filter((c) => c.academicYear === yearName);
-    return matched.length > 0 ? matched : classes;
-  }, [classes, addForm.currentAcademicYear, referenceValues]);
+    if (!yearName) return source;
+    const matched = source.filter((c) => c.academicYear === yearName);
+    return matched.length > 0 ? matched : source;
+  }, [classes, isCollege, addForm.currentAcademicYear, referenceValues]);
+
+  useEffect(() => {
+    let cancelled = false;
+    collegeService.institution().then((info) => {
+      if (!cancelled) setIsCollege(info.iscollege || isCollegeInstitution(info.institutiontype));
+    }).catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -212,6 +225,7 @@ const StaffStudents = () => {
             grade: String(item.grade ?? ""),
             section: String(item.section ?? ""),
             academicYear: String(item.academicyear ?? ""),
+            admissionBatchId: String(item.admissionbatchid ?? ""),
           } as Class;
         })
       );

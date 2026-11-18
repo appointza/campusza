@@ -47,6 +47,7 @@ type ClassOption = {
   gradeRefId: string;
   section: string;
   termId: string;
+  admissionBatchId: string;
 };
 
 function gradeStorageKey(seriesId: string) {
@@ -86,6 +87,7 @@ const AdminExamSeriesDetail = () => {
             gradeRefId: String(item.graderefid ?? item.grade ?? ""),
             section: String(item.section ?? ""),
             termId: String(item.termid ?? ""),
+            admissionBatchId: String(item.admissionbatchid ?? ""),
           };
         })
       );
@@ -126,7 +128,10 @@ const AdminExamSeriesDetail = () => {
   );
 
   const classesForSelectedGrade = useMemo(() => {
-    if (!selectedGrade || !series?.termId) return [];
+    if (!series?.termId) return [];
+    const sections = classOptions.filter((c) => c.termId === series.termId && c.admissionBatchId);
+    if (sections.length > 0) return sections;
+    if (!selectedGrade) return [];
     return classOptions.filter(
       (c) =>
         c.termId === series.termId &&

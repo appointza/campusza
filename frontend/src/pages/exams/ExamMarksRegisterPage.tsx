@@ -49,7 +49,13 @@ export function ExamMarksRegisterPage({ role }: Props) {
         if (isAdmin) {
           const page = await pageService.getAdminExamsPage();
           const classes = Array.isArray(page.classoptions) ? page.classoptions : [];
-          setClassOptions(classes.map((c) => ({ id: String(c.id ?? ""), name: String(c.name ?? "") })));
+          const mapped = classes.map((c) => ({
+            id: String(c.id ?? ""),
+            name: String(c.name ?? ""),
+            admissionBatchId: String((c as { admissionbatchid?: string }).admissionbatchid ?? ""),
+          }));
+          const sections = mapped.filter((c) => c.admissionBatchId);
+          setClassOptions(sections.length > 0 ? sections : mapped);
         } else {
           const page = await pageService.getStaffClassesPage();
           setClassOptions(

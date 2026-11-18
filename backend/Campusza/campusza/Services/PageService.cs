@@ -1028,6 +1028,7 @@ namespace Campusza.Services.Campusza
                     ? sectionName
                     : c.section ?? "",
                 academicyear = c.academicyear ?? "",
+                admissionbatchid = c.admissionbatchid ?? "",
             }).ToList();
 
             return new AdminStudentsPageRes
@@ -1138,6 +1139,7 @@ namespace Campusza.Services.Campusza
                 graderefid = c.grade ?? "",
                 section = ResolveRefName(refs, "class_section", c.section) is var s && !string.IsNullOrWhiteSpace(s) ? s : c.section ?? "",
                 termid = c.termid ?? "",
+                admissionbatchid = c.admissionbatchid ?? "",
             }).ToList();
 
             var seriesList = await examSeriesService.Select(new ExamSeriesSelectReq { organizationid = orgId });

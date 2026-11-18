@@ -23,6 +23,7 @@ import { onboardingService } from "@/services/onboarding.service";
 import { staffService } from "@/services/staff.service";
 import { schoolRoomApi } from "@/services/school-room.service";
 import { classService } from "@/services/class.service";
+import { collegeErrorMessage, collegeService, isCollegeInstitution } from "@/services/college.service";
 import { useAdminAcademicYear } from "@/contexts/AdminAcademicYearContext";
 import { shortYear } from "@/utils/class-label";
 import { writeAcademicYearId } from "@/utils/academic-year-session";
@@ -290,7 +291,17 @@ const AdminOnboarding = () => {
   const [dismissedSuggestions, setDismissedSuggestions] = useState<Record<string, string[]>>({});
   const [rooms, setRooms] = useState<SchoolRoom[]>([]);
   const [roomForm, setRoomForm] = useState({ name: "", capacity: "40" });
+  const [isCollege, setIsCollege] = useState(false);
   const [setupClasses, setSetupClasses] = useState<{ id: string; name: string }[]>([]);
+  const [programmeForm, setProgrammeForm] = useState({
+    department: "Computer Science",
+    code: "BSC-CS",
+    name: "B.Sc Computer Science",
+    years: "3",
+    batch: "2026-29",
+    section: "A",
+    subject: "Programming in C",
+  });
   const [classForm, setClassForm] = useState({ grade: "", section: "", roomId: "" });
   const [staffList, setStaffList] = useState<Staff[]>([]);
   const [staffForm, setStaffForm] = useState({
@@ -329,6 +340,12 @@ const AdminOnboarding = () => {
       setRooms(await schoolRoomApi.select(true));
     } catch {
       setRooms([]);
+    }
+    try {
+      const info = await collegeService.institution();
+      setIsCollege(info.iscollege || isCollegeInstitution(info.institutiontype));
+    } catch {
+      setIsCollege(false);
     }
     return { values, termList, isComplete: Boolean(page.iscomplete) };
   }, []);
@@ -673,6 +690,67 @@ const AdminOnboarding = () => {
     }
     onboardingService.markCompleteLocally();
     navigate("/admin", { replace: true });
+  };
+
+  const saveProgramme = async () => {
+    const code = programmeForm.code.trim();
+    const name = programmeForm.name.trim();
+    const batch = programmeForm.batch.trim();
+    const section = programmeForm.section.trim() || "A";
+    const years = Number(programmeForm.years) || 3;
+    if (!code || !name || !batch || !termForm.academicYear) {
+      toast({
+        title: "Programme needs a code, name, and batch",
+        description: "Create the academic year and term first.",
+        variant: "destructive",
+      });
+      return;
+    }
+    setBusy(true);
+    try {
+      if (programmeForm.department.trim()) {
+        const existing = getReferenceValuesByCategory(refs, ReferenceValueCategory.DEPARTMENT)
+          .some((item) => item.name.trim().toLowerCase() === programmeForm.department.trim().toLowerCase());
+        if (!existing) {
+          await referenceValueService.create({
+            category: ReferenceValueCategory.DEPARTMENT,
+            name: programmeForm.department.trim(),
+            code: toReferenceCode(programmeForm.department),
+            isActive: true,
+          });
+        }
+      }
+      const course = await collegeService.saveCourse({ coursecode: code, coursename: name, durationyears: years });
+      const semester = course.semesters.find((item) => item.semesterno === 1) ?? course.semesters[0];
+      if (semester && programmeForm.subject.trim()) {
+        await collegeService.saveSubject({
+          coursesemesterid: semester.id,
+          subjectcode: toReferenceCode(programmeForm.subject),
+          subjectname: programmeForm.subject.trim(),
+        });
+      }
+      const savedBatch = await collegeService.saveBatch({
+        courseid: course.id,
+        courseversionid: course.versionid,
+        batchname: batch,
+        admissionacademicyearid: termForm.academicYear,
+      });
+      const progress = await collegeService.progress();
+      const active = progress.find((row) => row.admissionbatchid === savedBatch.id && row.status === "active")
+        ?? progress.find((row) => row.admissionbatchid === savedBatch.id);
+      if (active && section.toUpperCase() !== "A") await collegeService.addSection(active.id, section);
+      const label = `${name} · ${batch} · ${section}`;
+      setSetupClasses((current) => [{ id: savedBatch.id, name: label }, ...current]);
+      toast({ title: "Programme created", description: `${label} is the section students join.` });
+    } catch (error) {
+      toast({
+        title: "Could not create the programme",
+        description: collegeErrorMessage(error, "Check the year and term, then try again."),
+        variant: "destructive",
+      });
+    } finally {
+      setBusy(false);
+    }
   };
 
   const saveClass = async () => {
@@ -1272,7 +1350,80 @@ const AdminOnboarding = () => {
           </Card>
         )}
 
-        {isClassStep && (
+        {isClassStep && isCollege && (
+          <Card className="shadow-xl border-border/50">
+            <CardHeader>
+              <CardTitle className="font-display flex items-center gap-2">
+                <GraduationCap className="h-5 w-5 text-primary" />
+                Create your first programme and batch
+              </CardTitle>
+              <CardDescription>
+                Department, then the degree, the batch, and section A. Semester 1 is created with the programme. Its subject is used on the timetable, exams, marks, and fees for that section.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {setupClasses.length > 0 ? (
+                <div className="rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-800">
+                  {setupClasses.map((item) => item.name).join(", ")} saved.
+                </div>
+              ) : null}
+              <div className="space-y-2">
+                <Label>Department *</Label>
+                <Input value={programmeForm.department} onChange={(e) => setProgrammeForm({ ...programmeForm, department: e.target.value })} placeholder="Computer Science" />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-2">
+                  <Label>Programme code *</Label>
+                  <Input value={programmeForm.code} onChange={(e) => setProgrammeForm({ ...programmeForm, code: e.target.value })} placeholder="BSC-CS" />
+                </div>
+                <div className="space-y-2">
+                  <Label>Years *</Label>
+                  <Select value={programmeForm.years} onValueChange={(years) => setProgrammeForm({ ...programmeForm, years })}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="3">3 years · 6 semesters</SelectItem>
+                      <SelectItem value="4">4 years · 8 semesters</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label>Programme *</Label>
+                <Input value={programmeForm.name} onChange={(e) => setProgrammeForm({ ...programmeForm, name: e.target.value })} placeholder="B.Sc Computer Science" />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-2">
+                  <Label>Batch *</Label>
+                  <Input value={programmeForm.batch} onChange={(e) => setProgrammeForm({ ...programmeForm, batch: e.target.value })} placeholder="2026-29" />
+                </div>
+                <div className="space-y-2">
+                  <Label>Section *</Label>
+                  <Input value={programmeForm.section} onChange={(e) => setProgrammeForm({ ...programmeForm, section: e.target.value })} placeholder="A" />
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label>First semester subject</Label>
+                <Input value={programmeForm.subject} onChange={(e) => setProgrammeForm({ ...programmeForm, subject: e.target.value })} placeholder="Programming in C" />
+              </div>
+              <Button variant="hero" className="w-full" onClick={() => void saveProgramme()} disabled={busy}>
+                <Plus className="h-4 w-4 mr-2" />
+                Save programme
+              </Button>
+              <div className="flex justify-between pt-2">
+                <Button variant="outline" onClick={() => setStep(step - 1)}>
+                  <ArrowLeft className="h-4 w-4 mr-2" />
+                  Back
+                </Button>
+                <Button variant="hero" onClick={goNext} disabled={busy || setupClasses.length === 0}>
+                  Continue
+                  <ArrowRight className="h-4 w-4 ml-2" />
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {isClassStep && !isCollege && (
           <Card className="shadow-xl border-border/50">
             <CardHeader>
               <CardTitle className="font-display flex items-center gap-2">

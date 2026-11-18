@@ -72,6 +72,7 @@ class ClassService {
             updatedAt: data?.updatedat,
             createdBy: data?.createdby,
             updatedBy: data?.updatedby,
+            admissionBatchId: data?.admissionbatchid || "",
         } as Class;
     }
 

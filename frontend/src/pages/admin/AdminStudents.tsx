@@ -35,6 +35,7 @@ import type { Student } from "@/models/student.model";
 import type { StudentEnrollmentWithProfile } from "@/models/student-enrollment.model";
 import type { Class } from "@/models/class.model";
 import { ReferenceValueCategory, getReferenceValuesByCategory, resolveReferenceValueId, resolveReferenceValueName, type ReferenceValue } from "@/models/referencevalue.model";
+import { collegeService, classesForInstitution, isCollegeInstitution } from "@/services/college.service";
 import { admissionNumberService } from "@/services/admission-number.service";
 import { defaultAdmissionNumberSettings, type AdmissionNumberSettings } from "@/models/admission-number.model";
 import {
@@ -183,6 +184,7 @@ const AdminStudents = () => {
   const [filterClassId, setFilterClassId] = useState<string>("all");
   const [loading, setLoading] = useState(true);
   const [classOptions, setClassOptions] = useState<Class[]>([]);
+  const [isCollege, setIsCollege] = useState(false);
   const [referenceValues, setReferenceValues] = useState<ReferenceValue[]>([]);
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [addAttempted, setAddAttempted] = useState(false);
@@ -209,6 +211,16 @@ const AdminStudents = () => {
     status: "active",
   });
 
+  useEffect(() => {
+    let cancelled = false;
+    collegeService.institution().then((info) => {
+      if (!cancelled) setIsCollege(info.iscollege || isCollegeInstitution(info.institutiontype));
+    }).catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const loadStudents = useCallback(async () => {
     if (!yearScopeReady) return;
     setLoading(true);
@@ -234,6 +246,7 @@ const AdminStudents = () => {
             grade: String(item.grade ?? ""),
             section: String(item.section ?? ""),
             academicYear: String(item.academicyear ?? ""),
+            admissionBatchId: String(item.admissionbatchid ?? ""),
           } as Class;
         })
       );
@@ -284,14 +297,19 @@ const AdminStudents = () => {
 
   const classesForFilterYear = useMemo(() => {
     if (!selectedYearId) return classOptions;
-    return classOptions.filter((c) => academicYearsMatch(c.academicYear, selectedYearId, referenceValues));
-  }, [classOptions, selectedYearId, referenceValues]);
+    return institutionClasses.filter((c) => academicYearsMatch(c.academicYear, selectedYearId, referenceValues));
+  }, [institutionClasses, selectedYearId, referenceValues]);
+
+  const institutionClasses = useMemo(
+    () => classesForInstitution(classOptions, isCollege),
+    [classOptions, isCollege],
+  );
 
   const addFormClassOptions = useMemo(() => {
     const year = addFormData.currentAcademicYear;
     if (!year) return [];
-    return classOptions.filter((c) => academicYearsMatch(c.academicYear, year, referenceValues));
-  }, [classOptions, addFormData.currentAcademicYear, referenceValues]);
+    return institutionClasses.filter((c) => academicYearsMatch(c.academicYear, year, referenceValues));
+  }, [institutionClasses, addFormData.currentAcademicYear, referenceValues]);
 
   useEffect(() => {
     if (filterClassId === "all") return;

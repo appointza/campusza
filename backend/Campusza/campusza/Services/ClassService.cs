@@ -47,7 +47,8 @@ namespace Campusza.Services.Campusza
                 }
             }
             catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UndefinedColumn
-                && ex.MessageText.Contains("school_room_id", StringComparison.OrdinalIgnoreCase))
+                && (ex.MessageText.Contains("school_room_id", StringComparison.OrdinalIgnoreCase)
+                    || ex.MessageText.Contains("admission_batch_id", StringComparison.OrdinalIgnoreCase)))
             {
                 queryBuilder = querybuilderprovider.GetQueryBuilder(ClassSelectQuery(includeSchoolRoomId: false));
                 ApplyClassSelectFilters(queryBuilder, req);
@@ -64,6 +65,7 @@ namespace Campusza.Services.Campusza
                 SELECT 
                     id, name, grade, section, academic_year, term_id, capacity, current_enrollment,
                     room, {0} class_teacher_id, class_teacher_name, assistant_mentor_id, assistant_mentor_name,
+                    COALESCE(admission_batch_id, '') AS admission_batch_id,
                     subjects, schedule, status,
                     organization_id, is_active, created_at, updated_at, created_by, updated_by
                 FROM classes
@@ -78,8 +80,7 @@ namespace Campusza.Services.Campusza
                 queryBuilder.AddParameter("id", "=", "id", req.id, DbTypes.Types.String);
             if (!string.IsNullOrWhiteSpace(req.organizationid))
                 queryBuilder.AddParameter("organization_id", "=", "organization_id", req.organizationid, DbTypes.Types.String);
-            if (!string.IsNullOrEmpty(req.academicyear))
-                queryBuilder.AddParameter("academic_year", "=", "academic_year", req.academicyear, DbTypes.Types.String);
+            AcademicYearScope.Apply(queryBuilder, "academic_year", req.academicyear);
             if (!string.IsNullOrWhiteSpace(req.termid))
                 queryBuilder.AddParameter("term_id", "=", "term_id", req.termid, DbTypes.Types.String);
             if (!string.IsNullOrWhiteSpace(req.classteacherid))
@@ -119,6 +120,7 @@ namespace Campusza.Services.Campusza
             temp.updatedat = reader["updated_at"] == DBNull.Value ? DateTime.MinValue : Convert.ToDateTime(reader["updated_at"]);
             temp.createdby = reader["created_by"] == DBNull.Value ? "" : reader["created_by"].ToString();
             temp.updatedby = reader["updated_by"] == DBNull.Value ? "" : reader["updated_by"].ToString();
+            temp.admissionbatchid = ReadOptionalString(reader, "admission_batch_id");
             return temp;
         }
 
@@ -483,6 +485,7 @@ namespace Campusza.Services.Campusza
                 classObj.termid = termId ?? "";
             if (string.IsNullOrWhiteSpace(classObj.academicyear))
                 classObj.academicyear = academicYear ?? "";
+            classObj.academicyear = AcademicYearScope.Require(classObj.academicyear);
 
             if (string.IsNullOrWhiteSpace(classObj.termid))
                 throw new AppException(AppException.ErrorCodes.BadRequest, "Term is required. Please create a term first.");

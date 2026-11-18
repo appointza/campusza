@@ -24,6 +24,8 @@ export interface Class {
   updatedAt: string;
   createdBy: string;
   updatedBy?: string;
+  /** Set for a college section. Empty on a school class. */
+  admissionBatchId?: string;
 }
 
 export interface ClassSubject {

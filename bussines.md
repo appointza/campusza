@@ -272,6 +272,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
   - An admission batch is one course plus one admission academic year. Several batches can be active in the same sidebar year. The college menu does not show a separate Analytics screen.
   - Semester 1 is mapped to the first academic term of the admission year, then each following course semester uses the next term. Two terms per year (for example Odd and Even) live in **Settings → References → Academic terms**.
   - The running section is a normal class (`BSC-CS · 2021 · Sem 5 · A`) for that sidebar year and term. Attendance, homework, exams, and fees keep using that class.
+  - A college setup creates a department, a programme, a batch, semesters, and a section. It does not create a school class such as "B.Sc CS - Year 1-A". Subjects on the semester are copied onto that section. Period times, exams, marks, and fees use the section. Add Student and the marks register list the section only, once a section exists.
   - **Promote** is an admin action while another semester remains. It completes the current semester, opens the next one, creates the same sections, and moves current students onto the new class. The old class and its attendance stay. Promoting the same semester again does not create a second copy. Each student who moves gets a promotion history row from the old section to the new section.
   - The last semester of the course (semester 6 of a 3-year course, semester 8 of a 4-year course) shows **Complete**. There is no further semester. Complete finishes that semester, marks the batch complete, and closes the students’ current enrollment. After that the row says **Complete** and the button is gone.
   - A student has one profile and one active course admission. Placing them in a section updates the current enrollment and leaves the previous enrollment as history. The student **History** tab lists every past semester and every promotion. Semester 1 is the admission term, so those students have an enrollment and no promotion yet. Years show by name.
@@ -726,6 +727,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 
 | Date | Area | Change |
 |------|------|--------|
+| 2026-11-18 | College | Setup creates a programme, batch, and section. Exams and Add Student use that section, and its subjects. |
 | 2026-11-18 | Sidebar | The signed-in owner's name from registration is shown, such as Test Owner. |
 | 2026-11-18 | Staff | Inviting a teacher shows a spinner, then "Invite sent to" their email, or the send error. |
 | 2026-11-18 | Sign in | An empty staff or student sign-in asks for the missing email, mobile, or password. |

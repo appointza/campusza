@@ -93,6 +93,7 @@ namespace Campusza.Models.Campusza
         public string grade { get; set; } = "";
         public string section { get; set; } = "";
         public string academicyear { get; set; } = "";
+        public string admissionbatchid { get; set; } = "";
     }
 
     // --- Staff Schedule ---
@@ -418,6 +419,7 @@ namespace Campusza.Models.Campusza
         public string graderefid { get; set; } = "";
         public string section { get; set; } = "";
         public string termid { get; set; } = "";
+        public string admissionbatchid { get; set; } = "";
     }
 
     // --- Student exam timetable ---
