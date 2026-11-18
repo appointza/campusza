@@ -1,6 +1,7 @@
 using Campusza.Models;
 using Campusza.Models.Campusza;
 using Campusza.Services.Campusza;
+using Campusza.Utils;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Campusza.Controllers.Campusza
@@ -90,6 +91,8 @@ namespace Campusza.Controllers.Campusza
         {
             ActionRes<UserLoginRes> result = new ActionRes<UserLoginRes>();
 
+            if (req?.item == null)
+                throw new AppException(AppException.ErrorCodes.BadRequest, "Email and password are required.");
             result.item = await userLoginService.Login(req.item);
 
             return Ok(result);
@@ -99,6 +102,8 @@ namespace Campusza.Controllers.Campusza
         public async Task<ActionResult<ActionRes<UserLoginRes>>> LoginWithMobile(ActionReq<UserMobileLoginReq> req)
         {
             ActionRes<UserLoginRes> result = new ActionRes<UserLoginRes>();
+            if (req?.item == null)
+                throw new AppException(AppException.ErrorCodes.BadRequest, "Mobile number and password are required.");
             result.item = await userLoginService.LoginWithMobile(req.item);
             return Ok(result);
         }

@@ -193,7 +193,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 ### `/signin`
 - **Who:** Public
 - **Purpose:** Login; session stored for API calls (`campusza_user` in localStorage).
-- **Rules:** Staff tab: enter email — if the account still needs a password, the page shows **Set password** (emails a link on this screen; no separate forgot-password steps). After setting password via the email link, use **I set my password — sign in** to show the password field. Normal accounts see email + password and **Sign In**; **Forgot your password?** sends a reset link inline (same email API). Students: mobile + DOB tab. **`users.isfactory = true`** marks a **platform super admin**; login response includes **`isfactory`** and the session stores it for future cross-org tooling (same admin UI as org admin today).
+- **Rules:** A sign-in with no email or password returns "Email and password are required." A sign-in with no mobile or password returns "Mobile number and password are required." Staff tab: enter email — if the account still needs a password, the page shows **Set password** (emails a link on this screen; no separate forgot-password steps). After setting password via the email link, use **I set my password — sign in** to show the password field. Normal accounts see email + password and **Sign In**; **Forgot your password?** sends a reset link inline (same email API). Students: mobile + DOB tab. **`users.isfactory = true`** marks a **platform super admin**; login response includes **`isfactory`** and the session stores it for future cross-org tooling (same admin UI as org admin today).
 
 ### `/auth/forgot-password`
 - **Who:** Public
@@ -726,6 +726,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 
 | Date | Area | Change |
 |------|------|--------|
+| 2026-11-18 | Sign in | An empty staff or student sign-in asks for the missing email, mobile, or password. |
 | 2026-11-18 | Setup | The wizard asks for the first class, then selects that academic year as 2026-27. |
 | 2026-11-18 | Fees | Recording a payment shows the student, fee, and balance, then a receipt with print and done. |
 | 2026-11-18 | Students | Add Student marks required fields, and sign-in uses the student's mobile on the form, the sign-in page, and the import sheet. |

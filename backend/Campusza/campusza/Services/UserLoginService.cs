@@ -18,7 +18,7 @@ namespace Campusza.Services.Campusza
 
         public async Task<UserLoginRes> Login(UserLoginReq req)
         {
-            if (string.IsNullOrWhiteSpace(req.email) || string.IsNullOrWhiteSpace(req.password))
+            if (req == null || string.IsNullOrWhiteSpace(req.email) || string.IsNullOrWhiteSpace(req.password))
                 throw new AppException(AppException.ErrorCodes.BadRequest, "Email and password are required.");
 
             using (IDb db = await dbprovider.GetDb())
@@ -61,6 +61,8 @@ namespace Campusza.Services.Campusza
 
         public async Task<UserLoginRes> LoginWithMobile(UserMobileLoginReq req)
         {
+            if (req == null)
+                throw new AppException(AppException.ErrorCodes.BadRequest, "Mobile number and password are required.");
             string mobile = StudentUserService.NormalizeMobile(req.mobile);
             if (string.IsNullOrWhiteSpace(mobile) || string.IsNullOrWhiteSpace(req.password))
                 throw new AppException(AppException.ErrorCodes.BadRequest, "Mobile number and password are required.");
