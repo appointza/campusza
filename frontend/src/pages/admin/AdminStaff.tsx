@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { staffService } from "@/services/staff.service";
+import { describeApiError } from "@/utils/api-error";
 import type { Staff, StaffRole, StaffStatus } from "@/models/staff.model";
 import { getStaffRoleLabel, getStaffStatusLabel } from "@/models/staff.model";
 import { cn } from "@/lib/utils";
@@ -207,6 +208,7 @@ const AdminStaff = () => {
   const [editingStaffId, setEditingStaffId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<StaffEditForm | null>(null);
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [invitingId, setInvitingId] = useState<string | null>(null);
   const [departmentError, setDepartmentError] = useState<string | null>(null);
 
   const departmentOptions = useMemo(
@@ -238,6 +240,7 @@ const AdminStaff = () => {
               department: String(item.department ?? ""),
               status: String(item.status ?? ""),
               subjects: parseSubjectList(item.subjects_json ?? item.subjects),
+              appInviteStatus: item.appinvitestatus === "active" || item.appinvitestatus === "invited" ? item.appinvitestatus : "not_invited",
             } as Staff;
           })
         );
@@ -427,9 +430,9 @@ const AdminStaff = () => {
                             <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-medium", roleChip)}>
                               {formatRole(staff.role)}
                             </span>
-                            {(staff.staffId || staff.id) ? (
-                              <span className="truncate text-[11px] text-muted-foreground">{staff.staffId || staff.id}</span>
-                            ) : null}
+                            <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+                              {staff.appInviteStatus === "active" ? "Active" : staff.appInviteStatus === "invited" ? "Invited" : "Not invited"}
+                            </span>
                           </div>
                         </div>
                       </div>
@@ -669,6 +672,25 @@ const AdminStaff = () => {
                           <StaffField label="Department">{departmentName || "—"}</StaffField>
                         </div>
 
+                        {staff.appInviteStatus === "active" ? null : (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={invitingId === staff.id}
+                            onClick={() => {
+                              setInvitingId(staff.id);
+                              void staffService.invite(staff).then(() => {
+                                setStaffData((rows) => rows.map((row) => row.id === staff.id ? { ...row, appInviteStatus: "invited" } : row));
+                                toast({ title: "Invite sent", description: "They can set a password from the email." });
+                              }).catch((error) => {
+                                toast({ title: "Invite not sent", description: describeApiError(error, "Nothing was sent."), variant: "destructive" });
+                              }).finally(() => setInvitingId(null));
+                            }}
+                          >
+                            {invitingId === staff.id ? "Sending…" : staff.appInviteStatus === "invited" ? "Resend invite" : "Invite to app"}
+                          </Button>
+                        )}
                         <StaffField label="Subjects">
                           {subjectNames.length > 0 ? (
                             <div className="flex flex-wrap gap-1.5">

@@ -155,6 +155,7 @@ class StaffService {
             createdBy: data?.createdby,
             updatedBy: data?.updatedby,
             generatedPassword: data?.generatedpassword || "",
+            appInviteStatus: data?.appinvitestatus === "active" || data?.appinvitestatus === "invited" ? data.appinvitestatus : "not_invited",
         } as Staff;
     }
 
@@ -234,6 +235,18 @@ class StaffService {
     public async update(staff: Partial<Staff>): Promise<Staff> {
         const response = await apiClient.post<ActionRes<Staff>>(`${this.endpoint}/Save`, { item: this.mapToServer(staff) });
         return this.mapFromServer(response.data.item);
+    }
+
+    public async invite(staff: Pick<Staff, "id" | "staffId" | "email">): Promise<string> {
+        const response = await apiClient.post<ActionRes<string>>(`${this.endpoint}/Invite`, {
+            item: {
+                id: staff.id,
+                staffid: staff.staffId || staff.id,
+                organizationid: this.getOrganizationId(),
+                email: staff.email || "",
+            },
+        });
+        return response.data.item;
     }
 
     public async delete(id: string): Promise<boolean> {

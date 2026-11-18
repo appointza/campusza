@@ -129,7 +129,51 @@ namespace Campusza.Services.Campusza
                     result.Add(temp);
                 }
             }
+            await AttachInviteStatuses(db, result);
             return result;
+        }
+
+        public async Task<string> InviteToApp(Staff req)
+        {
+            if (!authenticationService.CanSendEmail())
+                throw new AppException(AppException.ErrorCodes.BadRequest, "Email is turned off. Nothing was sent.");
+            using IDb db = await dbprovider.GetDb();
+            await db.Connect();
+            var matches = await SelectTransaction(db, new StaffSelectReq
+            {
+                id = string.IsNullOrWhiteSpace(req.id) ? req.staffid : req.id,
+                organizationid = req.organizationid ?? "",
+            });
+            var staff = matches.FirstOrDefault();
+            if (staff == null)
+                throw new AppException(AppException.ErrorCodes.BadRequest, "That staff member was not found.");
+            if (string.IsNullOrWhiteSpace(staff.email))
+                throw new AppException(AppException.ErrorCodes.BadRequest, "Add an email address before inviting this person.");
+            if (staff.appinvitestatus == "active")
+                throw new AppException(AppException.ErrorCodes.BadRequest, "This person already set a password.");
+
+            await db.BeginTransaction();
+            try
+            {
+                await CreateUserForStaffTransaction(db, staff);
+                var userId = await FindUserIdAsync(db, staff.staffid, staff.email);
+                if (string.IsNullOrWhiteSpace(userId))
+                    throw new AppException(AppException.ErrorCodes.BadRequest, "Could not open an app login for this person.");
+                var displayName = string.IsNullOrWhiteSpace(staff.fullname)
+                    ? $"{staff.firstname} {staff.lastname}".Trim()
+                    : staff.fullname;
+                var sent = await authenticationService.IssueInitialSetupForUserAsync(
+                    db, userId, staff.email, staff.organizationid ?? "", displayName);
+                if (!sent)
+                    throw new AppException(AppException.ErrorCodes.BadRequest, "The invite email could not be sent.");
+                await db.CommitTransaction();
+                return "invited";
+            }
+            catch
+            {
+                await db.RollbackTransaction();
+                throw;
+            }
         }
 
         public async Task<Staff> Insert(Staff staff)
@@ -446,17 +490,61 @@ namespace Campusza.Services.Campusza
             db.AddParameter(cmd, "created_by", DbTypes.Types.String).Value = ResolveActor();
 
             await db.ExecuteNonQuery(cmd);
-
             staff.generatedpassword = "";
-            string displayName = string.IsNullOrWhiteSpace(staff.fullname)
-                ? $"{staff.firstname} {staff.lastname}".Trim()
-                : staff.fullname;
-            await authenticationService.IssueInitialSetupForUserAsync(
-                db,
-                userId,
-                email,
-                staff.organizationid ?? "",
-                displayName);
+        }
+
+        private async Task AttachInviteStatuses(IDb db, List<Staff> staff)
+        {
+            if (staff.Count == 0)
+                return;
+            var cmd = db.GetCommand(@"
+                SELECT profile_id, lower(email) AS email,
+                       COALESCE(password_setup_required, true) AS setup_required,
+                       EXISTS (
+                         SELECT 1 FROM auth_verification_challenges c
+                         WHERE c.user_id = users.id AND c.purpose = 'initial_setup'
+                       ) AS invited
+                FROM users
+                WHERE is_active = true");
+            var rows = new List<(string Profile, string Email, bool Setup, bool Invited)>();
+            using (var reader = await db.Execute(cmd))
+            {
+                while (await reader.ReadAsync())
+                {
+                    rows.Add((
+                        reader["profile_id"]?.ToString() ?? "",
+                        reader["email"]?.ToString() ?? "",
+                        Convert.ToBoolean(reader["setup_required"]),
+                        Convert.ToBoolean(reader["invited"])));
+                }
+            }
+            foreach (var person in staff)
+            {
+                var match = rows.FirstOrDefault(row =>
+                    (!string.IsNullOrWhiteSpace(person.staffid) && row.Profile == person.staffid)
+                    || (!string.IsNullOrWhiteSpace(person.email) && row.Email == person.email.Trim().ToLowerInvariant()));
+                if (string.IsNullOrWhiteSpace(match.Profile) && string.IsNullOrWhiteSpace(match.Email))
+                {
+                    person.appinvitestatus = "not_invited";
+                    continue;
+                }
+                person.appinvitestatus = !match.Setup ? "active" : match.Invited ? "invited" : "not_invited";
+            }
+        }
+
+        private static async Task<string> FindUserIdAsync(IDb db, string staffId, string email)
+        {
+            var cmd = db.GetCommand(@"
+                SELECT id FROM users
+                WHERE is_active = true
+                  AND (profile_id = @profile_id OR lower(email) = lower(@email))
+                LIMIT 1");
+            db.AddParameter(cmd, "profile_id", DbTypes.Types.String).Value = staffId ?? "";
+            db.AddParameter(cmd, "email", DbTypes.Types.String).Value = email ?? "";
+            using var reader = await db.Execute(cmd);
+            if (await reader.ReadAsync())
+                return reader["id"]?.ToString() ?? "";
+            return "";
         }
 
         private async Task UpdateUserForStaffTransaction(IDb db, Staff staff)

@@ -965,11 +965,22 @@ namespace Campusza.Services.Campusza
                 organizationid = orgId,
             }));
 
-            var enrollments = await studentEnrollmentService.SelectWithProfile(new StudentEnrollmentSelectReq
+            var pageSize = req.pagesize <= 0 ? 50 : Math.Clamp(req.pagesize, 1, 100);
+            var pageNo = req.page <= 0 ? 1 : req.page;
+            var classFilter = string.Equals(req.classid, "all", StringComparison.OrdinalIgnoreCase) ? "" : req.classid ?? "";
+            var enrollmentReq = new StudentEnrollmentSelectReq
             {
                 organizationid = orgId,
+                email = req.email,
+                academicyear = req.academicyear,
+                classid = classFilter,
+                search = req.search,
                 iscurrent = true,
-            });
+                page = pageNo,
+                pagesize = pageSize,
+            };
+            var totalStudents = await studentEnrollmentService.CountWithProfile(enrollmentReq);
+            var enrollments = await studentEnrollmentService.SelectWithProfile(enrollmentReq);
 
             var classes = await classService.Select(new ClassSelectReq { organizationid = orgId });
 
@@ -1024,6 +1035,9 @@ namespace Campusza.Services.Campusza
                 rows = rows,
                 classoptions = classOptions,
                 referencevalues = refs,
+                totalcount = totalStudents,
+                page = pageNo,
+                pagesize = pageSize,
             };
         }
 
@@ -1053,6 +1067,7 @@ namespace Campusza.Services.Campusza
                 departmentname = ResolveRefName(refs, "department", s.department),
                 status = s.status ?? "",
                 subjects = s.subjects_json ?? "",
+                appinvitestatus = string.IsNullOrWhiteSpace(s.appinvitestatus) ? "not_invited" : s.appinvitestatus,
             }).ToList();
 
             return new AdminStaffPageRes

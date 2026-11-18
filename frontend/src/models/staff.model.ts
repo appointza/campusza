@@ -47,6 +47,7 @@ export interface Staff {
   createdBy: string;
   updatedBy?: string;
   generatedPassword?: string;
+  appInviteStatus?: "not_invited" | "invited" | "active";
 }
 
 export interface StaffLeave {

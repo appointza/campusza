@@ -308,6 +308,7 @@ const SignIn = () => {
               </TabsList>
 
               <TabsContent value="staff" className="mt-0 space-y-4">
+                <p className="text-sm text-muted-foreground">Teachers: use the invite email your school sent you.</p>
                 <div className="space-y-2">
                   <Label htmlFor="signin-email">Email</Label>
                   <Input

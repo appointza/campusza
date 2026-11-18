@@ -33,7 +33,9 @@ namespace Campusza.Services.Campusza
             this.logger = logger;
         }
 
-        public async Task IssueInitialSetupForUserAsync(
+        public bool CanSendEmail() => emailSender.IsConfigured();
+
+        public async Task<bool> IssueInitialSetupForUserAsync(
             IDb db,
             string userId,
             string email,
@@ -50,7 +52,7 @@ namespace Campusza.Services.Campusza
             if (!emailSender.IsConfigured())
             {
                 logger.LogWarning("Initial setup email skipped for user {UserId}: SMTP not configured.", userId);
-                return;
+                return false;
             }
 
             string frontendBase = emailService.ResolveFrontendBaseUrl();
@@ -66,10 +68,12 @@ namespace Campusza.Services.Campusza
                 await emailSender.SendAsync(email.Trim(), tpl.subject, tpl.html, tpl.text, cancellationToken);
                 await MarkEmailVerifiedAsync(db, userId);
                 logger.LogInformation("Initial setup email queued for user {UserId}.", userId);
+                return true;
             }
             catch (Exception ex)
             {
                 logger.LogError(ex, "Failed to send initial setup email for user {UserId}.", userId);
+                return false;
             }
         }
 

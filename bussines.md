@@ -414,7 +414,9 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
   - Each roster card shows First Name, Last Name, Email, Phone, Role, Department, Subjects, and Status. **Edit** and **Delete** are on the card (no view-profile action). Staff cards use a **flat** layout (no drop shadow) with a slightly darker border. Search is inline below the page title (no outer card/border).
   - Remove uses a confirmation dialog.
   - Create and edit require first name, last name, email, department, and role. If department is not selected, **Save** is blocked and an inline error is shown under the department field (and a toast). Subjects are optional. Status is edited only on the edit screen / inline card.
-  - After save, the screen returns to the roster. New staff receive a **Set up your Campusza account** email with a link to `/auth/setup-password` (SMTP in `appsettings` → `Mail`); no temporary password in the UI.
+  - After save, the screen returns to the roster. A new person is **Not invited** until someone clicks **Invite to app**.
+  - **Invite to app** on a staff card and on Add Staff emails a set-password link. The card then says **Invited**. After the person sets a password, the card says **Active**. **Resend invite** sends the link again. If email is turned off, nothing is sent and the status stays **Not invited**.
+  - The sign-in page tells teachers to use the invite email their school sent.
 
 ### `/admin/staff/new`
 - **Who:** Admin
@@ -720,6 +722,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 
 | Date | Area | Change |
 |------|------|--------|
+| 2026-11-18 | Staff | Invite to app emails a set-password link. Cards show Not invited, Invited, or Active. |
 | 2026-11-18 | Fees | Fee plans, concessions, receipts, dues, and a daily collection report. The due date saves as the day you pick. Reminders are not sent. |
 | 2026-11-18 | Import | Students and staff can be checked, imported, and exported from Excel. A missing class is an error. Imported students get a random password, not their date of birth. |
 | 2026-11-18 | Setup | School setup asks for at least one room before the first term. |

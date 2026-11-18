@@ -16,6 +16,7 @@ import {
 import { ArrowLeft, X } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { staffService } from "@/services/staff.service";
+import { describeApiError } from "@/utils/api-error";
 import type { Staff, StaffRole, StaffStatus } from "@/models/staff.model";
 import { cn } from "@/lib/utils";
 import { pageService, mapReferenceValuesFromPage } from "@/services/page.service";
@@ -166,7 +167,7 @@ const AdminStaffForm = ({ mode }: { mode: "create" | "edit" }) => {
 
   const goBack = () => navigate("/admin/staff");
 
-  const handleSave = async () => {
+  const handleSave = async (sendInvite: boolean) => {
     const deptErr = departmentValidationMessage(form.department, departmentOptions);
     setDepartmentError(deptErr);
     if (!form.firstName.trim() || !form.lastName.trim() || !form.email.trim() || !form.role || deptErr) {
@@ -189,10 +190,16 @@ const AdminStaffForm = ({ mode }: { mode: "create" | "edit" }) => {
           status: form.status || "active",
           subjects: form.subjects,
         });
-        toast({
-          title: "Staff Added",
-          description: `${created.fullName || form.firstName} has been added. They will receive a setup email to choose a password (check spam).`,
-        });
+        if (sendInvite) {
+          try {
+            await staffService.invite(created);
+            toast({ title: "Invite sent", description: `${created.fullName || form.firstName} can set a password from the email.` });
+          } catch (error) {
+            toast({ title: "Staff added, invite not sent", description: describeApiError(error, "Nothing was sent."), variant: "destructive" });
+          }
+        } else {
+          toast({ title: "Staff added", description: `${created.fullName || form.firstName} is not invited yet.` });
+        }
       } else if (existing) {
         const updated = await staffService.update({
           ...existing,
@@ -421,7 +428,18 @@ const AdminStaffForm = ({ mode }: { mode: "create" | "edit" }) => {
                 <Button variant="outline" onClick={goBack} disabled={saving}>
                   Cancel
                 </Button>
-                <Button variant="hero" onClick={handleSave} disabled={saving}>
+                {mode === "create" ? (
+                  <Button variant="outline" onClick={() => void handleSave(true)} disabled={saving}>
+                    {saving ? "Sending…" : "Invite to app"}
+                  </Button>
+                ) : existing?.appInviteStatus === "active" ? (
+                  <span className="self-center text-sm text-muted-foreground">Active</span>
+                ) : (
+                  <Button variant="outline" onClick={() => void staffService.invite(existing!).then(() => toast({ title: existing?.appInviteStatus === "invited" ? "Invite sent again" : "Invite sent" })).catch((error) => toast({ title: "Invite not sent", description: describeApiError(error, "Nothing was sent."), variant: "destructive" }))} disabled={saving || !existing}>
+                    {existing?.appInviteStatus === "invited" ? "Resend invite" : "Invite to app"}
+                  </Button>
+                )}
+                <Button variant="hero" onClick={() => void handleSave(false)} disabled={saving}>
                   {saving ? "Saving..." : mode === "create" ? "Add Staff" : "Save Changes"}
                 </Button>
               </div>

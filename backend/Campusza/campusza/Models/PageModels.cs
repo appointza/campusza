@@ -3,11 +3,16 @@ namespace Campusza.Models.Campusza
     public class PageReq
     {
         public string organizationid { get; set; } = "";
+        public string academicyear { get; set; } = "";
         public string staffid { get; set; } = "";
         /// <summary>Logged-in user email when JWT user context is unavailable (staff resolution fallback).</summary>
         public string email { get; set; } = "";
         /// <summary>Optional date (yyyy-MM-dd) for date-wise effective timetable.</summary>
         public string date { get; set; } = "";
+        public string search { get; set; } = "";
+        public string classid { get; set; } = "";
+        public int page { get; set; }
+        public int pagesize { get; set; }
     }
 
     public class ReferenceValueItem
@@ -142,6 +147,7 @@ namespace Campusza.Models.Campusza
     public class StudentTimetablePageReq
     {
         public string organizationid { get; set; } = "";
+        public string academicyear { get; set; } = "";
         public string studentid { get; set; } = "";
         public string date { get; set; } = "";
         public string email { get; set; } = "";
@@ -202,6 +208,9 @@ namespace Campusza.Models.Campusza
         public List<AdminStudentRowItem> rows { get; set; } = new();
         public List<StaffClassOptionItem> classoptions { get; set; } = new();
         public List<ReferenceValueItem> referencevalues { get; set; } = new();
+        public int totalcount { get; set; }
+        public int page { get; set; }
+        public int pagesize { get; set; }
     }
 
     public class AdminStudentRowItem
@@ -247,6 +256,7 @@ namespace Campusza.Models.Campusza
         public string departmentname { get; set; } = "";
         public string status { get; set; } = "";
         public string subjects { get; set; } = "";
+        public string appinvitestatus { get; set; } = "not_invited";
     }
 
     // --- Admin Terms ---
@@ -334,6 +344,7 @@ namespace Campusza.Models.Campusza
     public class SaveOrganizationBrandingReq
     {
         public string organizationid { get; set; } = "";
+        public string academicyear { get; set; } = "";
         /// <summary>Admin session email for org scope validation.</summary>
         public string email { get; set; } = "";
         public string name { get; set; } = "";
@@ -411,6 +422,7 @@ namespace Campusza.Models.Campusza
     public class StudentExamTimetablePageReq
     {
         public string organizationid { get; set; } = "";
+        public string academicyear { get; set; } = "";
         public string studentid { get; set; } = "";
         public string email { get; set; } = "";
     }

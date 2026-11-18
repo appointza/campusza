@@ -45,12 +45,22 @@ namespace Campusza.Models.Campusza
         public string createdby { get; set; } = "";
         public string updatedby { get; set; } = "";
         public string generatedpassword { get; set; } = "";
+        public string appinvitestatus { get; set; } = "not_invited";
+    }
+
+    public class StaffInviteReq
+    {
+        public string id { get; set; } = "";
+        public string staffid { get; set; } = "";
+        public string organizationid { get; set; } = "";
+        public string email { get; set; } = "";
     }
 
     public class StaffSelectReq
     {
         public string id { get; set; } = "";
         public string organizationid { get; set; } = "";
+        public string academicyear { get; set; } = "";
         public string department { get; set; } = "";
         public string role { get; set; } = "";
         public string status { get; set; } = "";
@@ -60,5 +70,6 @@ namespace Campusza.Models.Campusza
     {
         public string? id { get; set; }
         public string? organizationid { get; set; }
+        public string? academicyear { get; set; }
     }
 }

@@ -73,6 +73,19 @@ namespace Campusza.Controllers.Campusza
             return Ok(result);
         }
 
+        [HttpPost("Invite")]
+        public async Task<ActionResult<ActionRes<string>>> Invite(ActionReq<CampusModels.StaffInviteReq> req)
+        {
+            var staff = new CampusModels.Staff
+            {
+                id = req.item.id,
+                staffid = req.item.staffid,
+                organizationid = req.item.organizationid,
+                email = req.item.email,
+            };
+            return Ok(new ActionRes<string> { item = await staffService.InviteToApp(staff) });
+        }
+
         [HttpPost("Delete")]
         public async Task<ActionResult<ActionRes<bool>>> Delete(ActionReq<CampusModels.StaffDeleteReq> req)
         {
