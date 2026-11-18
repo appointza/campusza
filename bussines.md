@@ -337,7 +337,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
   - Typed values stay when you change tabs. Closing the form with unsaved edits asks "You have unsaved changes". If a required field is on another tab, the message names that tab and opens it (for example "Add a guardian on the Parents tab"). After a successful save, a green **Saved** stays next to the button.
   - **Edit** opens `/admin/students/{studentId}/{tab}` (bookmarkable tabs: `basic`, `academic`, `parents`, `address`, `medical`, `transport`, `fees`, `documents`, `history`). `/admin/students/{id}` redirects to `…/basic`. **Fees** and **Documents** have **no year/term picker** on edit — **all** ledger rows and document statuses load for that student (fees show year, term, class columns); **Add fee** / **From class template** use **current enrollment** only; **Mark paid** / **Record payment** on a row sets `paid_amount` (status auto: paid / partial / unpaid / overdue). **Documents:** active rules for the student’s current class/grade (all terms); per-student status **pending** / **issued** / **collected** / **not required**. **History** is read-only enrollments, transfers, promotions. **Back to students** returns to the list.
   - Enrollment is per academic year; history is not overwritten on promotion.
-  - Add student requires phone + date of birth (DOB is student login password).
+  - Add student requires phone + date of birth (DOB is the first sign-in only). The signed-in person's email is never written into the student's email, phone, or parent email.
   - Roster **class / year** column reflects the student’s **current enrollment**, resolved from the linked **class** record (not stale copied names on the enrollment row alone).
   - Single **roster** view with year/class filters (no Fees / promotion / transfer tabs on this page — use **`/admin/fees`**, **`/admin/promotion`**, and student **History** tab).
   - The list is **50 students at a time** for the sidebar academic year. Search by name, student number, or class runs on the server. **Previous** and **Next** move the page. The count is everyone who matches, including students on other pages. Address, medical notes, and photo stay on the open student.
@@ -723,6 +723,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 
 | Date | Area | Change |
 |------|------|--------|
+| 2026-11-18 | Students | Saving a student no longer copies the signed-in admin's email into the student record. |
 | 2026-11-18 | Students | Edit form keeps typed values across tabs, names the tab when a required field is missing, and shows Saved. |
 | 2026-11-18 | Sign in | The first phone and date-of-birth sign-in must be followed by a PIN, a password, or a text code. |
 | 2026-11-18 | Staff | Invite to app emails a set-password link. Cards show Not invited, Invited, or Active. |

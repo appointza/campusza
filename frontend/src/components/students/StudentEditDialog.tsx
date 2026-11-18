@@ -310,11 +310,11 @@ export function StudentEditDialog({
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <Label>Phone</Label>
-                    <Input value={student.phone ?? ""} onChange={(e) => updateStudent({ phone: e.target.value })} />
+                    <Input name="student-phone" autoComplete="off" value={student.phone ?? ""} onChange={(e) => updateStudent({ phone: e.target.value })} />
                   </div>
                   <div>
                     <Label>Email</Label>
-                    <Input type="email" value={student.email ?? ""} onChange={(e) => updateStudent({ email: e.target.value })} />
+                    <Input name="student-email" autoComplete="off" value={student.email ?? ""} onChange={(e) => updateStudent({ email: e.target.value })} />
                   </div>
                 </div>
                 <div>
@@ -444,6 +444,8 @@ export function StudentEditDialog({
                   <div>
                     <Label>Phone *</Label>
                     <Input
+                      name="guardian-phone"
+                      autoComplete="off"
                       value={student.parentGuardian?.phone ?? ""}
                       onChange={(e) => updateStudent({ parentGuardian: { ...student.parentGuardian!, phone: e.target.value } })}
                     />
@@ -451,6 +453,8 @@ export function StudentEditDialog({
                   <div>
                     <Label>Email</Label>
                     <Input
+                      name="guardian-email"
+                      autoComplete="off"
                       value={student.parentGuardian?.email ?? ""}
                       onChange={(e) => updateStudent({ parentGuardian: { ...student.parentGuardian!, email: e.target.value } })}
                     />

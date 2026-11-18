@@ -1,6 +1,36 @@
 import axios, { AxiosInstance, AxiosResponse } from 'axios';
 import { getApiBaseUrl } from '@/utils/environment.util';
-import { clearAuthSession, readAuthSession } from '@/utils/auth-session';
+import { clearAuthSession, readAuthSession, stripClosedScreen } from '@/utils/auth-session';
+import { readAcademicYearId } from '@/utils/academic-year-session';
+
+function hasText(value: unknown): boolean {
+  return value != null && String(value).trim() !== "";
+}
+
+/** Every select, save, update, and delete carries the sidebar academic year when the caller did not set one. */
+function stampAcademicYear(item: Record<string, unknown>, url: string): Record<string, unknown> {
+  void url;
+  const yearId = readAcademicYearId();
+  if (!yearId) return item;
+
+  const next = { ...item };
+  const yearKeys = ["academicyear", "academicYear", "academic_year", "academicyearid", "academicYearId"];
+  if (yearKeys.some((key) => hasText(next[key]))) {
+    if (!hasText(next.academicyear) && !hasText(next.academicYear) && !hasText(next.academic_year)) {
+      const fromId = next.academicyearid ?? next.academicYearId;
+      if (hasText(fromId)) next.academicyear = String(fromId).trim();
+    }
+    if (!hasText(next.academicyearid) && !hasText(next.academicYearId)) {
+      const fromYear = next.academicyear ?? next.academicYear ?? next.academic_year;
+      if (hasText(fromYear)) next.academicyearid = String(fromYear).trim();
+    }
+    return next;
+  }
+
+  next.academicyear = yearId;
+  next.academicyearid = yearId;
+  return next;
+}
 
 const apiClient: AxiosInstance = axios.create({
   headers: {
@@ -13,13 +43,14 @@ function enrichActionRequestItem(item: Record<string, unknown>) {
   if (!session) return item;
 
   const next = { ...item };
-  const emailKeys = ["email", "Email", "actoremail", "useremail"];
-  const hasEmail = emailKeys.some((k) => {
-    const v = next[k];
-    return v != null && String(v).trim() !== "";
-  });
-  if (!hasEmail && session.email?.trim()) {
+  const emailKeyPresent = ["email", "Email"].some((key) => Object.prototype.hasOwnProperty.call(next, key));
+  const actorKeys = ["actoremail", "useremail"];
+  const hasActor = actorKeys.some((key) => hasText(next[key]));
+  if (!emailKeyPresent && !hasActor && session.email?.trim()) {
     next.email = session.email.trim();
+  }
+  if (!hasActor && session.email?.trim()) {
+    next.actoremail = session.email.trim();
   }
 
   const orgKeys = ["organizationid", "organizationId", "organization_id", "organisationid"];
@@ -42,7 +73,8 @@ apiClient.interceptors.request.use(
     if (data && typeof data === "object" && data !== null && "item" in data) {
       const body = data as { item?: unknown };
       if (body.item && typeof body.item === "object" && body.item !== null) {
-        body.item = enrichActionRequestItem(body.item as Record<string, unknown>);
+        const enriched = enrichActionRequestItem(body.item as Record<string, unknown>);
+        body.item = stampAcademicYear(enriched, config.url ?? "");
       }
     }
     return config;
@@ -59,11 +91,10 @@ apiClient.interceptors.response.use(
     const status = error?.response?.status;
     if ((status === 401 || status === 403) && readAuthSession()) {
       clearAuthSession();
-      const path = window.location.pathname + window.location.search;
-      if (!authRedirectPending && !path.startsWith('/signin')) {
+      const path = stripClosedScreen(window.location.pathname + window.location.search);
+      if (!authRedirectPending && !window.location.pathname.startsWith('/signin')) {
         authRedirectPending = true;
-        const returnParam = encodeURIComponent(path);
-        window.location.assign(`/signin?return=${returnParam}`);
+        window.location.assign(path ? `/signin?return=${encodeURIComponent(path)}` : '/signin');
       }
     }
     return Promise.reject(error);
