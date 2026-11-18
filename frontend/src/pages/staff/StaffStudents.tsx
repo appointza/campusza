@@ -370,12 +370,11 @@ const StaffStudents = () => {
           joinedDate: addForm.admissionDate,
         },
       });
-      const loginHint = created.loginMobile
-        ? ` Student login — mobile: ${created.loginMobile}, password: date of birth.`
-        : "";
       toast({
         title: "Student added",
-        description: `Profile and enrollment created.${loginHint}`,
+        description: created.loginMobile
+          ? `Student and parents sign in with mobile ${created.loginMobile} and date of birth once, then choose a PIN.`
+          : "Profile and enrollment created.",
       });
       setIsAddOpen(false);
       admissionNumberService.getSettings().then(setAdmissionSettings).catch(() => undefined);

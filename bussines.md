@@ -725,6 +725,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 
 | Date | Area | Change |
 |------|------|--------|
+| 2026-11-18 | Students | Adding a student no longer shows the date of birth as a password. |
 | 2026-11-18 | Attendance | This week's attendance bars use saved marks, or say none were taken yet. |
 | 2026-11-18 | Exams | Half-day exam end time is a setting. The exams page no longer mentions settings JSON. |
 | 2026-11-18 | Classes | Student, parent, homework, and exam screens show "Class 1-A · Roll no. 1 · 2026-27" and hide numeric class ids. |

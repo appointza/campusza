@@ -391,12 +391,11 @@ const AdminStudents = () => {
       setIsAddDialogOpen(false);
       resetAddForm();
       admissionNumberService.getSettings().then(setAdmissionSettings).catch(() => undefined);
-      const loginHint = created.loginMobile
-        ? ` Login — mobile: ${created.loginMobile}, password: date of birth.`
-        : "";
       toast({
-        title: "Student Added",
-        description: `${created.fullName || created.firstName} has been added successfully.${loginHint}`,
+        title: "Student added",
+        description: created.loginMobile
+          ? `Student and parents sign in with mobile ${created.loginMobile} and date of birth once, then choose a PIN.`
+          : `${created.fullName || created.firstName} has been added.`,
       });
     } catch (error) {
       toast({
