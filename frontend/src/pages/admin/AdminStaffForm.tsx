@@ -13,7 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { ArrowLeft, X } from "lucide-react";
+import { ArrowLeft, Loader2, X } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { staffService } from "@/services/staff.service";
 import { describeApiError } from "@/utils/api-error";
@@ -193,7 +193,7 @@ const AdminStaffForm = ({ mode }: { mode: "create" | "edit" }) => {
         if (sendInvite) {
           try {
             await staffService.invite(created);
-            toast({ title: "Invite sent", description: `${created.fullName || form.firstName} can set a password from the email.` });
+            toast({ title: `Invite sent to ${created.email || form.email}` });
           } catch (error) {
             toast({ title: "Staff added, invite not sent", description: describeApiError(error, "Nothing was sent."), variant: "destructive" });
           }
@@ -424,19 +424,22 @@ const AdminStaffForm = ({ mode }: { mode: "create" | "edit" }) => {
                   </div>
                 )}
               </div>
+              <p className="text-sm text-muted-foreground">
+                Invite to app emails this teacher a link to choose a password. If email is turned off, you will see the error and nothing is sent.
+              </p>
               <div className="flex justify-end gap-2 mt-6">
                 <Button variant="outline" onClick={goBack} disabled={saving}>
                   Cancel
                 </Button>
                 {mode === "create" ? (
                   <Button variant="outline" onClick={() => void handleSave(true)} disabled={saving}>
-                    {saving ? "Sending…" : "Invite to app"}
+                    {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Invite to app"}
                   </Button>
                 ) : existing?.appInviteStatus === "active" ? (
                   <span className="self-center text-sm text-muted-foreground">Active</span>
                 ) : (
-                  <Button variant="outline" onClick={() => void staffService.invite(existing!).then(() => toast({ title: existing?.appInviteStatus === "invited" ? "Invite sent again" : "Invite sent" })).catch((error) => toast({ title: "Invite not sent", description: describeApiError(error, "Nothing was sent."), variant: "destructive" }))} disabled={saving || !existing}>
-                    {existing?.appInviteStatus === "invited" ? "Resend invite" : "Invite to app"}
+                  <Button variant="outline" onClick={() => { setSaving(true); void staffService.invite(existing!).then(() => toast({ title: `Invite sent to ${existing?.email || ""}` })).catch((error) => toast({ title: "Invite not sent", description: describeApiError(error, "Nothing was sent."), variant: "destructive" })).finally(() => setSaving(false)); }} disabled={saving || !existing}>
+                    {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : existing?.appInviteStatus === "invited" ? "Resend invite" : "Invite to app"}
                   </Button>
                 )}
                 <Button variant="hero" onClick={() => void handleSave(false)} disabled={saving}>

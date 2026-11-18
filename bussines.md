@@ -419,7 +419,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
   - Remove uses a confirmation dialog.
   - Create and edit require first name, last name, email, department, and role. If department is not selected, **Save** is blocked and an inline error is shown under the department field (and a toast). Subjects are optional. Status is edited only on the edit screen / inline card.
   - After save, the screen returns to the roster. A new person is **Not invited** until someone clicks **Invite to app**.
-  - **Invite to app** on a staff card and on Add Staff emails a set-password link. The card then says **Invited**. After the person sets a password, the card says **Active**. **Resend invite** sends the link again. If email is turned off, nothing is sent and the status stays **Not invited**.
+  - **Invite to app** on a staff card and on Add Staff emails a set-password link. The button shows a spinner, then **Invite sent to** that email. The owner is told the teacher receives an email with a link to choose a password. If the email fails, the error is shown and the status stays **Not invited**. The card then says **Invited**. After the person sets a password, the card says **Active**. **Resend invite** sends the link again.
   - The sign-in page tells teachers to use the invite email their school sent.
 
 ### `/admin/staff/new`
@@ -726,6 +726,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 
 | Date | Area | Change |
 |------|------|--------|
+| 2026-11-18 | Staff | Inviting a teacher shows a spinner, then "Invite sent to" their email, or the send error. |
 | 2026-11-18 | Sign in | An empty staff or student sign-in asks for the missing email, mobile, or password. |
 | 2026-11-18 | Setup | The wizard asks for the first class, then selects that academic year as 2026-27. |
 | 2026-11-18 | Fees | Recording a payment shows the student, fee, and balance, then a receipt with print and done. |

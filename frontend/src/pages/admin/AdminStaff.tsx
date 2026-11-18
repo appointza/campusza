@@ -13,7 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Search, Plus, Edit, Trash2, Filter, X } from "lucide-react";
+import { Loader2, Search, Plus, Edit, Trash2, Filter, X } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -673,23 +673,28 @@ const AdminStaff = () => {
                         </div>
 
                         {staff.appInviteStatus === "active" ? null : (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            disabled={invitingId === staff.id}
-                            onClick={() => {
-                              setInvitingId(staff.id);
-                              void staffService.invite(staff).then(() => {
-                                setStaffData((rows) => rows.map((row) => row.id === staff.id ? { ...row, appInviteStatus: "invited" } : row));
-                                toast({ title: "Invite sent", description: "They can set a password from the email." });
-                              }).catch((error) => {
-                                toast({ title: "Invite not sent", description: describeApiError(error, "Nothing was sent."), variant: "destructive" });
-                              }).finally(() => setInvitingId(null));
-                            }}
-                          >
-                            {invitingId === staff.id ? "Sending…" : staff.appInviteStatus === "invited" ? "Resend invite" : "Invite to app"}
-                          </Button>
+                          <div className="space-y-2">
+                            <p className="text-xs text-muted-foreground">
+                              The teacher receives an email with a link to choose a password. No text message is sent.
+                            </p>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={invitingId === staff.id}
+                              onClick={() => {
+                                setInvitingId(staff.id);
+                                void staffService.invite(staff).then(() => {
+                                  setStaffData((rows) => rows.map((row) => row.id === staff.id ? { ...row, appInviteStatus: "invited" } : row));
+                                  toast({ title: `Invite sent to ${staff.email}` });
+                                }).catch((error) => {
+                                  toast({ title: "Invite not sent", description: describeApiError(error, "Nothing was sent."), variant: "destructive" });
+                                }).finally(() => setInvitingId(null));
+                              }}
+                            >
+                              {invitingId === staff.id ? <Loader2 className="h-4 w-4 animate-spin" /> : staff.appInviteStatus === "invited" ? "Resend invite" : "Invite to app"}
+                            </Button>
+                          </div>
                         )}
                         <StaffField label="Subjects">
                           {subjectNames.length > 0 ? (
