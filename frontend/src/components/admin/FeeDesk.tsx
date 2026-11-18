@@ -226,7 +226,16 @@ export function FeeDesk({ classes, yearId }: { classes: Class[]; yearId: string 
           {report ? <p className="text-sm">{report}</p> : null}
         </CardContent>
       </Card>
-      <RecordFeePaymentDialog feeId={payId} open={!!payId} onOpenChange={(open) => !open && setPayId("")} onSaved={() => void loadDues()} />
+      <RecordFeePaymentDialog
+        feeId={payId}
+        summary={(() => {
+          const row = dues.find((item) => item.studentfeeid === payId);
+          return row ? { studentName: row.studentname, title: row.title, balance: row.balance } : undefined;
+        })()}
+        open={!!payId}
+        onOpenChange={(open) => !open && setPayId("")}
+        onSaved={() => void loadDues()}
+      />
     </div>
   );
 }

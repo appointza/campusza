@@ -31,8 +31,8 @@ namespace Campusza.Controllers.Campusza
         }
 
         [HttpPost("RecordPayment")]
-        public async Task<ActionResult<ActionRes<string>>> RecordPayment(ActionReq<FeePaymentReq> req) =>
-            Ok(new ActionRes<string> { item = await feeBillingService.RecordPayment(req.item) });
+        public async Task<ActionResult<ActionRes<FeePaymentSaved>>> RecordPayment(ActionReq<FeePaymentReq> req) =>
+            Ok(new ActionRes<FeePaymentSaved> { item = await feeBillingService.RecordPayment(req.item) });
 
         [HttpPost("CancelReceipt")]
         public async Task<ActionResult<ActionRes<bool>>> CancelReceipt(ActionReq<FeeReceiptReq> req)

@@ -25,12 +25,14 @@ import { Plus, Archive, FilePlus2, Banknote } from "lucide-react";
 
 type StudentEditStudentFeesSectionProps = {
   studentId: string;
+  studentName: string;
   enrollment: StudentEnrollmentContext;
   enabled: boolean;
 };
 
 export function StudentEditStudentFeesSection({
   studentId,
+  studentName,
   enrollment,
   enabled,
 }: StudentEditStudentFeesSectionProps) {
@@ -351,7 +353,18 @@ export function StudentEditStudentFeesSection({
         </Table>
       </div>
 
-      <RecordFeePaymentDialog feeId={receiptFeeId} open={!!receiptFeeId} onOpenChange={(open) => !open && setReceiptFeeId("")} onSaved={() => void load()} />
+      <RecordFeePaymentDialog
+        feeId={receiptFeeId}
+        summary={(() => {
+          const row = rows.find((item) => item.id === receiptFeeId);
+          return row
+            ? { studentName: studentName || "Student", title: row.title, balance: row.totalAmount - row.paidAmount }
+            : undefined;
+        })()}
+        open={!!receiptFeeId}
+        onOpenChange={(open) => !open && setReceiptFeeId("")}
+        onSaved={() => void load()}
+      />
     </div>
   );
 }

@@ -356,7 +356,18 @@ export function StudentFeesWorkspace() {
         </Card>
 
       <FeeDesk classes={classesForScope} yearId={filterYearId} />
-      <RecordFeePaymentDialog feeId={payFeeId} open={!!payFeeId} onOpenChange={(open) => !open && setPayFeeId("")} onSaved={() => void loadFees()} />
+      <RecordFeePaymentDialog
+        feeId={payFeeId}
+        summary={(() => {
+          const row = rows.find((item) => item.id === payFeeId);
+          return row
+            ? { studentName: row.studentName || "Student", title: row.title, balance: row.totalAmount - row.paidAmount }
+            : undefined;
+        })()}
+        open={!!payFeeId}
+        onOpenChange={(open) => !open && setPayFeeId("")}
+        onSaved={() => void loadFees()}
+      />
       <CreateStudentFeesDialog
         open={createDialogOpen}
         onOpenChange={setCreateDialogOpen}

@@ -55,6 +55,14 @@ namespace Campusza.Services.Campusza
         public string reference { get; set; } = "";
     }
 
+    public class FeePaymentSaved
+    {
+        public string receiptid { get; set; } = "";
+        public string receiptnumber { get; set; } = "";
+        public decimal amount { get; set; }
+        public decimal balance { get; set; }
+    }
+
     public class FeeReceiptReq
     {
         public string organizationid { get; set; } = "";
@@ -312,7 +320,7 @@ namespace Campusza.Services.Campusza
             await db.ExecuteNonQuery(cmd);
         }
 
-        public async Task<string> RecordPayment(FeePaymentReq req)
+        public async Task<FeePaymentSaved> RecordPayment(FeePaymentReq req)
         {
             var org = await organizationIdResolver.RequireTrustedAsync(req.organizationid, req.email);
             var mode = (req.mode ?? "").Trim().ToLowerInvariant();
@@ -403,7 +411,13 @@ namespace Campusza.Services.Campusza
                 db.AddParameter(update, "organization_id", DbTypes.Types.String).Value = org;
                 await db.ExecuteNonQuery(update);
                 await db.CommitTransaction();
-                return receiptId;
+                return new FeePaymentSaved
+                {
+                    receiptid = receiptId,
+                    receiptnumber = number,
+                    amount = req.amount,
+                    balance = balance - req.amount,
+                };
             }
             catch
             {

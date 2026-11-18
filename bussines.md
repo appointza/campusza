@@ -356,7 +356,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
   - For a **school**, the year’s classes stay available when Term 1, Term 2, or Term 3 is chosen. The fee row stores the term you picked. A **college** section is offered only for its own term.
   - A **fee plan** is a fee head (Tuition, Transport, Admission, Exam, or Other), an amount, how often it is due (monthly, every 3 months, once a term, or once a year), due dates, and an optional late fee. Assigning the plan adds one fee row per student in that class. It does not create a class.
   - A concession (sibling, staff child, scholarship, or other) needs a reason and is taken off before the plan is assigned.
-  - **Record payment** is on the Fees list and on the student Fees tab. It saves the amount, how it was paid (cash, UPI, cheque, bank transfer, or card), the date, and a reference. A smaller amount is a partial payment.
+  - **Record payment** is on the Fees list and on the student Fees tab. The form shows the student name, fee title, and balance. The date starts as today, written as 18/11/2026. After saving, the form becomes the receipt (receipt no., amount, balance) with **Print receipt** and **Done**. **Save payment** is hidden so it cannot be clicked twice. A smaller amount is a partial payment.
   - A receipt has a running number, the school name, the student, class, roll number, parent, the fee, the amount in figures and words, the payment, and the cashier. Print A4 or A5. Reprint the same receipt. Cancel it with a reason. A cancelled receipt stays cancelled and is not edited.
   - **Who still has to pay** filters by class and days late, downloads Excel, and records a reminder. Reminders are not texted or emailed.
   - **Money collected** shows the day's total by payment type and by the person who recorded it.
@@ -725,6 +725,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 
 | Date | Area | Change |
 |------|------|--------|
+| 2026-11-18 | Fees | Recording a payment shows the student, fee, and balance, then a receipt with print and done. |
 | 2026-11-18 | Students | Add Student marks required fields, and sign-in uses the student's mobile on the form, the sign-in page, and the import sheet. |
 | 2026-11-18 | Students | Adding a student no longer shows the date of birth as a password. |
 | 2026-11-18 | Attendance | This week's attendance bars use saved marks, or say none were taken yet. |

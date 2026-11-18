@@ -42,7 +42,7 @@ export const feeBillingService = {
     return post<boolean>("SaveConcession", item);
   },
   recordPayment(item: Record<string, unknown>) {
-    return post<string>("RecordPayment", item);
+    return post<{ receiptid: string; receiptnumber: string; amount: number; balance: number }>("RecordPayment", item);
   },
   cancelReceipt(receiptid: string, reason: string) {
     return post<boolean>("CancelReceipt", { receiptid, reason });

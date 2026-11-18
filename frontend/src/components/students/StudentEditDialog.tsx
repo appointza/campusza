@@ -508,6 +508,7 @@ export function StudentEditDialog({
               <TabsContent value="fees" className="mt-0 space-y-4">
                 <StudentEditStudentFeesSection
                   studentId={studentInternalId}
+                  studentName={student?.fullName || `${student?.firstName || ""} ${student?.lastName || ""}`.trim()}
                   enrollment={enrollment}
                   enabled={open}
                 />
