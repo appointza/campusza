@@ -37,13 +37,6 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
   Table,
   TableBody,
   TableCell,
@@ -52,12 +45,16 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { classService } from "@/services/class.service";
+import { collegeService, isCollegeInstitution } from "@/services/college.service";
 import { termService } from "@/services/term.service";
 import { staffService } from "@/services/staff.service";
 import { referenceValueService } from "@/services/reference-value.service";
 import { pageService, mapReferenceValuesFromPage } from "@/services/page.service";
 import { schoolRoomApi } from "@/services/school-room.service";
 import { ClassRoomPicker } from "@/components/QuickAddSchoolRoomDialog";
+import { ClassStaffPicker } from "@/components/ClassStaffPicker";
+import { ClassLookupPicker } from "@/components/ClassLookupPicker";
+import { toReferenceCode } from "@/models/onboarding.model";
 import axios from "axios";
 import type { Class } from "@/models/class.model";
 import type { Term } from "@/models/term.model";
@@ -70,6 +67,7 @@ import {
   type ReferenceValue,
 } from "@/models/referencevalue.model";
 import { cn } from "@/lib/utils";
+import { useAdminAcademicYear } from "@/contexts/AdminAcademicYearContext";
 
 function termMatchesAcademicYear(
   term: Term,
@@ -128,12 +126,6 @@ function apiErrorMessage(err: unknown, fallback: string): string {
   }
   return fallback;
 }
-
-const staffOptionLabel = (staff: StaffOption) => {
-  const name = cleanPersonName(staff.name) || staff.name;
-  const dept = staff.department?.trim();
-  return dept ? `${name} - ${dept}` : name;
-};
 
 const resolveStaffOptionId = (
   staffId: string | undefined,
@@ -236,7 +228,9 @@ const getStudentsForClass = (classId: string): Student[] => {
 };
 
 const AdminClasses = () => {
+  const { matchesSelectedYear, selectedYearName, ready: yearReady } = useAdminAcademicYear();
   const { toast } = useToast();
+  const [isCollege, setIsCollege] = useState(false);
   const [classesData, setClassesData] = useState<ClassData[]>([]);
   const [staffOptions, setStaffOptions] = useState<StaffOption[]>([]);
   const [referenceValues, setReferenceValues] = useState<ReferenceValue[]>([]);
@@ -260,6 +254,13 @@ const AdminClasses = () => {
     capacity: 30,
   });
 
+  const reloadStaffOptions = useCallback(async () => {
+    const staffRows = await staffService.getAll();
+    const list = staffRows.map((s) => mapStaffOptionFromApi(s));
+    setStaffOptions(list);
+    return list;
+  }, []);
+
   const reloadSchoolRooms = useCallback(async () => {
     try {
       const rooms = await schoolRoomApi.select(true);
@@ -272,6 +273,21 @@ const AdminClasses = () => {
       setSchoolRooms([]);
       return [];
     }
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    collegeService
+      .institution()
+      .then((info) => {
+        if (!cancelled) setIsCollege(info.iscollege || isCollegeInstitution(info.institutiontype));
+      })
+      .catch(() => {
+        if (!cancelled) setIsCollege(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -428,6 +444,10 @@ const AdminClasses = () => {
     () => getReferenceValuesByCategory(referenceValues, ReferenceValueCategory.CLASS_SECTION),
     [referenceValues]
   );
+  const departmentOptions = useMemo(
+    () => getReferenceValuesByCategory(referenceValues, ReferenceValueCategory.DEPARTMENT),
+    [referenceValues]
+  );
   const roomOptions = useMemo(
     () => schoolRooms.map((r) => ({ id: r.id, name: r.name, code: r.name })),
     [schoolRooms]
@@ -548,7 +568,7 @@ const AdminClasses = () => {
   const staffSelectValue = (staffId?: string, staffName?: string) =>
     resolveStaffOptionId(staffId, staffName, staffOptions) || "none";
 
-  const staffNameFromOption = (staff?: StaffOption) =>
+  const staffNameFromOption = (staff?: { name: string } | null) =>
     staff ? cleanPersonName(staff.name) || staff.name : undefined;
 
   const mapClassToUi = (cls: Class): ClassData =>
@@ -582,10 +602,12 @@ const AdminClasses = () => {
     return name || "Not set";
   };
 
-  const filteredClasses = classesData.filter(cls =>
-    cls.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    cls.id.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredClasses = classesData.filter((cls) => {
+    const matchesSearch =
+      cls.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      cls.id.toLowerCase().includes(searchTerm.toLowerCase());
+    return matchesSearch && matchesSelectedYear(cls.academicYear);
+  });
 
   const prepareEditForm = (cls: ClassData): ClassData => normalizeClassRecord(cls);
 
@@ -773,20 +795,79 @@ const AdminClasses = () => {
     setIsViewStudentsDialogOpen(true);
   };
 
+  const createReference = async (category: ReferenceValueCategory, name: string) => {
+    const trimmed = name.trim();
+    const existing = getReferenceValuesByCategory(referenceValues, category);
+    const duplicate = existing.find((item) => item.name.trim().toLowerCase() === trimmed.toLowerCase());
+    if (duplicate) {
+      toast({ title: "Already in the list", description: duplicate.name });
+      return String(duplicate.id);
+    }
+    const created = await referenceValueService.create({
+      category,
+      name: trimmed,
+      code: toReferenceCode(trimmed),
+      displayOrder: existing.length + 1,
+      isSystem: false,
+      isDefault: false,
+      status: "active",
+      isActive: true,
+    });
+    const row = { ...created, id: String(created.id) };
+    setReferenceValues((prev) => [...prev, row]);
+    toast({ title: "Added", description: row.name });
+    return row.id;
+  };
+
+  const createTermForYear = async (
+    academicYearId: string,
+    draft: { name: string; startDate: string; endDate: string }
+  ) => {
+    const trimmed = draft.name.trim();
+    const duplicate = terms.find(
+      (term) =>
+        term.name.trim().toLowerCase() === trimmed.toLowerCase() &&
+        termMatchesAcademicYear(term, academicYearId, referenceValues)
+    );
+    if (duplicate?.id) {
+      toast({ title: "Already in the list", description: duplicate.name });
+      return String(duplicate.id);
+    }
+    const saved = await termService.save({
+      name: trimmed,
+      startDate: draft.startDate,
+      endDate: draft.endDate,
+      academicYear: academicYearId,
+      status: "active",
+    });
+    const row: Term = { ...saved, id: String(saved.id), academicYear: academicYearId };
+    setTerms((prev) => [...prev, row]);
+    toast({ title: "Term added", description: row.name });
+    return row.id;
+  };
+
   return (
     <DashboardLayout role="admin" userName="Admin User">
       <div className="space-y-4 sm:space-y-6 min-w-0 max-w-full overflow-x-hidden">
         {/* Page header */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
           <div className="min-w-0">
-            <h1 className="text-2xl sm:text-3xl font-display font-bold text-foreground">Classes</h1>
-            <p className="text-sm text-muted-foreground mt-0.5 sm:mt-1">Manage all classes and sections</p>
+            <h1 className="text-2xl sm:text-3xl font-display font-bold text-foreground">
+              {isCollege ? "Sections" : "Classes"}
+            </h1>
+            <p className="text-sm text-muted-foreground mt-0.5 sm:mt-1">
+              {!yearReady
+                ? "Loading the academic year…"
+                : selectedYearName
+                ? `Groups for ${selectedYearName}. Change the year in the sidebar to see another year.`
+                : "Choose a year in the sidebar first."}
+            </p>
           </div>
           <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
             <DialogTrigger asChild>
               <Button variant="hero" className="w-full sm:w-auto shrink-0">
                 <Plus className="w-4 h-4 mr-2" />
-                Add Class
+                {isCollege ? "Add section" : "Add class"}
               </Button>
             </DialogTrigger>
             <DialogContent className="w-[calc(100%-1.5rem)] max-w-[calc(100vw-1.5rem)] sm:max-w-[500px] max-h-[min(90vh,720px)] overflow-y-auto">
@@ -800,104 +881,61 @@ const AdminClasses = () => {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                   <div className="space-y-2 min-w-0">
                     <Label htmlFor="academicYear">Academic Year</Label>
-                    <Select
+                    <ClassLookupPicker
                       value={addFormData.academicYear ? String(addFormData.academicYear) : ""}
-                      onValueChange={(value) =>
+                      options={academicYearOptions.map((year) => ({ id: String(year.id), name: year.name }))}
+                      placeholder="Select year"
+                      emptyText="No academic years yet"
+                      addLabel="Add academic year"
+                      namePlaceholder="2027-2028"
+                      onChange={(value) =>
                         setAddFormData({ ...addFormData, academicYear: value, termId: "" })
                       }
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select year" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {academicYearOptions.length === 0 ? (
-                          <SelectItem value="no-years" disabled>
-                            No academic years available
-                          </SelectItem>
-                        ) : (
-                          academicYearOptions.map((year) => (
-                            <SelectItem key={year.id} value={year.id}>
-                              {year.name}
-                            </SelectItem>
-                          ))
-                        )}
-                      </SelectContent>
-                    </Select>
+                      onCreate={({ name }) => createReference(ReferenceValueCategory.ACADEMIC_YEAR, name)}
+                    />
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="term">Term</Label>
-                    <Select
-                      value={addFormData.termId ? String(addFormData.termId) : ""}
-                      onValueChange={(value) => setAddFormData({ ...addFormData, termId: value })}
+                    <ClassLookupPicker
+                      mode="term"
                       disabled={!addFormData.academicYear}
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select term" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {filteredTerms.length === 0 ? (
-                          <SelectItem value="no-terms" disabled>
-                            No terms available
-                          </SelectItem>
-                        ) : (
-                          filteredTerms.map((term) => (
-                            <SelectItem key={term.id} value={term.id}>
-                              {term.name}
-                            </SelectItem>
-                          ))
-                        )}
-                      </SelectContent>
-                    </Select>
+                      value={addFormData.termId ? String(addFormData.termId) : ""}
+                      options={filteredTerms.map((term) => ({ id: String(term.id), name: term.name }))}
+                      placeholder="Select term"
+                      emptyText="No terms for this year"
+                      addLabel="Add term"
+                      namePlaceholder="Term 1"
+                      onChange={(value) => setAddFormData({ ...addFormData, termId: value })}
+                      onCreate={(draft) => createTermForYear(String(addFormData.academicYear), draft)}
+                    />
                   </div>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                   <div className="space-y-2 min-w-0">
                     <Label htmlFor="grade">Grade</Label>
-                    <Select
+                    <ClassLookupPicker
                       value={addFormData.grade ? String(addFormData.grade) : ""}
-                      onValueChange={(value) => setAddFormData({ ...addFormData, grade: value })}
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select grade" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {gradeOptions.length === 0 ? (
-                          <SelectItem value="no-grades" disabled>
-                            No grades available
-                          </SelectItem>
-                        ) : (
-                          gradeOptions.map((grade) => (
-                            <SelectItem key={grade.id} value={grade.id}>
-                              {grade.name}
-                            </SelectItem>
-                          ))
-                        )}
-                      </SelectContent>
-                    </Select>
+                      options={gradeOptions.map((grade) => ({ id: String(grade.id), name: grade.name }))}
+                      placeholder="Select grade"
+                      emptyText="No grades yet"
+                      addLabel="Add grade"
+                      namePlaceholder="Grade 1"
+                      onChange={(value) => setAddFormData({ ...addFormData, grade: value })}
+                      onCreate={({ name }) => createReference(ReferenceValueCategory.GRADE, name)}
+                    />
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="section">Section</Label>
-                    <Select
+                    <ClassLookupPicker
                       value={addFormData.section ? String(addFormData.section) : ""}
-                      onValueChange={(value) => setAddFormData({ ...addFormData, section: value })}
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select section" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {sectionOptions.length === 0 ? (
-                          <SelectItem value="no-sections" disabled>
-                            No sections available
-                          </SelectItem>
-                        ) : (
-                          sectionOptions.map((section) => (
-                            <SelectItem key={section.id} value={section.id}>
-                              {section.name}
-                            </SelectItem>
-                          ))
-                        )}
-                      </SelectContent>
-                    </Select>
+                      options={sectionOptions.map((section) => ({ id: String(section.id), name: section.name }))}
+                      placeholder="Select section"
+                      emptyText="No sections yet"
+                      addLabel="Add section"
+                      namePlaceholder="A"
+                      onChange={(value) => setAddFormData({ ...addFormData, section: value })}
+                      onCreate={({ name }) => createReference(ReferenceValueCategory.CLASS_SECTION, name)}
+                    />
                   </div>
                 </div>
                 <div className="space-y-2">
@@ -925,67 +963,46 @@ const AdminClasses = () => {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="mentor">Class Mentor</Label>
-                  <Select
-                    value={staffSelectValue(addFormData.mentorId, addFormData.mentorName)}
-                    onValueChange={(value) => {
-                      if (value === "none") {
-                        setAddFormData({ ...addFormData, mentorId: undefined, mentorName: undefined });
-                      } else {
-                        const selected = staffOptions.find((staff) => staff.id === value);
-                        const mentorName = staffNameFromOption(selected);
-                        setAddFormData({
-                          ...addFormData,
-                          mentorId: value,
-                          mentorName,
-                        });
-                      }
+                  <ClassStaffPicker
+                    staffId={addFormData.mentorId}
+                    staffName={addFormData.mentorName}
+                    emptyLabel="No Mentor"
+                    placeholder="Select mentor (optional)"
+                    staffOptions={staffOptions}
+                    departmentOptions={departmentOptions}
+                    selectValue={staffSelectValue}
+                    onStaffListRefresh={reloadStaffOptions}
+                    onStaffChange={(staff) => {
+                      setAddFormData({
+                        ...addFormData,
+                        mentorId: staff?.id,
+                        mentorName: staffNameFromOption(staff),
+                      });
                     }}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select mentor (optional)" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="none">No Mentor</SelectItem>
-                      {staffOptions.map((staff) => (
-                        <SelectItem key={staff.id} value={staff.id}>
-                          {staffOptionLabel(staff)}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  />
                   <p className="text-xs text-muted-foreground">
                     Assign a staff member as the class mentor/class teacher
                   </p>
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="assistant-mentor">Assistant Mentor</Label>
-                  <Select
-                    value={staffSelectValue(addFormData.assistantMentorId, addFormData.assistantMentorName)}
-                    onValueChange={(value) => {
-                      if (value === "none") {
-                        setAddFormData({ ...addFormData, assistantMentorId: undefined, assistantMentorName: undefined });
-                      } else {
-                        const selected = staffOptions.find((staff) => staff.id === value);
-                        setAddFormData({
-                          ...addFormData,
-                          assistantMentorId: value,
-                          assistantMentorName: staffNameFromOption(selected),
-                        });
-                      }
+                  <ClassStaffPicker
+                    staffId={addFormData.assistantMentorId}
+                    staffName={addFormData.assistantMentorName}
+                    emptyLabel="No Assistant Mentor"
+                    placeholder="Select assistant mentor (optional)"
+                    staffOptions={staffOptions}
+                    departmentOptions={departmentOptions}
+                    selectValue={staffSelectValue}
+                    onStaffListRefresh={reloadStaffOptions}
+                    onStaffChange={(staff) => {
+                      setAddFormData({
+                        ...addFormData,
+                        assistantMentorId: staff?.id,
+                        assistantMentorName: staffNameFromOption(staff),
+                      });
                     }}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select assistant mentor (optional)" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="none">No Assistant Mentor</SelectItem>
-                      {staffOptions.map((staff) => (
-                        <SelectItem key={staff.id} value={staff.id}>
-                          {staffOptionLabel(staff)}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  />
                   <p className="text-xs text-muted-foreground">
                     Assign a staff member as the assistant class mentor
                   </p>
@@ -994,7 +1011,7 @@ const AdminClasses = () => {
               <DialogFooter>
                 <Button variant="outline" onClick={() => setIsAddDialogOpen(false)}>Cancel</Button>
                 <Button variant="hero" onClick={handleAddClass} disabled={loading}>
-                  {loading ? "Adding..." : "Add Class"}
+                  {loading ? "Adding..." : isCollege ? "Add section" : "Add class"}
                 </Button>
               </DialogFooter>
             </DialogContent>
@@ -1007,7 +1024,7 @@ const AdminClasses = () => {
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
               <Input
-                placeholder="Search classes..."
+                placeholder={isCollege ? "Search sections..." : "Search classes..."}
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="pl-10"
@@ -1121,48 +1138,33 @@ const AdminClasses = () => {
                     <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 border-t border-border/50 pt-3 w-full min-w-0 max-w-full lg:max-w-5xl">
                       <div className="space-y-1.5 min-w-0">
                         <Label className="text-xs">Academic Year</Label>
-                        <Select
+                        <ClassLookupPicker
                           value={form.academicYear || ""}
-                          onValueChange={(value) =>
-                            setEditFormData({ ...form, academicYear: value, termId: "" })
-                          }
-                        >
-                          <SelectTrigger className="h-9 w-full min-w-0">
-                            <SelectValue placeholder="Select year" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {academicYearOptions.map((year) => (
-                              <SelectItem key={year.id} value={year.id}>
-                                {year.name}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                          options={academicYearOptions.map((year) => ({ id: String(year.id), name: year.name }))}
+                          placeholder="Select year"
+                          emptyText="No academic years yet"
+                          addLabel="Add academic year"
+                          namePlaceholder="2027-2028"
+                          triggerClassName="h-9 w-full min-w-0"
+                          onChange={(value) => setEditFormData({ ...form, academicYear: value, termId: "" })}
+                          onCreate={({ name }) => createReference(ReferenceValueCategory.ACADEMIC_YEAR, name)}
+                        />
                       </div>
                       <div className="space-y-1.5 min-w-0">
                         <Label className="text-xs">Term</Label>
-                        <Select
-                          value={form.termId || ""}
-                          onValueChange={(value) => setEditFormData({ ...form, termId: value })}
+                        <ClassLookupPicker
+                          mode="term"
                           disabled={!form.academicYear}
-                        >
-                          <SelectTrigger className="h-9 w-full min-w-0">
-                            <SelectValue placeholder="Select term" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {filteredEditTerms.length === 0 ? (
-                              <SelectItem value="no-terms" disabled>
-                                No terms for this year
-                              </SelectItem>
-                            ) : (
-                              filteredEditTerms.map((term) => (
-                                <SelectItem key={term.id} value={term.id}>
-                                  {term.name}
-                                </SelectItem>
-                              ))
-                            )}
-                          </SelectContent>
-                        </Select>
+                          value={form.termId || ""}
+                          options={filteredEditTerms.map((term) => ({ id: String(term.id), name: term.name }))}
+                          placeholder="Select term"
+                          emptyText="No terms for this year"
+                          addLabel="Add term"
+                          namePlaceholder="Term 1"
+                          triggerClassName="h-9 w-full min-w-0"
+                          onChange={(value) => setEditFormData({ ...form, termId: value })}
+                          onCreate={(draft) => createTermForYear(String(form.academicYear), draft)}
+                        />
                       </div>
                       <div className="space-y-1.5 min-w-0 sm:col-span-2 lg:col-span-1">
                         <Label htmlFor={`${cls.id}-subject`} className="text-xs">
@@ -1229,73 +1231,49 @@ const AdminClasses = () => {
                       </div>
                       <div className="space-y-1.5 min-w-0 sm:col-span-2 lg:col-span-1">
                         <Label className="text-xs">Class Mentor</Label>
-                        <Select
-                          value={staffSelectValue(form.mentorId, form.mentorName)}
-                          onValueChange={(value) => {
-                            if (value === "none") {
-                              setEditFormData({
-                                ...form,
-                                mentorId: undefined,
-                                mentorName: undefined,
-                              });
-                            } else {
-                              const selectedStaff = staffOptions.find((s) => s.id === value);
-                              const mentorName = staffNameFromOption(selectedStaff);
-                              setEditFormData({
-                                ...form,
-                                mentorId: value,
-                                mentorName,
-                                teacher: mentorName || form.teacher,
-                              });
-                            }
+                        <ClassStaffPicker
+                          staffId={form.mentorId}
+                          staffName={form.mentorName}
+                          emptyLabel="No Mentor"
+                          placeholder="Select mentor"
+                          staffOptions={staffOptions}
+                          departmentOptions={departmentOptions}
+                          selectValue={staffSelectValue}
+                          onStaffListRefresh={reloadStaffOptions}
+                          triggerClassName="h-9 w-full min-w-0"
+                          contentClassName="max-h-80 max-w-[min(100vw-2rem,24rem)]"
+                          onStaffChange={(staff) => {
+                            const mentorName = staffNameFromOption(staff);
+                            setEditFormData({
+                              ...form,
+                              mentorId: staff?.id,
+                              mentorName,
+                              teacher: mentorName || form.teacher,
+                            });
                           }}
-                        >
-                          <SelectTrigger className="h-9 w-full min-w-0">
-                            <SelectValue placeholder="Select mentor" />
-                          </SelectTrigger>
-                          <SelectContent className="max-w-[min(100vw-2rem,24rem)]">
-                            <SelectItem value="none">No Mentor</SelectItem>
-                            {staffOptions.map((staff) => (
-                              <SelectItem key={staff.id} value={staff.id}>
-                                {staffOptionLabel(staff)}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                        />
                       </div>
                       <div className="space-y-1.5 min-w-0 sm:col-span-2 lg:col-span-1">
                         <Label className="text-xs">Assistant Mentor</Label>
-                        <Select
-                          value={staffSelectValue(form.assistantMentorId, form.assistantMentorName)}
-                          onValueChange={(value) => {
-                            if (value === "none") {
-                              setEditFormData({
-                                ...form,
-                                assistantMentorId: undefined,
-                                assistantMentorName: undefined,
-                              });
-                            } else {
-                              const selectedStaff = staffOptions.find((s) => s.id === value);
-                              setEditFormData({
-                                ...form,
-                                assistantMentorId: value,
-                                assistantMentorName: staffNameFromOption(selectedStaff),
-                              });
-                            }
+                        <ClassStaffPicker
+                          staffId={form.assistantMentorId}
+                          staffName={form.assistantMentorName}
+                          emptyLabel="No Assistant Mentor"
+                          placeholder="Select assistant mentor"
+                          staffOptions={staffOptions}
+                          departmentOptions={departmentOptions}
+                          selectValue={staffSelectValue}
+                          onStaffListRefresh={reloadStaffOptions}
+                          triggerClassName="h-9 w-full min-w-0"
+                          contentClassName="max-h-80 max-w-[min(100vw-2rem,24rem)]"
+                          onStaffChange={(staff) => {
+                            setEditFormData({
+                              ...form,
+                              assistantMentorId: staff?.id,
+                              assistantMentorName: staffNameFromOption(staff),
+                            });
                           }}
-                        >
-                          <SelectTrigger className="h-9 w-full min-w-0">
-                            <SelectValue placeholder="Select assistant mentor" />
-                          </SelectTrigger>
-                          <SelectContent className="max-w-[min(100vw-2rem,24rem)]">
-                            <SelectItem value="none">No Assistant Mentor</SelectItem>
-                            {staffOptions.map((staff) => (
-                              <SelectItem key={staff.id} value={staff.id}>
-                                {staffOptionLabel(staff)}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                        />
                       </div>
                     </div>
                   ) : (
