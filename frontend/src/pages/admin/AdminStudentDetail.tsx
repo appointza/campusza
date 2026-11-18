@@ -13,6 +13,7 @@ import {
   type StudentEditTab,
 } from "@/components/students/student-edit-tabs";
 import { studentService } from "@/services/student.service";
+import { classDisplayName } from "@/utils/class-label";
 import { studentEnrollmentService } from "@/services/student-enrollment.service";
 
 const AdminStudentDetail = () => {
@@ -43,7 +44,11 @@ const AdminStudentDetail = () => {
           rollNumber: current.rollNumber,
         });
         setClassLabel(
-          [current.className || current.grade, current.section].filter(Boolean).join(" · ") || undefined
+          classDisplayName({
+            className: current.className,
+            grade: current.grade,
+            section: current.section,
+          }) || undefined
         );
       } else {
         const profile = await studentService.getById(studentId);

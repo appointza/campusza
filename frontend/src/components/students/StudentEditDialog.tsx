@@ -34,6 +34,7 @@ import { StudentEditHistorySection } from "@/components/students/StudentEditHist
 import { StudentEditStudentFeesSection } from "@/components/students/StudentEditStudentFeesSection";
 import { StudentEditDocumentsSection } from "@/components/students/StudentEditDocumentsSection";
 import { isStudentEditTab, type StudentEditTab } from "@/components/students/student-edit-tabs";
+import { classDisplayName, readablePart, shortYear } from "@/utils/class-label";
 
 export type { StudentEditTab };
 
@@ -352,17 +353,17 @@ export function StudentEditDialog({
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <Label>Academic Year</Label>
-                    <Input value={enrollment.academicYear} readOnly className="bg-muted/50" />
+                    <Input value={shortYear(enrollment.academicYear) || readablePart(enrollment.academicYear)} readOnly className="bg-muted/50" />
                   </div>
                   <div>
                     <Label>Class</Label>
-                    <Input value={enrollment.className || enrollment.grade} readOnly className="bg-muted/50" />
+                    <Input value={classDisplayName({ className: enrollment.className, grade: enrollment.grade, section: enrollment.section })} readOnly className="bg-muted/50" />
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <Label>Section</Label>
-                    <Input value={enrollment.section} readOnly className="bg-muted/50" />
+                    <Input value={readablePart(enrollment.section)} readOnly className="bg-muted/50" />
                   </div>
                   <div>
                     <Label>Class Roll Number *</Label>

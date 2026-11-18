@@ -11,6 +11,7 @@ import {
 import type { Term } from "@/models/term.model";
 import type { StudentEnrollment } from "@/models/student-enrollment.model";
 import type { StudentEnrollmentContext } from "@/components/students/StudentEditDialog";
+import { classDisplayName } from "@/utils/class-label";
 
 export type ScopedEnrollment = StudentEnrollmentContext & {
   termId?: string;
@@ -95,10 +96,11 @@ export function useStudentCurrentEnrollment(
   const placementReady = Boolean(scopedEnrollment.classId || scopedEnrollment.grade);
 
   const classLabel = useMemo(() => {
-    if (!scopedEnrollment.className && !scopedEnrollment.grade) return "";
-    return [scopedEnrollment.className || scopedEnrollment.grade, scopedEnrollment.section]
-      .filter(Boolean)
-      .join(" · ");
+    return classDisplayName({
+      className: scopedEnrollment.className,
+      grade: scopedEnrollment.grade,
+      section: scopedEnrollment.section,
+    });
   }, [scopedEnrollment]);
 
   return {

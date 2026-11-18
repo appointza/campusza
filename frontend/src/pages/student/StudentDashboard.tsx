@@ -19,6 +19,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { studentClassLine } from "@/utils/class-label";
 
 const emptyPage = (): StudentDashboardPage => ({
   studentid: "",
@@ -138,12 +139,17 @@ export default function StudentDashboard() {
       .finally(() => setLoading(false));
   }, []);
 
-  const classLabel = useMemo(() => {
-    const parts = [page.classname, page.grade, page.section].filter(Boolean);
-    const year = page.academicyearlabel || page.academicyear;
-    if (year) parts.push(`AY ${year}`);
-    return parts.join(" · ");
-  }, [page]);
+  const classLabel = useMemo(
+    () =>
+      studentClassLine({
+        className: page.classname,
+        grade: page.grade,
+        section: page.section,
+        roll: rollNumber,
+        year: page.academicyearlabel || page.academicyear,
+      }),
+    [page, rollNumber],
+  );
 
   const resultTrend =
     page.previouspublishedresultpercent && page.latestpublishedresultpercent !== "—"

@@ -6,6 +6,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { ParentChildSummary } from "@/services/parent.service";
+import { classDisplayName } from "@/utils/class-label";
 
 type Props = {
   children: ParentChildSummary[];
@@ -28,7 +29,7 @@ export function ParentChildSelector({ children, value, onChange, loading }: Prop
 
   const active = children.find((c) => c.studentid === value);
   const subtitle = active
-    ? [active.grade, active.section].filter(Boolean).join(" · ") || active.classname
+    ? classDisplayName({ className: active.classname, grade: active.grade, section: active.section })
     : "";
 
   return (
@@ -51,7 +52,9 @@ export function ParentChildSelector({ children, value, onChange, loading }: Prop
           {children.map((c) => (
             <SelectItem key={c.studentid} value={c.studentid}>
               {c.studentname}
-              {c.classname ? ` · ${c.classname}` : ""}
+              {classDisplayName({ className: c.classname, grade: c.grade, section: c.section })
+                ? ` · ${classDisplayName({ className: c.classname, grade: c.grade, section: c.section })}`
+                : ""}
             </SelectItem>
           ))}
         </SelectContent>

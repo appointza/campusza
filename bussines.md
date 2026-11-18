@@ -725,6 +725,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 
 | Date | Area | Change |
 |------|------|--------|
+| 2026-11-18 | Classes | Student, parent, homework, and exam screens show "Class 1-A · Roll no. 1 · 2026-27" and hide numeric class ids. |
 | 2026-11-18 | Profile | Student and parent profile shows the real name, class, roll number, and photo, and hides the generated email. |
 | 2026-11-18 | Lists | Student, fee, and attendance lists show a placeholder until loading finishes. |
 | 2026-11-18 | Students | Saving a student no longer copies the signed-in admin's email into the student record. |

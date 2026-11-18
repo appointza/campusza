@@ -9,6 +9,7 @@ import { BookOpen, ChevronLeft, ChevronRight, NotebookPen, User } from "lucide-r
 import { useToast } from "@/hooks/use-toast";
 import { homeworkService, type StudentHomeworkPage } from "@/services/homework.service";
 import { formatDisplayDate, formatShortDate, localDateYmd, shiftYmd } from "@/utils/date";
+import { sessionClassExtras, studentClassLine } from "@/utils/class-label";
 
 const emptyPage = (): StudentHomeworkPage => ({
   studentid: "",
@@ -74,7 +75,14 @@ const StudentHomework = () => {
     [page.subjects]
   );
 
-  const classLabel = [page.classname, page.grade, page.section].filter(Boolean).join(" · ");
+  const saved = sessionClassExtras();
+  const classLabel = studentClassLine({
+    className: page.classname || saved.className,
+    grade: page.grade,
+    section: page.section,
+    roll: saved.roll,
+    year: saved.year,
+  });
 
   return (
     <DashboardLayout role="student" userName={page.studentname || "Student"}>

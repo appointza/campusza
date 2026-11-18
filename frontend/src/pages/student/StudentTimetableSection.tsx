@@ -7,6 +7,7 @@ import { CalendarDays, ChevronLeft, ChevronRight, MapPin, RefreshCw, User, UserX
 import { useToast } from "@/hooks/use-toast";
 import { pageService } from "@/services/page.service";
 import { formatDisplayDate, localDateYmd, localWeekdayName, resolveWeekdayKey, shiftYmd } from "@/utils/date";
+import { sessionClassExtras, studentClassLine } from "@/utils/class-label";
 
 const defaultWeekDays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const DEFAULT_TIME_SLOTS = ["8:00 AM", "9:00 AM", "10:00 AM", "11:00 AM", "12:00 PM", "1:00 PM", "2:00 PM", "3:00 PM", "4:00 PM", "5:00 PM"];
@@ -76,8 +77,16 @@ export function StudentTimetableSection() {
         const cells = Array.isArray(page.cells) ? page.cells : [];
         const todayRows = Array.isArray(page.todayitems) ? page.todayitems : [];
 
-        const label = [page.classname, page.grade, page.section].filter(Boolean).join(" · ");
-        setClassLabel(String(label));
+        const saved = sessionClassExtras();
+        setClassLabel(
+          studentClassLine({
+            className: page.classname || saved.className,
+            grade: page.grade,
+            section: page.section,
+            roll: saved.roll,
+            year: String(page.academicyear || page.academicyearlabel || saved.year),
+          }),
+        );
         setWeekDays(days);
         setTimeSlots(slots);
         setViewDay(String(page.todayday ?? "") || localWeekdayName());

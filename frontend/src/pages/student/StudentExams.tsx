@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { pageService } from "@/services/page.service";
 import { formatDisplayDate } from "@/utils/date";
+import { sessionClassExtras, studentClassLine } from "@/utils/class-label";
 import { CalendarClock } from "lucide-react";
 
 type ExamRow = {
@@ -48,8 +49,16 @@ const StudentExams = () => {
       setLoading(true);
       try {
         const page = await pageService.getStudentExamTimetablePage();
-        const label = [page.classname, page.grade, page.section].filter(Boolean).join(" · ");
-        setClassLabel(String(label));
+        const saved = sessionClassExtras();
+        setClassLabel(
+          studentClassLine({
+            className: page.classname || saved.className,
+            grade: page.grade,
+            section: page.section,
+            roll: saved.roll,
+            year: String(page.academicyear || page.academicyearlabel || saved.year),
+          }),
+        );
         const rows = Array.isArray(page.exams) ? page.exams : [];
         setExams(
           rows.map((row) => {

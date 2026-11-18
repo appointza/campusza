@@ -14,6 +14,7 @@ import {
   User,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { classDisplayName } from "@/utils/class-label";
 import {
   homeworkService,
   type AdminHomeworkClassCard,
@@ -99,12 +100,9 @@ const AdminHomework = () => {
         <CardHeader className="pb-3">
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
-              <CardTitle className="font-display text-lg">{card.classname}</CardTitle>
-              {(card.grade || card.section) && (
-                <CardDescription className="mt-0.5">
-                  {[card.grade, card.section].filter(Boolean).join(" · ")}
-                </CardDescription>
-              )}
+              <CardTitle className="font-display text-lg">
+                {classDisplayName({ className: card.classname, grade: card.grade, section: card.section }) || "Class"}
+              </CardTitle>
             </div>
             {isExpanded ? (
               <ChevronUp className="w-5 h-5 text-muted-foreground shrink-0" />
