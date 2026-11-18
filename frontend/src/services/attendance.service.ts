@@ -126,11 +126,12 @@ class AttendanceService {
         return {
             id: String(data?.id ?? ''),
             type: data?.type as Attendance['type'],
-            date: String(data?.date ?? ''),
+            date: String(data?.date ?? '').slice(0, 10),
             classId: data?.classid ? String(data.classid) : undefined,
             className: data?.classname ? String(data.classname) : undefined,
             studentId: data?.studentid ? String(data.studentid) : undefined,
             studentName: data?.studentname ? String(data.studentname) : undefined,
+            rollNumber: data?.rollnumber != null ? Number(data.rollnumber) : undefined,
             staffId: data?.staffid ? String(data.staffid) : undefined,
             staffName: data?.staffname ? String(data.staffname) : undefined,
             status: data?.status as Attendance['status'],
@@ -187,7 +188,12 @@ class AttendanceService {
         return page.students;
     }
 
-    public async getByTypeAndDate(type: Attendance['type'], date: string, classId?: string): Promise<Attendance[]> {
+    public async getByTypeAndDate(
+        type: Attendance['type'],
+        date: string,
+        classId?: string,
+        academicYearId?: string,
+    ): Promise<Attendance[]> {
         const response = await apiClient.post<ActionRes<Attendance[]>>(`${this.endpoint}/Select`, {
             item: {
                 id: '',
@@ -198,7 +204,27 @@ class AttendanceService {
                 type,
                 fromdate: date,
                 todate: date,
+                academicyear: academicYearId || '',
             }
+        });
+        return (response.data.item || []).map((row) => this.mapFromServer(row as Record<string, unknown>));
+    }
+
+    public async getByTypeBetween(
+        type: Attendance["type"],
+        fromDate: string,
+        toDate: string,
+        academicYearId?: string,
+    ): Promise<Attendance[]> {
+        const response = await apiClient.post<ActionRes<Attendance[]>>(`${this.endpoint}/Select`, {
+            item: {
+                id: "",
+                organizationid: this.getOrganizationId(),
+                type,
+                fromdate: fromDate,
+                todate: toDate,
+                academicyear: academicYearId || "",
+            },
         });
         return (response.data.item || []).map((row) => this.mapFromServer(row as Record<string, unknown>));
     }

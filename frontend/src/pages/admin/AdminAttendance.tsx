@@ -71,13 +71,19 @@ function isStudentVisibleForAttendance(status: string | undefined): boolean {
   return st !== "inactive" && st !== "transferred" && st !== "graduated";
 }
 
-const weekData = [
-  { day: "Mon", rate: 96 },
-  { day: "Tue", rate: 94 },
-  { day: "Wed", rate: 98 },
-  { day: "Thu", rate: 95 },
-  { day: "Fri", rate: 93 },
-];
+function thisWeekDays(): { label: string; ymd: string }[] {
+  const today = new Date();
+  const weekday = today.getDay();
+  const monday = new Date(today);
+  monday.setDate(today.getDate() - (weekday === 0 ? 6 : weekday - 1));
+  return ["Mon", "Tue", "Wed", "Thu", "Fri"].map((label, index) => {
+    const date = new Date(monday);
+    date.setDate(monday.getDate() + index);
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return { label, ymd: `${date.getFullYear()}-${month}-${day}` };
+  });
+}
 
 type StaffSummary = {
   id: string;
@@ -129,6 +135,8 @@ const AdminAttendance = () => {
   const [studentAttendanceRecords, setStudentAttendanceRecords] = useState<Attendance[]>([]);
   const [referenceValues, setReferenceValues] = useState<ReferenceValue[]>([]);
   const [loading, setLoading] = useState(false);
+  const [weekBars, setWeekBars] = useState<{ label: string; rate: number | null }[]>([]);
+  const [weekReady, setWeekReady] = useState(false);
   
   // Staff attendance state - Initialize with existing data
   const staffAttendance = useMemo(() => {
@@ -240,6 +248,38 @@ const AdminAttendance = () => {
     void loadData();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- toast identity is unstable; avoid reload loops
   }, [selectedDate, selectedYearId, yearScopeReady]);
+
+  useEffect(() => {
+    if (!yearScopeReady || !selectedYearId) {
+      setWeekReady(false);
+      return;
+    }
+    const days = thisWeekDays();
+    let cancelled = false;
+    setWeekReady(false);
+    void attendanceService
+      .getByTypeBetween("student", days[0].ymd, days[4].ymd, selectedYearId)
+      .then((rows) => {
+        if (cancelled) return;
+        setWeekBars(
+          days.map((day) => {
+            const marked = rows.filter((row) => String(row.date).slice(0, 10) === day.ymd && row.status);
+            if (marked.length === 0) return { label: day.label, rate: null };
+            const present = marked.filter((row) => row.status === "present" || row.status === "late").length;
+            return { label: day.label, rate: Math.round((present / marked.length) * 100) };
+          }),
+        );
+      })
+      .catch(() => {
+        if (!cancelled) setWeekBars(days.map((day) => ({ label: day.label, rate: null })));
+      })
+      .finally(() => {
+        if (!cancelled) setWeekReady(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedYearId, yearScopeReady]);
 
   const classesForYear = useMemo(
     () => classes.filter((c) => matchesSelectedYear(c.academicYear)),
@@ -677,7 +717,6 @@ const AdminAttendance = () => {
             title="Overall Rate" 
             value={`${overallRate}%`}
             icon={<TrendingUp className="w-6 h-6" />}
-            trend={{ value: 2, isPositive: true }}
             color="purple"
           />
         </div>
@@ -688,20 +727,26 @@ const AdminAttendance = () => {
             <CardTitle className="font-display">This Week's Attendance</CardTitle>
           </CardHeader>
           <CardContent>
+            {!weekReady ? (
+              <div className="h-24 animate-pulse rounded bg-muted" />
+            ) : weekBars.every((day) => day.rate == null) ? (
+              <p className="text-sm text-muted-foreground">No attendance yet this week</p>
+            ) : (
             <div className="flex items-end justify-between gap-4 h-48">
-              {weekData.map((day) => (
-                <div key={day.day} className="flex-1 flex flex-col items-center gap-2">
-                  <div className="w-full bg-muted rounded-t-lg relative" style={{ height: '140px' }}>
-                    <div 
+              {weekBars.map((day) => (
+                <div key={day.label} className="flex-1 flex flex-col items-center gap-2">
+                  <div className="w-full bg-muted rounded-t-lg relative" style={{ height: "140px" }}>
+                    <div
                       className="absolute bottom-0 w-full gradient-primary rounded-t-lg transition-all"
-                      style={{ height: `${day.rate}%` }}
+                      style={{ height: `${day.rate ?? 0}%` }}
                     />
                   </div>
-                  <span className="text-sm font-medium text-foreground">{day.rate}%</span>
-                  <span className="text-xs text-muted-foreground">{day.day}</span>
+                  <span className="text-sm font-medium text-foreground">{day.rate == null ? "—" : `${day.rate}%`}</span>
+                  <span className="text-xs text-muted-foreground">{day.label}</span>
                 </div>
               ))}
             </div>
+            )}
           </CardContent>
         </Card>
 
