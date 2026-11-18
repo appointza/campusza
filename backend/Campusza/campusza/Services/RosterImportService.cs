@@ -606,6 +606,7 @@ namespace Campusza.Services.Campusza
             ["Roll no"] = row.rollno ?? "",
             ["Admission no"] = row.admissionno ?? "",
             ["Parent name"] = row.parentname ?? "",
+            ["Sign-in mobile"] = row.parentphone ?? "",
             ["Parent phone"] = row.parentphone ?? "",
             ["Parent email"] = row.parentemail ?? "",
             ["Address"] = row.address ?? "",

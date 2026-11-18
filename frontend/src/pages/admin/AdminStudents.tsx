@@ -185,6 +185,7 @@ const AdminStudents = () => {
   const [classOptions, setClassOptions] = useState<Class[]>([]);
   const [referenceValues, setReferenceValues] = useState<ReferenceValue[]>([]);
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
+  const [addAttempted, setAddAttempted] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [selectedStudent, setSelectedStudent] = useState<StudentTable | null>(null);
   const [admissionSettings, setAdmissionSettings] = useState<AdmissionNumberSettings>(defaultAdmissionNumberSettings());
@@ -330,6 +331,7 @@ const AdminStudents = () => {
   };
 
   const handleAddStudent = async () => {
+    setAddAttempted(true);
     if (!addFormData.firstName || !addFormData.lastName || !addFormData.phone || !addFormData.dateOfBirth || !addFormData.classId || !addFormData.currentAcademicYear) {
       toast({
         title: "Missing fields",
@@ -389,6 +391,7 @@ const AdminStudents = () => {
       });
       await loadStudents();
       setIsAddDialogOpen(false);
+      setAddAttempted(false);
       resetAddForm();
       admissionNumberService.getSettings().then(setAdmissionSettings).catch(() => undefined);
       toast({
@@ -465,19 +468,21 @@ const AdminStudents = () => {
               <div className="grid gap-4 py-4">
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label htmlFor="firstName">First Name</Label>
+                    <Label htmlFor="firstName">First name *</Label>
                     <Input
                       id="firstName"
                       placeholder="John"
+                      className={cn(addAttempted && !addFormData.firstName?.trim() && "border-destructive")}
                       value={addFormData.firstName || ""}
                       onChange={(e) => setAddFormData({ ...addFormData, firstName: e.target.value })}
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="lastName">Last Name</Label>
+                    <Label htmlFor="lastName">Last name *</Label>
                     <Input
                       id="lastName"
                       placeholder="Smith"
+                      className={cn(addAttempted && !addFormData.lastName?.trim() && "border-destructive")}
                       value={addFormData.lastName || ""}
                       onChange={(e) => setAddFormData({ ...addFormData, lastName: e.target.value })}
                     />
@@ -531,19 +536,22 @@ const AdminStudents = () => {
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label htmlFor="phone">Phone</Label>
+                    <Label htmlFor="phone">Sign-in mobile *</Label>
                     <Input
                       id="phone"
-                      placeholder="+1 234 567 890"
+                      placeholder="9876543210"
+                      className={cn(addAttempted && !addFormData.phone?.trim() && "border-destructive")}
                       value={addFormData.phone || ""}
                       onChange={(e) => setAddFormData({ ...addFormData, phone: e.target.value })}
                     />
+                    <p className="text-xs text-muted-foreground">This number is used to sign in. The parent phone is only for calls.</p>
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="dob">Date of Birth</Label>
+                    <Label htmlFor="dob">Date of birth *</Label>
                     <Input
                       id="dob"
                       type="date"
+                      className={cn(addAttempted && !addFormData.dateOfBirth && "border-destructive")}
                       value={addFormData.dateOfBirth || ""}
                       onChange={(e) => setAddFormData({ ...addFormData, dateOfBirth: e.target.value })}
                     />
@@ -551,14 +559,14 @@ const AdminStudents = () => {
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label htmlFor="academicYear">Academic Year</Label>
+                    <Label htmlFor="academicYear">Academic year *</Label>
                     <Select
                       value={addFormData.currentAcademicYear || ""}
                       onValueChange={(value) =>
                         setAddFormData({ ...addFormData, currentAcademicYear: value, classId: "" })
                       }
                     >
-                      <SelectTrigger>
+                      <SelectTrigger className={cn(addAttempted && !addFormData.currentAcademicYear && "border-destructive")}>
                         <SelectValue placeholder="Select academic year" />
                       </SelectTrigger>
                       <SelectContent>
@@ -588,13 +596,13 @@ const AdminStudents = () => {
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="classId">Class</Label>
+                    <Label htmlFor="classId">Class *</Label>
                   <Select
                     value={addFormData.classId || ""}
                     onValueChange={(value) => setAddFormData({ ...addFormData, classId: value })}
                     disabled={!addFormData.currentAcademicYear}
                   >
-                    <SelectTrigger>
+                    <SelectTrigger className={cn(addAttempted && !addFormData.classId && "border-destructive")}>
                       <SelectValue
                         placeholder={
                           addFormData.currentAcademicYear
@@ -645,7 +653,7 @@ const AdminStudents = () => {
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="guardianPhone">Parent/Guardian Phone</Label>
+                    <Label htmlFor="guardianPhone">Parent phone (for calls)</Label>
                     <Input
                       id="guardianPhone"
                       placeholder="+1 234 567 890"
@@ -662,12 +670,19 @@ const AdminStudents = () => {
                     />
                   </div>
                 </div>
+                <div className="rounded-lg border bg-muted/40 p-3 text-sm">
+                  <p className="font-medium">How this student signs in</p>
+                  <p className="mt-1 text-muted-foreground">
+                    Use the sign-in mobile on this form. The first time, the student and parents enter that mobile and the date of birth, then they choose a PIN. The parent phone is not used to sign in.
+                  </p>
+                </div>
               </div>
               <DialogFooter>
                 <Button
                   variant="outline"
                   onClick={() => {
                     setIsAddDialogOpen(false);
+                    setAddAttempted(false);
                     resetAddForm();
                   }}
                 >

@@ -54,7 +54,7 @@ namespace Campusza.Services.Campusza
         public static readonly string[] StudentHeaders =
         {
             "Name", "Gender", "Date of birth", "Class", "Section", "Roll no",
-            "Admission no", "Parent name", "Parent phone", "Parent email", "Address",
+            "Admission no", "Parent name", "Sign-in mobile", "Parent email", "Address",
         };
 
         public static readonly string[] StaffHeaders =
@@ -213,7 +213,7 @@ namespace Campusza.Services.Campusza
                 RollNo = Cell(raw, "Roll no"),
                 AdmissionNo = Cell(raw, "Admission no"),
                 ParentName = Cell(raw, "Parent name"),
-                ParentPhone = Cell(raw, "Parent phone"),
+                ParentPhone = FirstFilled(raw, "Sign-in mobile", "Parent phone"),
                 ParentEmail = Cell(raw, "Parent email"),
                 Address = Cell(raw, "Address"),
             };
@@ -233,7 +233,7 @@ namespace Campusza.Services.Campusza
                 return Fail(row, "Enter an admission number.");
             var phone = Digits(row.ParentPhone);
             if (phone.Length != 10)
-                return Fail(row, "Parent phone needs 10 digits. India numbers start with +91.");
+                return Fail(row, "Sign-in mobile needs 10 digits. Use the same number as Add Student.");
             row.ParentPhone = phone;
             if (!string.IsNullOrWhiteSpace(row.ParentEmail) && !row.ParentEmail.Contains('@'))
                 return Fail(row, "Parent email must contain @.");
@@ -257,7 +257,7 @@ namespace Campusza.Services.Campusza
 
             var identity = Identity(row.Name, row.DateOfBirth, phone);
             if (!seenIdentity.Add(identity))
-                return Duplicate(row, "This name, date of birth, and parent phone are already in the file or the school.");
+                return Duplicate(row, "This name, date of birth, and sign-in mobile are already in the file or the school.");
 
             var rollKey = match.Id + ":" + roll;
             if (!seenRolls.Add(rollKey))
@@ -327,6 +327,17 @@ namespace Campusza.Services.Campusza
                 "other" => "other",
                 _ => "",
             };
+        }
+
+        private static string FirstFilled(Dictionary<string, string> raw, params string[] keys)
+        {
+            foreach (var key in keys)
+            {
+                var value = Cell(raw, key);
+                if (!string.IsNullOrWhiteSpace(value))
+                    return value;
+            }
+            return "";
         }
 
         private static string Cell(Dictionary<string, string> raw, string key)

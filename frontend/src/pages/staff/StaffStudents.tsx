@@ -117,6 +117,7 @@ const StaffStudents = () => {
   const [referenceValues, setReferenceValues] = useState<ReferenceValue[]>([]);
 
   const [isAddOpen, setIsAddOpen] = useState(false);
+  const [addAttempted, setAddAttempted] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [editContext, setEditContext] = useState<{
     studentInternalId: string;
@@ -337,6 +338,7 @@ const StaffStudents = () => {
   }, [classes, promoteForm.toClassId, promoteForm.toAcademicYear]);
 
   const handleAddStudent = async () => {
+    setAddAttempted(true);
     if (!addForm.firstName || !addForm.lastName || !addForm.phone || !addForm.dateOfBirth || !addForm.classId || !addForm.currentAcademicYear) {
       toast({ title: "Missing fields", description: "First name, last name, phone, date of birth, class, and academic year are required.", variant: "destructive" });
       return;
@@ -376,6 +378,7 @@ const StaffStudents = () => {
           ? `Student and parents sign in with mobile ${created.loginMobile} and date of birth once, then choose a PIN.`
           : "Profile and enrollment created.",
       });
+      setAddAttempted(false);
       setIsAddOpen(false);
       admissionNumberService.getSettings().then(setAdmissionSettings).catch(() => undefined);
       loadData();
@@ -977,12 +980,16 @@ const StaffStudents = () => {
                 <div><Label>Roll Number</Label><Input type="number" value={addForm.rollNumber} onChange={(e) => setAddForm({ ...addForm, rollNumber: Number(e.target.value) })} /></div>
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <div><Label>First Name *</Label><Input value={addForm.firstName} onChange={(e) => setAddForm({ ...addForm, firstName: e.target.value })} /></div>
-                <div><Label>Last Name *</Label><Input value={addForm.lastName} onChange={(e) => setAddForm({ ...addForm, lastName: e.target.value })} /></div>
+                <div><Label>First name *</Label><Input className={cn(addAttempted && !addForm.firstName?.trim() && "border-destructive")} value={addForm.firstName} onChange={(e) => setAddForm({ ...addForm, firstName: e.target.value })} /></div>
+                <div><Label>Last name *</Label><Input className={cn(addAttempted && !addForm.lastName?.trim() && "border-destructive")} value={addForm.lastName} onChange={(e) => setAddForm({ ...addForm, lastName: e.target.value })} /></div>
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <div><Label>Phone *</Label><Input value={addForm.phone} onChange={(e) => setAddForm({ ...addForm, phone: e.target.value })} /></div>
-                <div><Label>Date of birth *</Label><Input type="date" value={addForm.dateOfBirth} onChange={(e) => setAddForm({ ...addForm, dateOfBirth: e.target.value })} /></div>
+                <div>
+                  <Label>Sign-in mobile *</Label>
+                  <Input className={cn(addAttempted && !addForm.phone?.trim() && "border-destructive")} placeholder="9876543210" value={addForm.phone} onChange={(e) => setAddForm({ ...addForm, phone: e.target.value })} />
+                  <p className="text-xs text-muted-foreground mt-1">This number is used to sign in. A parent phone is only for calls.</p>
+                </div>
+                <div><Label>Date of birth *</Label><Input type="date" className={cn(addAttempted && !addForm.dateOfBirth && "border-destructive")} value={addForm.dateOfBirth} onChange={(e) => setAddForm({ ...addForm, dateOfBirth: e.target.value })} /></div>
               </div>
               <div><Label>Email</Label><Input value={addForm.email} onChange={(e) => setAddForm({ ...addForm, email: e.target.value })} /></div>
               <div><Label>Parent/Guardian</Label><Input value={addForm.parentGuardian?.name} onChange={(e) => setAddForm({ ...addForm, parentGuardian: { ...addForm.parentGuardian!, name: e.target.value } })} /></div>
@@ -990,7 +997,7 @@ const StaffStudents = () => {
                 <p className="text-sm font-medium mb-2 flex items-center gap-1"><GraduationCap className="w-4 h-4" /> Initial Enrollment</p>
                 <div className="grid gap-3">
                   <div>
-                    <Label>Academic Year *</Label>
+                    <Label>Academic year *</Label>
                     {selectedClass && addForm.currentAcademicYear ? (
                       <div className="rounded-md border bg-muted/40 px-3 py-2 text-sm">
                         {resolveReferenceValueName(
@@ -1004,7 +1011,7 @@ const StaffStudents = () => {
                         value={addForm.currentAcademicYear}
                         onValueChange={(v) => setAddForm({ ...addForm, currentAcademicYear: v, classId: "" })}
                       >
-                        <SelectTrigger><SelectValue placeholder="Select year" /></SelectTrigger>
+                        <SelectTrigger className={cn(addAttempted && !addForm.currentAcademicYear && "border-destructive")}><SelectValue placeholder="Select year" /></SelectTrigger>
                         <SelectContent>
                           {academicYearOptions.map((y) => <SelectItem key={y.id} value={y.id}>{y.name}</SelectItem>)}
                         </SelectContent>
@@ -1020,7 +1027,7 @@ const StaffStudents = () => {
                       </div>
                     ) : (
                       <Select value={addForm.classId} onValueChange={(v) => setAddForm({ ...addForm, classId: v })}>
-                        <SelectTrigger><SelectValue placeholder="Select class" /></SelectTrigger>
+                        <SelectTrigger className={cn(addAttempted && !addForm.classId && "border-destructive")}><SelectValue placeholder="Select class" /></SelectTrigger>
                         <SelectContent>
                           {addFormClassOptions.map((c) => (
                             <SelectItem key={c.id} value={c.id}>
@@ -1034,9 +1041,15 @@ const StaffStudents = () => {
                   <div><Label>Admission Date</Label><Input type="date" value={addForm.admissionDate} onChange={(e) => setAddForm({ ...addForm, admissionDate: e.target.value })} /></div>
                 </div>
               </div>
+              <div className="rounded-lg border bg-muted/40 p-3 text-sm">
+                <p className="font-medium">How this student signs in</p>
+                <p className="mt-1 text-muted-foreground">
+                  Use the sign-in mobile on this form. The first time, the student and parents enter that mobile and the date of birth, then they choose a PIN.
+                </p>
+              </div>
             </div>
             <DialogFooter>
-              <Button variant="outline" onClick={() => setIsAddOpen(false)}>Cancel</Button>
+              <Button variant="outline" onClick={() => { setAddAttempted(false); setIsAddOpen(false); }}>Cancel</Button>
               <Button onClick={handleAddStudent}>Add Student</Button>
             </DialogFooter>
           </DialogContent>

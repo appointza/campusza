@@ -310,7 +310,7 @@ export function StudentEditDialog({
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <Label>Phone</Label>
+                    <Label>Sign-in mobile</Label>
                     <Input name="student-phone" autoComplete="off" value={student.phone ?? ""} onChange={(e) => updateStudent({ phone: e.target.value })} />
                   </div>
                   <div>
@@ -334,9 +334,9 @@ export function StudentEditDialog({
                   </Select>
                 </div>
                 <div className="rounded-lg border bg-muted/40 p-3 text-sm">
-                  <p className="font-medium">How this student and their parents sign in</p>
+                  <p className="font-medium">How this student signs in</p>
                   <p className="mt-1 text-muted-foreground">
-                    They use the parent phone number. The first time, the password is the date of birth. After that they must choose a 4 to 6 digit PIN, a password, or a text code. The date of birth does not stay the password.
+                    They use the sign-in mobile on this form, not the parent phone. The first time, they also enter the date of birth, then they choose a 4 to 6 digit PIN. The date of birth does not stay the password.
                   </p>
                 </div>
               </TabsContent>

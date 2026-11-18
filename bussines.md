@@ -242,9 +242,9 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 - **Who:** Admin, admin_staff
 - **Purpose:** Add many students or staff from Excel or CSV, and download the same list.
 - **Rules:**
-  - Student columns: name, gender, date of birth (`12-04-2010`), class, section, roll no, admission no, parent name, parent phone, parent email, address. Staff columns: name, role, subjects, phone, email, joining date.
+  - Student columns: name, gender, date of birth (`12-04-2010`), class, section, roll no, admission no, parent name, sign-in mobile, parent email, address. Sign-in mobile is the same number as Add Student. An older "Parent phone" column is still accepted. Staff columns: name, role, subjects, phone, email, joining date.
   - A class written as `1-A`, or class `1` plus section `A`, must already exist for the sidebar year. A missing class is an error on that row. Import never creates a class.
-  - Before saving, the screen shows ready rows, rows with a problem (row number and reason), and duplicates. A duplicate is the same admission number, or the same name, date of birth, and parent phone.
+  - Before saving, the screen shows ready rows, rows with a problem (row number and reason), and duplicates. A duplicate is the same admission number, or the same name, date of birth, and sign-in mobile.
   - Save stores only the ready rows, in batches. The user can download the problem rows, fix them, and upload again.
   - An imported student gets a random temporary password. The date of birth is never the password. Nothing is emailed or texted. The password file downloads on this computer.
   - Export uses the same columns as the template.
@@ -339,7 +339,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
   - Typed values stay when you change tabs. Closing the form with unsaved edits asks "You have unsaved changes". If a required field is on another tab, the message names that tab and opens it (for example "Add a guardian on the Parents tab"). After a successful save, a green **Saved** stays next to the button.
   - **Edit** opens `/admin/students/{studentId}/{tab}` (bookmarkable tabs: `basic`, `academic`, `parents`, `address`, `medical`, `transport`, `fees`, `documents`, `history`). `/admin/students/{id}` redirects to `…/basic`. **Fees** and **Documents** have **no year/term picker** on edit — **all** ledger rows and document statuses load for that student (fees show year, term, class columns); **Add fee** / **From class template** use **current enrollment** only; **Mark paid** / **Record payment** on a row sets `paid_amount` (status auto: paid / partial / unpaid / overdue). **Documents:** active rules for the student’s current class/grade (all terms); per-student status **pending** / **issued** / **collected** / **not required**. **History** is read-only enrollments, transfers, promotions. **Back to students** returns to the list.
   - Enrollment is per academic year; history is not overwritten on promotion.
-  - Add student requires phone + date of birth (DOB is the first sign-in only). The signed-in person's email is never written into the student's email, phone, or parent email.
+  - Add student requires first name, last name, sign-in mobile, date of birth, class, and academic year. Empty required fields are marked. Sign-in uses that mobile, not the parent phone. The signed-in person's email is never written into the student's email, phone, or parent email.
   - Roster **class / year** column reflects the student’s **current enrollment**, resolved from the linked **class** record (not stale copied names on the enrollment row alone).
   - Single **roster** view with year/class filters (no Fees / promotion / transfer tabs on this page — use **`/admin/fees`**, **`/admin/promotion`**, and student **History** tab).
   - The list is **50 students at a time** for the sidebar academic year. Search by name, student number, or class runs on the server. **Previous** and **Next** move the page. The count is everyone who matches, including students on other pages. Address, medical notes, and photo stay on the open student.
@@ -725,6 +725,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 
 | Date | Area | Change |
 |------|------|--------|
+| 2026-11-18 | Students | Add Student marks required fields, and sign-in uses the student's mobile on the form, the sign-in page, and the import sheet. |
 | 2026-11-18 | Students | Adding a student no longer shows the date of birth as a password. |
 | 2026-11-18 | Attendance | This week's attendance bars use saved marks, or say none were taken yet. |
 | 2026-11-18 | Exams | Half-day exam end time is a setting. The exams page no longer mentions settings JSON. |

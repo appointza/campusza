@@ -420,11 +420,11 @@ const SignIn = () => {
                 ) : (
                   <>
                     <p className="text-sm text-muted-foreground">
-                      Use the student&apos;s registered mobile number and date of birth. Students and parents share this
-                      login.
+                      Use the student&apos;s sign-in mobile from the student form, not the parent phone. The first time,
+                      also enter the date of birth, then choose a PIN.
                     </p>
                     <div className="space-y-2">
-                      <Label htmlFor="signin-mobile">Mobile number</Label>
+                      <Label htmlFor="signin-mobile">Student&apos;s sign-in mobile</Label>
                       <Input
                         id="signin-mobile"
                         type="tel"

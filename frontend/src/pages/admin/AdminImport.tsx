@@ -28,7 +28,7 @@ function csvCell(value: string) {
 function errorFile(kind: Kind, rows: RosterRow[]) {
   const header = kind === "staff"
     ? "Name,Role,Subjects,Phone,Email,Joining date,Row,Problem"
-    : "Name,Gender,Date of birth,Class,Section,Roll no,Admission no,Parent name,Parent phone,Parent email,Address,Row,Problem";
+    : "Name,Gender,Date of birth,Class,Section,Roll no,Admission no,Parent name,Sign-in mobile,Parent email,Address,Row,Problem";
   const lines = rows.map((row) => {
     const cells = kind === "staff"
       ? [row.name, row.role, row.subjects, row.phone, row.email, row.joiningdate, String(row.rownumber), row.reason]
@@ -123,7 +123,7 @@ const AdminImport = () => {
             <CardDescription>
               {kind === "staff"
                 ? "Columns: name, role, subjects, phone, email, joining date."
-                : "Columns: name, gender, date of birth (12-04-2010), class, section, roll no, admission no, parent name, parent phone, parent email, address. A class like 1-A must already exist."}
+                : "Columns: name, gender, date of birth (12-04-2010), class, section, roll no, admission no, parent name, sign-in mobile, parent email, address. Sign-in mobile is the same number as Add Student. A class like 1-A must already exist."}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
