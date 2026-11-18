@@ -54,7 +54,8 @@ namespace Campusza.Services.Campusza
                     organizationName = org?.Name ?? "",
                     organizationSlug = org?.Slug ?? "",
                     staffId = staffId,
-                    isfactory = user.isFactory
+                    isfactory = user.isFactory,
+                    displayname = OwnerDisplayName(user.username, user.email),
                 };
             }
         }
@@ -351,6 +352,21 @@ namespace Campusza.Services.Campusza
             if (await reader.ReadAsync())
                 return MapUserRow(reader);
             return null;
+        }
+
+        private static string OwnerDisplayName(string? username, string? email)
+        {
+            var handle = (username ?? "").Trim();
+            var local = (email ?? "").Split('@')[0].Trim();
+            if (handle.Length == 0 || string.Equals(handle, local, StringComparison.OrdinalIgnoreCase))
+                return "";
+            var parts = handle.Split(new[] { '.', '_', ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length < 2)
+                return "";
+            return string.Join(" ", parts.Select(part =>
+                part.Length == 1
+                    ? part.ToUpperInvariant()
+                    : char.ToUpperInvariant(part[0]) + part[1..].ToLowerInvariant()));
         }
 
         private static async Task<UserRow?> GetUserByEmail(IDb db, string email)

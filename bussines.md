@@ -726,6 +726,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 
 | Date | Area | Change |
 |------|------|--------|
+| 2026-11-18 | Sidebar | The signed-in owner's name from registration is shown, such as Test Owner. |
 | 2026-11-18 | Staff | Inviting a teacher shows a spinner, then "Invite sent to" their email, or the send error. |
 | 2026-11-18 | Sign in | An empty staff or student sign-in asks for the missing email, mobile, or password. |
 | 2026-11-18 | Setup | The wizard asks for the first class, then selects that academic year as 2026-27. |

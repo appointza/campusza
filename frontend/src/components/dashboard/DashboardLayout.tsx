@@ -41,9 +41,7 @@ function getSessionDisplayName(fallback: string): string {
     if (named && !named.includes("@")) return named;
     const email = typeof u.email === "string" ? u.email.trim() : "";
     if (email.toLowerCase().endsWith("@campusza.local")) return fallback;
-    if (email && email.includes("@")) {
-      return email.split("@")[0].replace(/[._-]+/g, " ").trim() || fallback;
-    }
+    if (email && email.includes("@")) return fallback;
     if (email) return email;
   } catch {
     /* ignore */
