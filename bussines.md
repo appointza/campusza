@@ -473,7 +473,8 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
   - Replacement stores `subject_id` / `subject` (migration: `add_staff_replacement_subject.sql`).
   - **Auto-generate:** Opens with **no** grades/classes pre-selected. After you check a grade (e.g. UKG), the **Classes** list shows only classes for that grade (matched by grade id or name). Pick classes, then **Generate** (disabled until at least one class is checked).
   - **Class View tab:** Search or pick a class; cards show grade/section, class teacher, periods/week, working days, subjects, and teachers; **View Schedule** shows that class’s weekly grid (read-only; uses that grade’s bell schedule).
-  - **Staff View tab:** No default “all staff”; pick a staff member (or **View Schedule** on a card) to see their weekly grid.
+  - **Add Schedule** always includes a **Class** field. Teacher options show the name only when they have no subjects (no trailing dash).
+  - **Staff View tab:** No default “all staff”; pick a staff member (or **View Schedule** on a card) to see their weekly grid. The Subjects line is hidden when the staff profile has no subjects.
   - **Subject/week summary:** Per-class table shows periods per subject per week on the Timetable tab.
   - **Rooms:** Period room choices come from **Settings → References → School rooms** (`SchoolRoom/Select`). Saved timetable rows store the room **`school_rooms.id`** in `staff_schedules.room` (display name shown in the UI). Room double-booking is blocked when the same room id overlaps on the same day and time (frontend validation + backend on save).
 
@@ -803,6 +804,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 | 2026-11-19 | Exam planner | Prefill dates from saved sessions including Published; explain lock when published. |
 | 2026-11-19 | Fees payment | Record payment defaults date to today; amount placeholder is pending balance. |
 | 2026-11-19 | College wording | Shared terminology map: Faculty, Section, Semester, Guardian; signup review shows College; fees/import/sign-in/sections use it. |
+| 2026-11-19 | Timetable | Add Schedule always has Class; teacher labels drop trailing dash; empty Staff subjects hidden. |
 | 2026-11-19 | UI labels | Fees, period times, timetable, classes, and rooms hide raw numeric/UUID ids; show names only. |
 | 2026-11-19 | Exam marks | Score entry enabled from Pending; typing a score sets Present with an inline hint. |
 | 2026-11-19 | Exam seating | College seating header resolves course subject names from class subjects (same as marks). |

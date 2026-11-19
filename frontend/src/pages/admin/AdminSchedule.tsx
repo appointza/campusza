@@ -1702,10 +1702,12 @@ const AdminSchedule = () => {
                               <span className="text-muted-foreground">Working Days:</span>
                               <span className="font-medium">{summary.daysWorking}</span>
                             </div>
-                            <div className="flex justify-between">
-                              <span className="text-muted-foreground">Subjects:</span>
-                              <span className="font-medium text-right">{staff.subjects.join(", ")}</span>
-                            </div>
+                            {staff.subjects.length > 0 ? (
+                              <div className="flex justify-between gap-2">
+                                <span className="text-muted-foreground shrink-0">Subjects:</span>
+                                <span className="font-medium text-right">{staff.subjects.join(", ")}</span>
+                              </div>
+                            ) : null}
                           </div>
                           <Button
                             variant="outline"
@@ -2122,7 +2124,11 @@ const AdminSchedule = () => {
                 <Select value={newLeave.staffId} onValueChange={(v) => setNewLeave({ ...newLeave, staffId: v })}>
                   <SelectTrigger><SelectValue placeholder="Select staff" /></SelectTrigger>
                   <SelectContent className="bg-card">
-                    {staffMembers.map(s => <SelectItem key={s.id} value={s.id}>{s.name} - {s.department}</SelectItem>)}
+                    {staffMembers.map((s) => (
+                      <SelectItem key={s.id} value={s.id}>
+                        {s.department ? `${s.name} — ${s.department}` : s.name}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
@@ -2249,37 +2255,45 @@ const AdminSchedule = () => {
                           No active teachers
                         </SelectItem>
                       ) : (
-                        staffMembers.filter(s => s.status === "active").map(s => (
-                          <SelectItem key={s.id} value={s.id}>{s.name} - {s.subjects.join(", ")}</SelectItem>
-                        ))
+                        staffMembers.filter(s => s.status === "active").map(s => {
+                          const subjectLabel = (s.subjects || []).filter(Boolean).join(", ");
+                          return (
+                            <SelectItem key={s.id} value={s.id}>
+                              {subjectLabel ? `${s.name} — ${subjectLabel}` : s.name}
+                            </SelectItem>
+                          );
+                        })
                       )}
                     </SelectContent>
                   </Select>
                 </div>
               ) : (
-                <div className="space-y-2">
-                  <Label>Class</Label>
-                  <Select value={newSchedule.classId} onValueChange={(v) => setNewSchedule({ ...newSchedule, classId: v })}>
-                    <SelectTrigger><SelectValue placeholder="Select class" /></SelectTrigger>
-                    <SelectContent className="bg-card">
-                      {classOptionsDisplay.length === 0 ? (
-                        <SelectItem value="no-classes" disabled>
-                          No classes available
-                        </SelectItem>
-                      ) : (
-                        classOptionsDisplay.map((c) => (
-                          <SelectItem key={c.id} value={c.id}>
-                            {c.name}
-                          </SelectItem>
-                        ))
-                      )}
-                    </SelectContent>
-                  </Select>
-                  <p className="text-xs text-muted-foreground">
-                    Teacher: {staffMembers.find(s => s.id === selectedStaff)?.name}
-                  </p>
-                </div>
+                <p className="text-xs text-muted-foreground">
+                  Teacher: {staffMembers.find(s => s.id === selectedStaff)?.name}
+                </p>
               )}
+              <div className="space-y-2">
+                <Label>Class</Label>
+                <Select
+                  value={newSchedule.classId || undefined}
+                  onValueChange={(v) => setNewSchedule({ ...newSchedule, classId: v })}
+                >
+                  <SelectTrigger><SelectValue placeholder="Select class" /></SelectTrigger>
+                  <SelectContent className="bg-card">
+                    {classOptionsDisplay.length === 0 ? (
+                      <SelectItem value="no-classes" disabled>
+                        No classes available
+                      </SelectItem>
+                    ) : (
+                      classOptionsDisplay.map((c) => (
+                        <SelectItem key={c.id} value={c.id}>
+                          {c.name}
+                        </SelectItem>
+                      ))
+                    )}
+                  </SelectContent>
+                </Select>
+              </div>
               <div className="space-y-2">
                 <Label>Room</Label>
                 <Select value={newSchedule.room} onValueChange={(v) => setNewSchedule({ ...newSchedule, room: v })}>
