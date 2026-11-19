@@ -28,8 +28,8 @@ import {
   type ReferenceValue,
 } from "@/models/referencevalue.model";
 import { getTermStatusColor, getTermStatusLabel, type Term } from "@/models/term.model";
-import { classService } from "@/services/class.service";
 import { collegeService, isCollegeInstitution } from "@/services/college.service";
+import { pageService } from "@/services/page.service";
 import { termService } from "@/services/term.service";
 import {
   academicYearsMatch,
@@ -134,12 +134,43 @@ export function SettingsAcademicYearStructurePanel({
     if (!active) return;
     setLoading(true);
     try {
-      const [termList, classList] = await Promise.all([
+      const [termList, classesPage] = await Promise.all([
         termService.getAll({ allYears: true }),
-        classService.getAll(),
+        pageService.getAdminClassesPage(),
       ]);
       setTerms(termList.filter((t) => t.isActive !== false));
-      setClasses(classList.filter((c) => c.isActive !== false));
+      // Same live enrollment counts as Admin → Classes (PageService GetCurrentEnrollmentsForClasses).
+      const rows = Array.isArray(classesPage.classes) ? classesPage.classes : [];
+      setClasses(
+        rows
+          .map((row) => {
+            const item = row as Record<string, unknown>;
+            const id = String(item.id ?? "");
+            if (!id) return null;
+            return {
+              id,
+              name: String(item.name ?? ""),
+              grade: String(item.grade ?? ""),
+              section: String(item.section ?? ""),
+              academicYear: String(item.academicyear ?? ""),
+              termId: String(item.termid ?? ""),
+              capacity: Number(item.capacity ?? 0),
+              currentEnrollment: Number(item.students ?? item.currentenrollment ?? 0),
+              room: String(item.room ?? ""),
+              classTeacherId: String(item.classteacherid ?? item.mentorid ?? ""),
+              classTeacherName: String(item.classteachername ?? item.teacher ?? item.mentorname ?? ""),
+              subjects: [],
+              schedule: [],
+              status: (String(item.status ?? "active") as Class["status"]) || "active",
+              organizationId: "",
+              isActive: String(item.status ?? "active").toLowerCase() !== "inactive",
+              createdAt: "",
+              updatedAt: "",
+              createdBy: "",
+            } satisfies Class;
+          })
+          .filter((c): c is Class => Boolean(c) && c.isActive !== false)
+      );
     } catch {
       toast({
         title: "Failed to load structure",

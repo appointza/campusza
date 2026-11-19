@@ -328,7 +328,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
   - Preview shows the next admission number (format: prefix + zero-padded number + suffix).
   - When auto-generate is on, admin/staff can leave admission no blank on add student; system assigns and increments the series.
   - **References** tab: sidebar shows **School rooms**, **Academic terms**, and school lookup lists only (academic year, grade, section, subject, department, exam types, grade columns, staff role, leave type)—same set as onboarding. System/status lookups (gender, fee status, report type, payment mode, etc.) are not listed here even if they exist in the database. Reference rows for `room_number` and `term_status` stay hidden. **Add record** applies to the selected lookup category. Each new lookup, including an academic year, is saved with the signed-in **organization id**. Lists load by that id, so a year created for this school or college always appears, and another organization's year does not.
-  - **Academic structure** tab: choose an **academic year** (from References → Academic year). A **school** year lists its terms (Term 1, Term 2, Term 3) and the year’s classes once. Those classes are used in every term; calendar, exams, fees, and bell times are saved for the term you pick. A **college** year still groups each section under its term. College sections with no term appear in a warning block. Links to manage terms and `/admin/classes`. URL: `/admin/settings?tab=academic-structure&year={referenceId}`.
+  - **Academic structure** tab: choose an **academic year** (from References → Academic year). A **school** year lists its terms (Term 1, Term 2, Term 3) and the year’s classes once. Those classes are used in every term; calendar, exams, fees, and bell times are saved for the term you pick. A **college** year still groups each section under its term. College sections with no term appear in a warning block. Student counts use the same live enrollment totals as **Admin → Classes** (`count / capacity`). Links to manage terms and `/admin/classes`. URL: `/admin/settings?tab=academic-structure&year={referenceId}`.
 
 ---
 
@@ -804,6 +804,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 | 2026-11-19 | Exam planner | Prefill dates from saved sessions including Published; explain lock when published. |
 | 2026-11-19 | Fees payment | Record payment defaults date to today; amount placeholder is pending balance. |
 | 2026-11-19 | College wording | Shared terminology map: Faculty, Section, Semester, Guardian; signup review shows College; fees/import/sign-in/sections use it. |
+| 2026-11-19 | Settings | Academic structure student counts match Classes live enrollment. |
 | 2026-11-19 | Timetable | Add Schedule always has Class; teacher labels drop trailing dash; empty Staff subjects hidden. |
 | 2026-11-19 | UI labels | Fees, period times, timetable, classes, and rooms hide raw numeric/UUID ids; show names only. |
 | 2026-11-19 | Exam marks | Score entry enabled from Pending; typing a score sets Present with an inline hint. |
