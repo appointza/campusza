@@ -40,6 +40,7 @@ import {
   type GradePlannerRow,
 } from "@/utils/examGradePlanner";
 import { classService } from "@/services/class.service";
+import { formatDateRange } from "@/utils/date";
 import { ArrowLeft, CalendarDays } from "lucide-react";
 
 type ClassOption = {
@@ -431,7 +432,10 @@ const AdminExamSeriesDetail = () => {
           <div>
             <h1 className="text-2xl font-display font-bold">{series?.name || "Exam series"}</h1>
             <p className="text-muted-foreground text-sm">
-              {series?.startDate} – {series?.endDate} · {series?.status} ·{" "}
+              {series?.startDate && series?.endDate
+                ? formatDateRange(series.startDate, series.endDate)
+                : ""}
+              {series?.status ? ` · ${series.status}` : ""} ·{" "}
               {isCollegeExamMode ? "plan by section" : "plan by grade"}
             </p>
           </div>

@@ -16,6 +16,7 @@ import {
 } from "@/models/referencevalue.model";
 import { academicYearsMatch } from "@/utils/academic-year-match";
 import { shortYear } from "@/utils/class-label";
+import { formatShortDate } from "@/utils/date";
 import { readAcademicYearId, writeAcademicYearId } from "@/utils/academic-year-session";
 
 export type AdminAcademicYearContextValue = {
@@ -76,15 +77,17 @@ export function AdminAcademicYearProvider({
     writeAcademicYearId(id);
   }, []);
 
-  const selectedYearName = useMemo(
-    () =>
-      shortYear(
-        resolveReferenceValueName(academicYears, ReferenceValueCategory.ACADEMIC_YEAR, selectedYearId) ||
-          academicYears.find((y) => y.id === selectedYearId)?.name ||
-          selectedYearId,
-      ) || selectedYearId,
-    [academicYears, selectedYearId]
-  );
+  const selectedYearName = useMemo(() => {
+    const raw =
+      resolveReferenceValueName(academicYears, ReferenceValueCategory.ACADEMIC_YEAR, selectedYearId) ||
+      academicYears.find((y) => y.id === selectedYearId)?.name ||
+      selectedYearId;
+    const asYear = shortYear(raw);
+    if (asYear && /^\d{4}-\d{2}$/.test(asYear)) return asYear;
+    const asDate = String(raw || "").match(/^(\d{4}-\d{2}-\d{2})/);
+    if (asDate) return formatShortDate(asDate[1]);
+    return asYear || String(raw || "");
+  }, [academicYears, selectedYearId]);
 
   const matchesSelectedYear = useCallback(
     (stored: string | undefined) => {

@@ -839,7 +839,7 @@ const AdminAttendance = () => {
           <CardHeader>
             <div className="flex items-center justify-between">
               <div>
-                <CardTitle>Student Attendance - {selectedDate}</CardTitle>
+                <CardTitle>Student Attendance - {formatShortDate(selectedDate)}</CardTitle>
                 <CardDescription>
                   Mark and manage student attendance for today
                 </CardDescription>
@@ -1031,7 +1031,7 @@ const AdminAttendance = () => {
               <CardHeader>
                 <div className="flex items-center justify-between">
                   <div>
-                    <CardTitle>Staff Attendance - {selectedDate}</CardTitle>
+                    <CardTitle>Staff Attendance - {formatShortDate(selectedDate)}</CardTitle>
                     <CardDescription>
                       Mark and manage staff attendance for today
                     </CardDescription>

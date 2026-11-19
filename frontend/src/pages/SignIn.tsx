@@ -12,6 +12,7 @@ import { userService } from "@/services/user.service";
 import { onboardingService } from "@/services/onboarding.service";
 import { collegeService, isCollegeInstitution } from "@/services/college.service";
 import { orgTerms, orgTermsFromStorage, rememberInstitutionType } from "@/utils/org-terminology";
+import { parseIndiaDob } from "@/utils/date";
 import { authenticationService } from "@/services/authentication.service";
 import {
   getSignInReturnPath,
@@ -236,10 +237,19 @@ const SignIn = () => {
       });
       return;
     }
+    const dobIso = parseIndiaDob(studentDob);
+    if (!dobIso) {
+      toast({
+        title: "Check the date of birth",
+        description: "Use dd/mm/yyyy, for example 12/04/2010.",
+        variant: "destructive",
+      });
+      return;
+    }
 
     setLoading(true);
     try {
-      const result = await userService.loginWithMobile({ mobile: mobile.trim(), password: studentDob.trim() });
+      const result = await userService.loginWithMobile({ mobile: mobile.trim(), password: dobIso });
       const session = persistAuthSession(result as unknown as Record<string, unknown>);
       if (!session) {
         toast({
@@ -450,13 +460,16 @@ const SignIn = () => {
                       />
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="signin-student-dob">Date of birth</Label>
+                      <Label htmlFor="signin-student-dob">Date of birth (dd/mm/yyyy)</Label>
                       <Input
                         id="signin-student-dob"
-                        type="date"
+                        type="text"
+                        inputMode="numeric"
+                        placeholder="12/04/2010"
                         className="h-12"
                         value={studentDob}
                         onChange={(e) => setStudentDob(e.target.value)}
+                        autoComplete="bday"
                       />
                     </div>
                     <Button

@@ -41,7 +41,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
-import { formatDisplayDate } from "@/utils/date";
+import { formatDateRange, formatShortDate } from "@/utils/date";
 import { pageService, mapReferenceValuesFromPage } from "@/services/page.service";
 import { examService } from "@/services/exam.service";
 import type { ExamSeries } from "@/models/exam.model";
@@ -121,9 +121,8 @@ function seriesLifecycleFlags(row: SeriesRow) {
 
 function formatSeriesDateRange(start: string, end: string) {
   if (!start && !end) return "—";
-  const a = start ? formatDisplayDate(start) : "—";
-  const b = end ? formatDisplayDate(end) : "—";
-  return `${a} – ${b}`;
+  if (start && end) return formatDateRange(start, end);
+  return start ? formatShortDate(start) : formatShortDate(end);
 }
 
 type ExamSeriesActionsProps = {

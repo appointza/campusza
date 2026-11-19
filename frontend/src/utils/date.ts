@@ -90,6 +90,28 @@ export function formatShortDate(ymd: string): string {
   return parseYmd(key).toLocaleDateString("en-GB", SHORT_DATE_OPTS);
 }
 
+/** Parse India-style dd/mm/yyyy (also accepts dd-mm-yyyy) into yyyy-MM-dd. */
+export function parseIndiaDob(input: string): string {
+  const raw = (input || "").trim();
+  if (!raw) return "";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+  const match = raw.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/);
+  if (!match) return "";
+  const day = Number(match[1]);
+  const month = Number(match[2]);
+  const year = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31 || year < 1900) return "";
+  return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
+/** Format yyyy-MM-dd as dd/mm/yyyy for India student sign-in. */
+export function formatIndiaDob(ymd: string): string {
+  const key = ymd.slice(0, 10);
+  const match = key.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return ymd;
+  return `${match[3]}/${match[2]}/${match[1]}`;
+}
+
 /** One date if same day; otherwise `start – end` with en-GB short dates. */
 export function formatDateRange(startYmd: string, endYmd: string): string {
   const start = startYmd.slice(0, 10);
