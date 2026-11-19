@@ -417,7 +417,9 @@ const AdminExamSeriesDetail = () => {
   const classLabel = (id: string) => {
     const c = classOptions.find((x) => x.id === id);
     if (!c) return id;
-    return [c.name, c.grade, c.section].filter(Boolean).join(" · ");
+    const name = (c.name || "").trim();
+    if (name) return name;
+    return [c.grade, c.section].filter(Boolean).join(" · ") || id;
   };
 
   return (
@@ -556,7 +558,7 @@ const AdminExamSeriesDetail = () => {
             {(isCollegeExamMode ? selectedSectionId : selectedGrade) && classesForSelectedGrade.length > 0 ? (
               <p className="text-sm text-muted-foreground">
                 Applies to {isCollegeExamMode ? "section" : `${classesForSelectedGrade.length} class(es)`}:{" "}
-                {classesForSelectedGrade.map(classLabel).join("; ")}
+                {classesForSelectedGrade.map((c) => classLabel(c.id)).join("; ")}
               </p>
             ) : isCollegeExamMode && !selectedSectionId ? (
               <p className="text-sm text-amber-700 dark:text-amber-400">
