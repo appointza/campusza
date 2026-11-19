@@ -4,6 +4,7 @@ namespace Campusza.Models.Campusza
     {
         public string id { get; set; } = "";
         public string organizationid { get; set; } = "";
+        public string academicyear { get; set; } = "";
         public string termid { get; set; } = "";
         public int weekday { get; set; }
         public string daytype { get; set; } = "";
@@ -15,6 +16,7 @@ namespace Campusza.Models.Campusza
     {
         public string id { get; set; } = "";
         public string organizationid { get; set; } = "";
+        public string academicyear { get; set; } = "";
         public string termid { get; set; } = "";
         public DateTime calendardate { get; set; }
         public string daytype { get; set; } = "";
@@ -26,6 +28,7 @@ namespace Campusza.Models.Campusza
     {
         public string termid { get; set; } = "";
         public string organizationid { get; set; } = "";
+        public string academicyear { get; set; } = "";
     }
 
     public class SchoolCalendarPageRes
@@ -40,6 +43,7 @@ namespace Campusza.Models.Campusza
         public string id { get; set; } = "";
         public string termid { get; set; } = "";
         public string organizationid { get; set; } = "";
+        public string academicyear { get; set; } = "";
         public int weekday { get; set; }
         public string daytype { get; set; } = "";
         public string reason { get; set; } = "";
@@ -50,6 +54,7 @@ namespace Campusza.Models.Campusza
         public string id { get; set; } = "";
         public string termid { get; set; } = "";
         public string organizationid { get; set; } = "";
+        public string academicyear { get; set; } = "";
         public string calendardate { get; set; } = "";
         public string daytype { get; set; } = "";
         public string reason { get; set; } = "";
@@ -60,5 +65,6 @@ namespace Campusza.Models.Campusza
         public string id { get; set; } = "";
         public string termid { get; set; } = "";
         public string organizationid { get; set; } = "";
+        public string academicyear { get; set; } = "";
     }
 }

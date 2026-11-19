@@ -18,6 +18,8 @@ import { pageService } from "@/services/page.service";
 import { DashboardListCard } from "@/components/dashboard/widgets/DashboardListCard";
 import { StaffLeaveApplyDialog } from "@/components/dashboard/widgets/StaffLeaveApplyDialog";
 import type { StaffDashboardPage } from "@/models/staff-dashboard.model";
+import { collegeService, isCollegeInstitution } from "@/services/college.service";
+import { orgTerms, rememberInstitutionType } from "@/utils/org-terminology";
 
 const emptyPage = (): StaffDashboardPage => ({
   totalstudents: 0,
@@ -46,6 +48,22 @@ const StaffDashboard = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [page, setPage] = useState<StaffDashboardPage>(emptyPage);
+  const [terms, setTerms] = useState(orgTerms(false));
+
+  useEffect(() => {
+    let cancelled = false;
+    void collegeService
+      .institution()
+      .then((info) => {
+        if (cancelled) return;
+        rememberInstitutionType(info.institutiontype || (info.iscollege ? "college" : "school"));
+        setTerms(orgTerms(Boolean(info.iscollege) || isCollegeInstitution(info.institutiontype)));
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     const load = async () => {
@@ -110,7 +128,7 @@ const StaffDashboard = () => {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
           <StatCard title="My Students" value={loading ? "—" : String(page.totalstudents)} icon={<GraduationCap className="w-6 h-6" />} color="primary" />
-          <StatCard title="Classes Today" value={loading ? "—" : String(page.classestoday)} icon={<BookOpen className="w-6 h-6" />} color="secondary" />
+          <StatCard title={terms.classesToday} value={loading ? "—" : String(page.classestoday)} icon={<BookOpen className="w-6 h-6" />} color="secondary" />
           <StatCard title="Attendance Marked" value={loading ? "—" : page.attendancemarked} icon={<CheckCircle className="w-6 h-6" />} color="accent" />
           <StatCard title="Next Class In" value={loading ? "—" : page.nextclassin} icon={<Clock className="w-6 h-6" />} color="purple" />
         </div>

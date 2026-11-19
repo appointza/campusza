@@ -89,7 +89,7 @@ namespace Campusza.Services.Campusza
             var result = new List<SchoolNotice>();
             const string query = @"
                 SELECT
-                    id, organization_id, title, body, audience,
+                    id, organization_id, academic_year, title, body, audience,
                     publish_from, publish_to, is_active,
                     created_at, updated_at, created_by, updated_by
                 FROM school_notices
@@ -100,6 +100,7 @@ namespace Campusza.Services.Campusza
                 qb.AddParameter("id", "=", "id", req.id, DbTypes.Types.String);
             if (!string.IsNullOrWhiteSpace(req.organizationid))
                 qb.AddParameter("organization_id", "=", "organization_id", req.organizationid, DbTypes.Types.String);
+            AcademicYearScope.Apply(qb, "academic_year", req.academicyear, includeBlank: true);
 
             qb.AddParameter("is_active", "=", "is_active", true, DbTypes.Types.Boolean);
             qb.AddOrderBy(QueryBuilder.Order.DESC, "created_at");
@@ -142,6 +143,7 @@ namespace Campusza.Services.Campusza
                 throw new AppException(AppException.ErrorCodes.BadRequest, "Publish from date cannot be after publish to date.");
 
             var actor = CurrentActor();
+            var academicYear = AcademicYearScope.Require(req.academicyear);
             var id = string.IsNullOrWhiteSpace(req.id) ? Guid.NewGuid().ToString() : req.id.Trim();
 
             using (IDb db = await dbprovider.GetDb())
@@ -149,15 +151,16 @@ namespace Campusza.Services.Campusza
                 await db.Connect();
                 const string query = @"
                     INSERT INTO school_notices (
-                        id, organization_id, title, body, audience,
+                        id, organization_id, academic_year, title, body, audience,
                         publish_from, publish_to, is_active,
                         created_at, updated_at, created_by, updated_by
                     ) VALUES (
-                        @id, @organization_id, @title, @body, @audience,
+                        @id, @organization_id, @academic_year, @title, @body, @audience,
                         @publish_from, @publish_to, @is_active,
                         @created_at, @updated_at, @created_by, @updated_by
                     )
                     ON CONFLICT (id) DO UPDATE SET
+                        academic_year = EXCLUDED.academic_year,
                         title = EXCLUDED.title,
                         body = EXCLUDED.body,
                         audience = EXCLUDED.audience,
@@ -170,6 +173,7 @@ namespace Campusza.Services.Campusza
                 var cmd = db.GetCommand(query);
                 db.AddParameter(cmd, "id", DbTypes.Types.String).Value = id;
                 db.AddParameter(cmd, "organization_id", DbTypes.Types.String).Value = orgId;
+                db.AddParameter(cmd, "academic_year", DbTypes.Types.String).Value = academicYear;
                 db.AddParameter(cmd, "title", DbTypes.Types.String).Value = req.title?.Trim() ?? "";
                 db.AddParameter(cmd, "body", DbTypes.Types.String).Value = req.body?.Trim() ?? "";
                 db.AddParameter(cmd, "audience", DbTypes.Types.String).Value = audience;
@@ -218,6 +222,7 @@ namespace Campusza.Services.Campusza
             {
                 id = reader["id"]?.ToString() ?? "",
                 organizationid = reader["organization_id"] == DBNull.Value ? "" : reader["organization_id"].ToString() ?? "",
+                academicyear = reader["academic_year"] == DBNull.Value ? "" : reader["academic_year"].ToString() ?? "",
                 title = reader["title"] == DBNull.Value ? "" : reader["title"].ToString() ?? "",
                 body = reader["body"] == DBNull.Value ? "" : reader["body"].ToString() ?? "",
                 audience = reader["audience"] == DBNull.Value ? "all" : reader["audience"].ToString() ?? "all",

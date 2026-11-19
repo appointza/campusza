@@ -18,6 +18,8 @@ namespace Campusza.Models.Campusza
         public string rejectedreason { get; set; } = "";
         public int totaldays { get; set; }
         public string organizationid { get; set; } = "";
+        public string academicyear { get; set; } = "";
+        public string email { get; set; } = "";
         public bool isactive { get; set; }
     }
 
@@ -27,11 +29,13 @@ namespace Campusza.Models.Campusza
         public string staffid { get; set; } = "";
         public string status { get; set; } = "";
         public string organizationid { get; set; } = "";
+        public string academicyear { get; set; } = "";
     }
 
     public class StaffLeaveDeleteReq
     {
         public string id { get; set; } = "";
         public string organizationid { get; set; } = "";
+        public string academicyear { get; set; } = "";
     }
 }

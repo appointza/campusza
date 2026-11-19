@@ -21,6 +21,7 @@ namespace Campusza.Models.Campusza
         public string replacementteacherid { get; set; } = "";
         public string replacementteachername { get; set; } = "";
         public string organizationid { get; set; } = "";
+        public string academicyear { get; set; } = "";
         public bool isactive { get; set; }
     }
 
@@ -31,11 +32,13 @@ namespace Campusza.Models.Campusza
         public string classid { get; set; } = "";
         public string day { get; set; } = "";
         public string organizationid { get; set; } = "";
+        public string academicyear { get; set; } = "";
     }
 
     public class StaffScheduleDeleteReq
     {
         public string id { get; set; } = "";
         public string organizationid { get; set; } = "";
+        public string academicyear { get; set; } = "";
     }
 }

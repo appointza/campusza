@@ -63,6 +63,7 @@ namespace Campusza.Services.Campusza
                 queryBuilder.AddParameter("status", "=", "status", req.status, DbTypes.Types.String);
             if (!string.IsNullOrWhiteSpace(req.organizationid))
                 queryBuilder.AddParameter("organization_id", "=", "organization_id", req.organizationid, DbTypes.Types.String);
+            AcademicYearScope.Apply(queryBuilder, "academic_year", req.academicyear, includeBlank: true);
 
             queryBuilder.AddParameter("is_active", "=", "is_active", true, DbTypes.Types.Boolean);
             queryBuilder.AddOrderBy(QueryBuilder.Order.DESC, "applied_date");
@@ -108,10 +109,13 @@ namespace Campusza.Services.Campusza
         public async Task InsertTransaction(IDb db, StaffLeave leave)
         {
             leave.organizationid = ResolveOrgId(leave.organizationid, required: true);
-            if (string.IsNullOrWhiteSpace(leave.staffid))
-                throw new AppException(AppException.ErrorCodes.BadRequest, "Staff is required.");
+            leave.academicyear = AcademicYearScope.Require(leave.academicyear);
 
             await EnforceLeaveWriteRulesAsync(db, leave, isCreate: true);
+            if (string.IsNullOrWhiteSpace(leave.staffid))
+                throw new AppException(AppException.ErrorCodes.BadRequest, "Choose the staff member for this leave.");
+            if (string.IsNullOrWhiteSpace(leave.staffname))
+                leave.staffname = await LookupStaffNameAsync(db, leave.organizationid, leave.staffid);
 
             await EnsureNoOverlappingLeaveAsync(db, leave);
 
@@ -127,12 +131,12 @@ namespace Campusza.Services.Campusza
                 INSERT INTO staff_leaves (
                     id, staff_id, staff_name, leave_type, start_date, end_date, reason, status,
                     applied_date, approved_by, approved_date, rejected_reason, total_days,
-                    organization_id, is_active
+                    organization_id, academic_year, is_active
                 )
                 VALUES (
                     @id, @staff_id, @staff_name, @leave_type, @start_date, @end_date, @reason, @status,
                     @applied_date, @approved_by, @approved_date, @rejected_reason, @total_days,
-                    @organization_id, @is_active
+                    @organization_id, @academic_year, @is_active
                 );
             ";
 
@@ -151,6 +155,7 @@ namespace Campusza.Services.Campusza
             db.AddParameter(command, "rejected_reason", DbTypes.Types.String).Value = leave.rejectedreason ?? "";
             db.AddParameter(command, "total_days", DbTypes.Types.Integer).Value = leave.totaldays;
             db.AddParameter(command, "organization_id", DbTypes.Types.String).Value = leave.organizationid ?? "";
+            db.AddParameter(command, "academic_year", DbTypes.Types.String).Value = leave.academicyear ?? "";
             db.AddParameter(command, "is_active", DbTypes.Types.Boolean).Value = leave.isactive;
 
             await db.ExecuteNonQuery(command);
@@ -260,6 +265,8 @@ namespace Campusza.Services.Campusza
         {
             var orgId = leave.organizationid ?? "";
             var email = requeststate.usercontext?.useremail?.Trim() ?? "";
+            if (string.IsNullOrWhiteSpace(email))
+                email = leave.email?.Trim() ?? "";
             var (isAdmin, staffId) = await ResolveLeaveActorAsync(db, orgId, email);
 
             if (isAdmin)
@@ -375,6 +382,23 @@ namespace Campusza.Services.Campusza
                 staffId = await staffService.ResolveStaffIdAsync(orgId, "", email) ?? "";
 
             return (isAdmin, staffId);
+        }
+
+        private async Task<string> LookupStaffNameAsync(IDb db, string orgId, string staffId)
+        {
+            var cmd = db.GetCommand(@"
+                SELECT COALESCE(NULLIF(full_name, ''), TRIM(COALESCE(first_name, '') || ' ' || COALESCE(last_name, '')))
+                FROM staff
+                WHERE organization_id = @organization_id
+                  AND is_active = true
+                  AND (id = @staff_id OR staff_id = @staff_id)
+                LIMIT 1");
+            db.AddParameter(cmd, "organization_id", DbTypes.Types.String).Value = orgId ?? "";
+            db.AddParameter(cmd, "staff_id", DbTypes.Types.String).Value = staffId ?? "";
+            using var reader = await db.Execute(cmd);
+            if (await reader.ReadAsync() && reader[0] != DBNull.Value)
+                return reader[0]?.ToString()?.Trim() ?? "";
+            return "";
         }
 
         private static bool DateRangesOverlap(DateTime startA, DateTime endA, DateTime startB, DateTime endB)

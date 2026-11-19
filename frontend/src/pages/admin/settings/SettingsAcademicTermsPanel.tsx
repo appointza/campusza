@@ -37,6 +37,7 @@ import {
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { termService } from "@/services/term.service";
+import { formatDateRange, toDateInputValue } from "@/utils/date";
 import type { Term } from "@/models/term.model";
 import {
   ReferenceValueCategory,
@@ -81,7 +82,7 @@ export function SettingsAcademicTermsPanel({ referenceValues, onCountChange }: P
       setInitialLoading(true);
     }
     try {
-      const list = await termService.getAll();
+      const list = await termService.getAll({ allYears: true });
       setTerms(list);
       onCountChangeRef.current?.(list.length);
       hasLoadedRef.current = true;
@@ -140,8 +141,8 @@ export function SettingsAcademicTermsPanel({ referenceValues, onCountChange }: P
     setFormData({
       id: term.id,
       name: term.name,
-      startDate: term.startDate,
-      endDate: term.endDate,
+      startDate: toDateInputValue(term.startDate),
+      endDate: toDateInputValue(term.endDate),
       status: term.status,
       academicYear: resolveReferenceValueId(referenceValues, ReferenceValueCategory.ACADEMIC_YEAR, term.academicYear),
       description: term.description || "",
@@ -334,7 +335,7 @@ export function SettingsAcademicTermsPanel({ referenceValues, onCountChange }: P
                     <TableCell className="font-medium">{term.name}</TableCell>
                     <TableCell>{term.academicYear}</TableCell>
                     <TableCell>
-                      {term.startDate} – {term.endDate}
+                      {formatDateRange(term.startDate, term.endDate)}
                     </TableCell>
                     <TableCell className="capitalize">{term.status}</TableCell>
                     <TableCell className="space-x-1 text-right">
@@ -364,7 +365,9 @@ export function SettingsAcademicTermsPanel({ referenceValues, onCountChange }: P
         <DialogContent className="sm:max-w-[500px]">
           <DialogHeader>
             <DialogTitle>{formData.id ? "Edit term" : "Add term"}</DialogTitle>
-            <DialogDescription>Dates and academic year are used on classes, calendar, and exams.</DialogDescription>
+            <DialogDescription>
+              One academic year can have Term 1, Term 2, and Term 3. Use the same year for each, with dates that do not overlap.
+            </DialogDescription>
           </DialogHeader>
           {termFormFields}
           <DialogFooter>

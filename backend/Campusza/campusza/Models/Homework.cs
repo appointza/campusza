@@ -14,6 +14,7 @@ namespace Campusza.Models.Campusza
         public DateTime assigneddate { get; set; }
         public DateTime? duedate { get; set; }
         public string status { get; set; } = "assigned";
+        public string academicyear { get; set; } = "";
         public bool isactive { get; set; } = true;
         public DateTime createdat { get; set; }
         public DateTime updatedat { get; set; }
@@ -24,6 +25,7 @@ namespace Campusza.Models.Campusza
     {
         public string id { get; set; } = "";
         public string organizationid { get; set; } = "";
+        public string academicyear { get; set; } = "";
         public string staffid { get; set; } = "";
         public string classid { get; set; } = "";
         public DateTime? fromdate { get; set; }
@@ -34,11 +36,13 @@ namespace Campusza.Models.Campusza
     {
         public string id { get; set; } = "";
         public string organizationid { get; set; } = "";
+        public string academicyear { get; set; } = "";
     }
 
     public class StaffHomeworkPageReq
     {
         public string organizationid { get; set; } = "";
+        public string academicyear { get; set; } = "";
         public string staffid { get; set; } = "";
         public string email { get; set; } = "";
         public string classid { get; set; } = "";
@@ -87,6 +91,7 @@ namespace Campusza.Models.Campusza
         public string description { get; set; } = "";
         public string assigneddate { get; set; } = "";
         public string duedate { get; set; } = "";
+        public string academicyear { get; set; } = "";
     }
 
     public class HomeworkDeletePageReq
@@ -98,6 +103,7 @@ namespace Campusza.Models.Campusza
     public class AdminHomeworkPageReq
     {
         public string organizationid { get; set; } = "";
+        public string academicyear { get; set; } = "";
         public string date { get; set; } = "";
     }
 
@@ -138,6 +144,7 @@ namespace Campusza.Models.Campusza
     public class StudentHomeworkPageReq
     {
         public string organizationid { get; set; } = "";
+        public string academicyear { get; set; } = "";
         public string studentid { get; set; } = "";
         public string date { get; set; } = "";
         public string email { get; set; } = "";

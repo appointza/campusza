@@ -17,7 +17,10 @@ import type { StudentPromotion } from "@/models/student-promotion.model";
 import { studentEnrollmentService } from "@/services/student-enrollment.service";
 import { studentPromotionService } from "@/services/student-promotion.service";
 import { staffService } from "@/services/staff.service";
+import { referenceValueService } from "@/services/reference-value.service";
 import { formatShortDate } from "@/utils/date";
+import { academicYearLabel, promotionPlacementLabel, yearNameMap } from "@/utils/student-history";
+import { ReferenceValueCategory, getReferenceValuesByCategory } from "@/models/referencevalue.model";
 import { ArrowRightLeft, GraduationCap, TrendingUp } from "lucide-react";
 
 type StudentEditHistorySectionProps = {
@@ -30,6 +33,7 @@ export function StudentEditHistorySection({ studentId, enabled }: StudentEditHis
   const [enrollments, setEnrollments] = useState<StudentEnrollment[]>([]);
   const [transfers, setTransfers] = useState<StudentTransfer[]>([]);
   const [promotions, setPromotions] = useState<StudentPromotion[]>([]);
+  const [yearNames, setYearNames] = useState<Record<string, string>>({});
 
   useEffect(() => {
     if (!enabled || !studentId) return;
@@ -38,15 +42,17 @@ export function StudentEditHistorySection({ studentId, enabled }: StudentEditHis
       setLoading(true);
       try {
         const orgId = staffService.getOrganizationId();
-        const [history, transferHistory, promos] = await Promise.all([
+        const [history, transferHistory, promos, refs] = await Promise.all([
           studentEnrollmentService.getHistory(studentId),
           studentEnrollmentService.getTransferHistory(studentId),
-          studentPromotionService.selectPromotions({ studentId, organizationId: orgId }),
+          studentPromotionService.selectPromotions({ studentId, organizationId: orgId, listAllYears: true }),
+          referenceValueService.getByCategory(ReferenceValueCategory.ACADEMIC_YEAR),
         ]);
         if (cancelled) return;
         setEnrollments(history);
         setTransfers(transferHistory);
         setPromotions(promos);
+        setYearNames(yearNameMap(getReferenceValuesByCategory(refs, ReferenceValueCategory.ACADEMIC_YEAR)));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -60,7 +66,7 @@ export function StudentEditHistorySection({ studentId, enabled }: StudentEditHis
   const academicRows = useMemo(
     () =>
       [...enrollments].sort((a, b) =>
-        (b.academicYear || "").localeCompare(a.academicYear || "")
+        (a.joinedDate || "").localeCompare(b.joinedDate || "")
       ),
     [enrollments]
   );
@@ -72,10 +78,16 @@ export function StudentEditHistorySection({ studentId, enabled }: StudentEditHis
   return (
     <div className="space-y-4">
       <p className="text-xs text-muted-foreground rounded-md border bg-muted/40 p-3">
-        Class changes are recorded in enrollments, in-school transfers, and promotion runs. To move this
-        student to another class, use{" "}
+        Earlier class placements stay here. A college student keeps one row for each semester they have
+        already studied, and one promotion row for each move to the next semester. Semester 1 is the
+        admission term, so those students have an enrollment and no promotion yet. School grade changes
+        are run from{" "}
         <Link to="/admin/promotion" className="text-primary underline-offset-4 hover:underline">
-          Promotion &amp; transfer
+          Promotion
+        </Link>
+        . College batches are promoted from{" "}
+        <Link to="/admin/academic-progress" className="text-primary underline-offset-4 hover:underline">
+          Next semester
         </Link>
         .
       </p>
@@ -86,7 +98,7 @@ export function StudentEditHistorySection({ studentId, enabled }: StudentEditHis
             <GraduationCap className="h-4 w-4" />
             Enrollment history
           </CardTitle>
-          <CardDescription>One row per academic year (`student_enrollments`)</CardDescription>
+          <CardDescription>Each class placement, including earlier semesters</CardDescription>
         </CardHeader>
         <CardContent className="overflow-x-auto pt-0">
           <Table>
@@ -109,7 +121,7 @@ export function StudentEditHistorySection({ studentId, enabled }: StudentEditHis
               ) : (
                 academicRows.map((row) => (
                   <TableRow key={row.id}>
-                    <TableCell className="text-sm">{row.academicYear}</TableCell>
+                    <TableCell className="text-sm">{academicYearLabel(row.academicYear, yearNames)}</TableCell>
                     <TableCell className="text-sm">{row.className || row.grade}</TableCell>
                     <TableCell className="text-sm">{row.section || "—"}</TableCell>
                     <TableCell className="text-sm">{row.rollNumber ?? "—"}</TableCell>
@@ -132,7 +144,7 @@ export function StudentEditHistorySection({ studentId, enabled }: StudentEditHis
             <ArrowRightLeft className="h-4 w-4" />
             Transfer history
           </CardTitle>
-          <CardDescription>In-school class moves (`student_transfers`)</CardDescription>
+          <CardDescription>In-school class moves</CardDescription>
         </CardHeader>
         <CardContent className="overflow-x-auto pt-0">
           <Table>
@@ -183,7 +195,7 @@ export function StudentEditHistorySection({ studentId, enabled }: StudentEditHis
               <TrendingUp className="h-4 w-4" />
               Promotion history
             </CardTitle>
-            <CardDescription>Bulk promote outcomes (`student_promotions`)</CardDescription>
+            <CardDescription>Each move from one semester or grade to the next</CardDescription>
           </div>
           <Button type="button" variant="outline" size="sm" asChild className="shrink-0">
             <Link to="/admin/promotion">Run promote</Link>
@@ -213,11 +225,13 @@ export function StudentEditHistorySection({ studentId, enabled }: StudentEditHis
                   <TableRow key={p.id}>
                     <TableCell className="text-sm capitalize">{p.promotionType}</TableCell>
                     <TableCell className="text-sm">
-                      {p.fromClassName || p.fromGrade || "—"}
+                      {promotionPlacementLabel(p.fromGrade, p.fromClassName)}
                     </TableCell>
-                    <TableCell className="text-sm">{p.toClassName || p.toGrade || "—"}</TableCell>
+                    <TableCell className="text-sm">
+                      {promotionPlacementLabel(p.toGrade, p.toClassName)}
+                    </TableCell>
                     <TableCell className="text-sm whitespace-nowrap">
-                      {p.academicYearFrom} → {p.academicYearTo}
+                      {academicYearLabel(p.academicYearFrom, yearNames)} → {academicYearLabel(p.academicYearTo, yearNames)}
                     </TableCell>
                     <TableCell className="text-sm whitespace-nowrap">
                       {p.promotionDate ? formatShortDate(p.promotionDate) : "—"}

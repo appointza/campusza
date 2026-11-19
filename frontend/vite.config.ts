@@ -8,23 +8,6 @@ function stripSlash(url: string): string {
   return String(url || "").replace(/\/+$/, "");
 }
 
-function listenToBrowserOrigin(listenUrl: string): string {
-  const value = stripSlash(listenUrl);
-  if (!value) return "http://localhost:5052";
-  try {
-    const parsed = new URL(value);
-    if (parsed.hostname === "0.0.0.0" || parsed.hostname === "::" || parsed.hostname === "[::]") {
-      parsed.hostname = "localhost";
-    }
-    parsed.pathname = "";
-    parsed.search = "";
-    parsed.hash = "";
-    return stripSlash(parsed.toString());
-  } catch {
-    return value.replace(/:\/\/0\.0\.0\.0/gi, "://localhost");
-  }
-}
-
 function readUrls(filePath: string): { backendListen: string; frontendApiBaseUrl: string } | null {
   if (!fs.existsSync(filePath)) return null;
   try {
@@ -48,7 +31,6 @@ const urls =
   (urlsBuildPath ? readUrls(urlsBuildPath) : null) ||
   readUrls(urlsPublicPath) ||
   { backendListen: "http://0.0.0.0:5052", frontendApiBaseUrl: "" };
-const proxyTarget = listenToBrowserOrigin(urls.backendListen || "http://0.0.0.0:5052");
 
 export default defineConfig(({ mode }) => ({
   base: "/",
@@ -61,15 +43,16 @@ export default defineConfig(({ mode }) => ({
   },
   server: {
     host: "::",
+    // Quick tunnels use a new hostname each time. Allow them so a remote browser can open the dev server.
+    allowedHosts: [".trycloudflare.com"],
     port: Number(process.env.PORT) || 8087,
     hmr: {
       overlay: false,
-      // Keep HMR on localhost so Wi‑Fi/VPN changes do not break module loads (ERR_NETWORK_CHANGED).
-      host: "localhost",
-      clientPort: Number(process.env.PORT) || 8087,
+      // 443 so the browser's https tunnel can open the hot-reload socket.
+      clientPort: 443,
     },
     proxy: {
-      "/api": { target: proxyTarget, changeOrigin: true },
+      "/api": { target: "http://localhost:5052", changeOrigin: true },
       // Do not proxy — serve `public/campusza-urls.json` when the API is offline (avoids 500 on boot).
     },
   },

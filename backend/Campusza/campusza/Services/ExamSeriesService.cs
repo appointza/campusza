@@ -62,6 +62,7 @@ namespace Campusza.Services.Campusza
                 qb.AddParameter("term_id", "=", "term_id", req.termid!, DbTypes.Types.String);
             if (!string.IsNullOrWhiteSpace(req.status))
                 qb.AddParameter("status", "=", "status", req.status!, DbTypes.Types.String);
+            AcademicYearScope.Apply(qb, "academic_year", req.academicyear);
 
             qb.AddOrderBy(QueryBuilder.Order.DESC, "start_date");
 

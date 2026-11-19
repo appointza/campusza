@@ -68,12 +68,14 @@ namespace Campusza.Models.Campusza
     {
         public long organisationid { get; set; }
         public string organizationid { get; set; } = "";
+        public string academicyear { get; set; } = "";
         public string role { get; set; } = "";
     }
 
     public class AdminDashboardPageReq
     {
         public string organizationid { get; set; } = "";
+        public string academicyear { get; set; } = "";
     }
 
     public class AdminDashboardPageRes
@@ -207,6 +209,7 @@ namespace Campusza.Models.Campusza
     {
         public string email { get; set; } = "";
         public string organizationid { get; set; } = "";
+        public string academicyear { get; set; } = "";
         public string billingperiod { get; set; } = "per_year";
         public string currencycode { get; set; } = "INR";
         public decimal amountperstudentyearly { get; set; }
@@ -232,6 +235,7 @@ namespace Campusza.Models.Campusza
     {
         public long id { get; set; }
         public long organisationid { get; set; }
+        public string academicyear { get; set; } = "";
         public string role { get; set; }
     }
     
@@ -240,5 +244,6 @@ namespace Campusza.Models.Campusza
         public long id { get; set; }
          public int version { get; set; }
         public long organisationid { get; set; }
+        public string academicyear { get; set; } = "";
     }
 }

@@ -49,10 +49,8 @@ namespace Campusza.Services.Campusza
             {
                 queryBuilder.AddParameter("organization_id", "=", "organization_id", req.organizationid, DbTypes.Types.String);
             }
-            if (!string.IsNullOrEmpty(req.academicyear))
-            {
-                queryBuilder.AddParameter("academic_year", "=", "academic_year", req.academicyear, DbTypes.Types.String);
-            }
+            if (!req.listallyears)
+                AcademicYearScope.Apply(queryBuilder, "academic_year", req.academicyear);
             if (!string.IsNullOrEmpty(req.status))
             {
                 queryBuilder.AddParameter("status", "=", "status", req.status, DbTypes.Types.String);

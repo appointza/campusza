@@ -22,6 +22,7 @@ import {
 import { CalendarDays, Trash2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { termService } from "@/services/term.service";
+import { referenceValueService } from "@/services/reference-value.service";
 import { schoolCalendarService } from "@/services/school-calendar.service";
 import type { Term } from "@/models/term.model";
 import type { SchoolCalendarPage } from "@/models/school-calendar.model";
@@ -37,6 +38,7 @@ import { formatDisplayDate, isDateInRange, localDateYmd } from "@/utils/date";
 const AdminSchoolCalendar = () => {
   const { toast } = useToast();
   const [terms, setTerms] = useState<Term[]>([]);
+  const [yearNames, setYearNames] = useState<Record<string, string>>({});
   const [termId, setTermId] = useState("");
   const [page, setPage] = useState<SchoolCalendarPage | null>(null);
   const [selectedDate, setSelectedDate] = useState<Date | undefined>();
@@ -51,16 +53,46 @@ const AdminSchoolCalendar = () => {
 
   useEffect(() => {
     termService
-      .getAll()
+      .getAll({ allYears: true })
       .then((items) => {
         const active = items.filter((t) => t.isActive);
         setTerms(active);
+        const today = localDateYmd();
         const preferred =
-          active.find((t) => t.status === "active") ?? active[0];
+          active.find((t) => {
+            const start = (t.startDate || "").slice(0, 10);
+            const end = (t.endDate || "").slice(0, 10);
+            return start && end && start <= today && today <= end;
+          }) ??
+          active.find((t) => t.status === "active") ??
+          active[0];
         if (preferred) setTermId(preferred.id);
+        else setLoading(false);
       })
-      .catch(() => toast({ title: "Failed to load terms", variant: "destructive" }));
+      .catch(() => {
+        setLoading(false);
+        toast({ title: "Failed to load terms", variant: "destructive" });
+      });
+    referenceValueService
+      .getByCategory("academic_year")
+      .then((years) => {
+        const names: Record<string, string> = {};
+        for (const year of years) {
+          const label = year.name || year.code;
+          if (!label) continue;
+          names[String(year.id)] = label;
+          if (year.code) names[year.code] = label;
+          names[year.name] = label;
+        }
+        setYearNames(names);
+      })
+      .catch(() => setYearNames({}));
   }, [toast]);
+
+  const termLabel = (term: Term) => {
+    const year = yearNames[term.academicYear] || term.academicYear;
+    return year ? `${term.name} (${year})` : term.name;
+  };
 
   const loadPage = useCallback(
     async (id: string) => {
@@ -238,10 +270,10 @@ const AdminSchoolCalendar = () => {
           <div>
             <h1 className="text-3xl font-display font-bold text-foreground flex items-center gap-2">
               <CalendarDays className="w-8 h-8 text-primary" />
-              School calendar
+              Holidays
             </h1>
             <p className="text-muted-foreground mt-1">
-              Mark holidays, half days, and weekly off days for the full term
+              Pick a term, then mark closed days and half days. Sunday and Saturday rules apply every week of that term.
             </p>
           </div>
           <Select value={termId} onValueChange={setTermId}>
@@ -251,7 +283,7 @@ const AdminSchoolCalendar = () => {
             <SelectContent>
               {terms.map((t) => (
                 <SelectItem key={t.id} value={t.id}>
-                  {t.name} ({t.academicYear})
+                  {termLabel(t)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -302,8 +334,12 @@ const AdminSchoolCalendar = () => {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              {loading || !page ? (
+              {loading ? (
                 <p className="text-muted-foreground">Loading calendar…</p>
+              ) : !page ? (
+                <p className="text-muted-foreground">
+                  No terms yet. Add a term under Settings → References → Academic terms, then open it here.
+                </p>
               ) : (
                 <>
                   <div className="flex flex-wrap gap-2 mb-4 text-xs">

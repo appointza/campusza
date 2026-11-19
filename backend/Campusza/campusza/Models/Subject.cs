@@ -53,6 +53,7 @@ namespace Campusza.Models.Campusza
     {
         public long id { get; set; }
         public long organisationid { get; set; }
+        public string academicyear { get; set; } = "";
         public long organisationlocationid { get; set; }
         public string department { get; set; }
         public string type { get; set; }
@@ -63,5 +64,6 @@ namespace Campusza.Models.Campusza
         public long id { get; set; }
         public int version { get; set; }
         public long organisationid { get; set; }
+        public string academicyear { get; set; } = "";
     }
 }

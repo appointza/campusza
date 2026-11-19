@@ -27,6 +27,8 @@ namespace Campusza.Models.Campusza
         public string? id { get; set; }
         public string? organizationid { get; set; }
         public string? academicyear { get; set; }
+        /// <summary>References catalog: return every term, not only the sidebar year.</summary>
+        public bool listallyears { get; set; }
         public string? status { get; set; }
     }
 
@@ -34,5 +36,6 @@ namespace Campusza.Models.Campusza
     {
         public string id { get; set; } = "";
         public string organizationid { get; set; } = "";
+        public string academicyear { get; set; } = "";
     }
 }

@@ -48,6 +48,7 @@ namespace Campusza.Models.Campusza
     {
         public long id { get; set; }
         public long organisationid { get; set; }
+        public string academicyear { get; set; } = "";
     }
 
     public class SettingsDeleteReq
@@ -55,5 +56,6 @@ namespace Campusza.Models.Campusza
         public long id { get; set; }
         public int version { get; set; }
         public long organisationid { get; set; }
+        public string academicyear { get; set; } = "";
     }
 }

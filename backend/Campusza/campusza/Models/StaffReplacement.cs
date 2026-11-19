@@ -18,6 +18,7 @@ namespace Campusza.Models.Campusza
         public DateTime assigneddate { get; set; }
         public string status { get; set; } = "";
         public string organizationid { get; set; } = "";
+        public string academicyear { get; set; } = "";
         public bool isactive { get; set; }
     }
 
@@ -27,11 +28,13 @@ namespace Campusza.Models.Campusza
         public string scheduleid { get; set; } = "";
         public string status { get; set; } = "";
         public string organizationid { get; set; } = "";
+        public string academicyear { get; set; } = "";
     }
 
     public class StaffReplacementDeleteReq
     {
         public string id { get; set; } = "";
         public string organizationid { get; set; } = "";
+        public string academicyear { get; set; } = "";
     }
 }

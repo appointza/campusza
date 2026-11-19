@@ -359,9 +359,9 @@ const AdminStudentPromotion = () => {
     <DashboardLayout role="admin" userName="Admin User">
       <div className="space-y-4 sm:space-y-6 min-w-0 max-w-5xl">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-display font-bold">Promotion &amp; transfer</h1>
+          <h1 className="text-2xl sm:text-3xl font-display font-bold">Move students</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Move students to a new class or academic year. Previous enrollments are kept for history.{" "}
+            Send a class to the next grade, or move one student to another class. Old placements stay in the student history.{" "}
             <Link to="/admin/students" className="text-primary underline-offset-4 hover:underline inline-flex items-center gap-1">
               Students <ExternalLink className="w-3 h-3" />
             </Link>

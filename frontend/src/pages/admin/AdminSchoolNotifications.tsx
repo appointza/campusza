@@ -4,7 +4,7 @@ const AdminSchoolNotifications = () => (
   <SchoolNotificationsView
     layoutRole="admin"
     audience="admin"
-    pageTitle="School notifications"
+    pageTitle="Notices"
   />
 );
 

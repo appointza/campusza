@@ -4,6 +4,7 @@ namespace Campusza.Models.Campusza
     {
         public string email { get; set; } = "";
         public string organizationid { get; set; } = "";
+        public string academicyear { get; set; } = "";
         /// <summary>Optional; server uses session profile_id and rejects mismatches.</summary>
         public string studentid { get; set; } = "";
     }

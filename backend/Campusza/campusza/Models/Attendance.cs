@@ -21,8 +21,11 @@ namespace Campusza.Models.Campusza
         public string remarks { get; set; } = "";
         public string markedby { get; set; } = "";
         public DateTime? markedat { get; set; }
+        /// <summary>Enrollment roll number when Select is scoped by academic year. 0 on saved mark rows.</summary>
+        public int rollnumber { get; set; }
 
         public string organizationid { get; set; } = "";
+        public string academicyear { get; set; } = "";
         public bool isactive { get; set; }
         public DateTime? createdat { get; set; }
         public DateTime? updatedat { get; set; }
@@ -38,18 +41,23 @@ namespace Campusza.Models.Campusza
         public DateTime? fromdate { get; set; }
         public DateTime? todate { get; set; }
         public string type { get; set; } = "";
+        /// <summary>Academic year reference id (or stored label). When set, Select returns the year roster with marks for the date.</summary>
+        public string academicyear { get; set; } = "";
+        public string email { get; set; } = "";
     }
 
     public class AttendanceDeleteReq
     {
         public string id { get; set; } = "";
         public string organizationid { get; set; } = "";
+        public string academicyear { get; set; } = "";
     }
 
     /// <summary>Request for one API that returns students of a class with their attendance status for a given date.</summary>
     public class StudentsWithAttendanceReq
     {
         public string organizationid { get; set; } = "";
+        public string academicyear { get; set; } = "";
         public string classid { get; set; } = "";
         public string date { get; set; } = ""; // yyyy-MM-dd
     }
@@ -80,6 +88,7 @@ namespace Campusza.Models.Campusza
     public class StaffAttendancePageReq
     {
         public string organizationid { get; set; } = "";
+        public string academicyear { get; set; } = "";
         public string staffid { get; set; } = "";
         /// <summary>Logged-in user email when JWT user context is unavailable (staff resolution fallback).</summary>
         public string email { get; set; } = "";
@@ -111,6 +120,7 @@ namespace Campusza.Models.Campusza
         public string email { get; set; } = "";
         public string classid { get; set; } = "";
         public string date { get; set; } = "";
+        public string academicyear { get; set; } = "";
         public List<BulkAttendanceSaveItem> items { get; set; } = new();
     }
 

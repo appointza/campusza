@@ -11,16 +11,23 @@ namespace Campusza.Services.Campusza
         IDbProvider dbprovider;
         IQueryBuilderProvider querybuilderprovider;
         RequestState requeststate;
+        OrganizationIdResolver organizationIdResolver;
 
-        public ReferenceValueService(IDbProvider dbprovider, IQueryBuilderProvider querybuilderprovider, RequestState requeststate)
+        public ReferenceValueService(
+            IDbProvider dbprovider,
+            IQueryBuilderProvider querybuilderprovider,
+            RequestState requeststate,
+            OrganizationIdResolver organizationIdResolver)
         {
             this.dbprovider = dbprovider;
             this.querybuilderprovider = querybuilderprovider;
             this.requeststate = requeststate;
+            this.organizationIdResolver = organizationIdResolver;
         }
 
         public async Task<List<ReferenceValue>> Select(ReferenceValueSelectReq req)
         {
+            req.organizationid = await organizationIdResolver.RequireTrustedAsync(req.organizationid, req.email);
             List<ReferenceValue> result = null;
             using (IDb db = await dbprovider.GetDb())
             {
@@ -59,13 +66,14 @@ namespace Campusza.Services.Campusza
             if (req.isdefault.HasValue)
                 queryBuilder.AddParameter("is_default", "=", "is_default", req.isdefault.Value, DbTypes.Types.Boolean);
 
-            var orgFromReq = req.organizationid;
-            if (string.IsNullOrWhiteSpace(orgFromReq) && requeststate.usercontext?.organisationid > 0)
-                orgFromReq = requeststate.usercontext.organisationid.ToString(CultureInfo.InvariantCulture);
-
-            if (!string.IsNullOrWhiteSpace(orgFromReq) &&
-                long.TryParse(orgFromReq, NumberStyles.Integer, CultureInfo.InvariantCulture, out var orgIdLong))
-                queryBuilder.AddParameter("(organization_id = @organization_id OR organization_id IS NULL)", "organization_id", orgIdLong, DbTypes.Types.Long);
+            if (!string.IsNullOrWhiteSpace(req.organizationid))
+            {
+                queryBuilder.AddParameter(
+                    "(organization_id = @organization_id OR (organization_id IS NULL AND is_system = true))",
+                    "organization_id",
+                    req.organizationid.Trim(),
+                    DbTypes.Types.String);
+            }
 
             queryBuilder.AddParameter("is_active", "=", "is_active", true, DbTypes.Types.Boolean);
             queryBuilder.AddOrderBy(QueryBuilder.Order.ASC, "display_order");
@@ -105,6 +113,7 @@ namespace Campusza.Services.Campusza
 
         public async Task<ReferenceValue> Insert(ReferenceValue value)
         {
+            value.organizationid = await organizationIdResolver.RequireTrustedAsync(value.organizationid, value.email);
             using (IDb db = await dbprovider.GetDb())
             {
                 await db.Connect();
@@ -144,8 +153,8 @@ namespace Campusza.Services.Campusza
             value.createdby = ResolveActor(value.createdby);
             value.updatedby = value.createdby;
 
-            if (!value.issystem && string.IsNullOrWhiteSpace(value.organizationid) && requeststate.usercontext?.organisationid > 0)
-                value.organizationid = requeststate.usercontext.organisationid.ToString(CultureInfo.InvariantCulture);
+            if (string.IsNullOrWhiteSpace(value.organizationid))
+                throw new AppException(AppException.ErrorCodes.BadRequest, "Organization ID is required.");
 
             DbCommand command = db.GetCommand(query);
             db.AddParameter(command, "category", DbTypes.Types.String).Value = value.category ?? "";
@@ -179,6 +188,7 @@ namespace Campusza.Services.Campusza
 
         public async Task<ReferenceValue> Update(ReferenceValue value)
         {
+            value.organizationid = await organizationIdResolver.RequireTrustedAsync(value.organizationid, value.email);
             using (IDb db = await dbprovider.GetDb())
             {
                 await db.Connect();
@@ -219,13 +229,14 @@ namespace Campusza.Services.Campusza
                     updated_at = @updated_at,
                     updated_by = @updated_by
                 WHERE id = @id
+                  AND organization_id = @organization_id
             ";
 
             value.updatedat = DateTime.UtcNow;
             value.updatedby = ResolveActor(value.updatedby);
 
-            if (!value.issystem && string.IsNullOrWhiteSpace(value.organizationid) && requeststate.usercontext?.organisationid > 0)
-                value.organizationid = requeststate.usercontext.organisationid.ToString(CultureInfo.InvariantCulture);
+            if (string.IsNullOrWhiteSpace(value.organizationid))
+                throw new AppException(AppException.ErrorCodes.BadRequest, "Organization ID is required.");
 
             DbCommand command = db.GetCommand(query);
             db.AddParameter(command, "id", DbTypes.Types.Long).Value = idLong;
@@ -252,6 +263,7 @@ namespace Campusza.Services.Campusza
 
         public async Task<bool> Delete(ReferenceValueDeleteReq req)
         {
+            req.organizationid = await organizationIdResolver.RequireTrustedAsync(req.organizationid, req.email);
             using (IDb db = await dbprovider.GetDb())
             {
                 await db.Connect();
@@ -273,10 +285,15 @@ namespace Campusza.Services.Campusza
                     updated_at = @updated_at,
                     updated_by = @updated_by
                 WHERE id = @id
+                  AND organization_id = @organization_id
             ";
+
+            if (string.IsNullOrWhiteSpace(req.organizationid))
+                throw new AppException(AppException.ErrorCodes.BadRequest, "Organization ID is required.");
 
             var command = db.GetCommand(query);
             db.AddParameter(command, "id", DbTypes.Types.Long).Value = idLong;
+            db.AddParameter(command, "organization_id", DbTypes.Types.String).Value = req.organizationid.Trim();
             db.AddParameter(command, "updated_by", DbTypes.Types.String).Value = ResolveActor(req.updatedby);
             db.AddParameter(command, "updated_at", DbTypes.Types.DateTime).Value = DateTime.UtcNow;
 
@@ -310,12 +327,15 @@ namespace Campusza.Services.Campusza
 
         private static void BindOrganizationId(IDb db, DbCommand command, string organizationid)
         {
-            var p = db.AddParameter(command, "organization_id", DbTypes.Types.Long);
-            if (string.IsNullOrWhiteSpace(organizationid) ||
-                !long.TryParse(organizationid, NumberStyles.Integer, CultureInfo.InvariantCulture, out var oid))
-                p.Value = DBNull.Value;
-            else
-                p.Value = oid;
+            if (!string.IsNullOrWhiteSpace(organizationid) &&
+                long.TryParse(organizationid, NumberStyles.Integer, CultureInfo.InvariantCulture, out var oid))
+            {
+                db.AddParameter(command, "organization_id", DbTypes.Types.Long).Value = oid;
+                return;
+            }
+
+            var p = db.AddParameter(command, "organization_id", DbTypes.Types.String);
+            p.Value = string.IsNullOrWhiteSpace(organizationid) ? DBNull.Value : organizationid.Trim();
         }
 
         /// <summary>Canonical snake_case category (e.g. TERM_STATUS → term_status).</summary>

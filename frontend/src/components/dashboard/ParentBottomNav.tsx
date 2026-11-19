@@ -6,7 +6,9 @@ import { cn } from "@/lib/utils";
 const MOBILE_LABEL: Record<string, string> = {
   "/parent": "Home",
   "/parent/schedule": "Schedule",
+  "/parent/attendance": "Attendance",
   "/parent/homework": "Homework",
+  "/parent/fees": "Fees",
   "/parent/results": "Results",
   "/parent/profile": "Profile",
 };

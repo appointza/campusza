@@ -108,6 +108,8 @@ class StudentEnrollmentService {
     section?: string;
     status?: string;
     isCurrent?: boolean;
+    /** History across years. The sidebar year is not applied. */
+    listAllYears?: boolean;
   }): Promise<StudentEnrollment[]> {
     const response = await apiClient.post<ActionRes<Record<string, unknown>[]>>(
       `${this.endpoint}/Select`,
@@ -121,6 +123,7 @@ class StudentEnrollmentService {
           section: filters?.section ?? "",
           status: filters?.status ?? "",
           iscurrent: filters?.isCurrent,
+          listallyears: filters?.listAllYears === true,
           id: "",
         },
       }
@@ -181,7 +184,7 @@ class StudentEnrollmentService {
   }
 
   public async getHistory(studentId: string): Promise<StudentEnrollment[]> {
-    return this.select({ studentId });
+    return this.select({ studentId, listAllYears: true });
   }
 
   public async getTransferHistory(studentId: string): Promise<StudentTransfer[]> {

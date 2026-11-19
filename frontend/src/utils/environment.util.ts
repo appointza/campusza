@@ -35,13 +35,11 @@ function publicOrigin() {
   return pageOrigin();
 }
 
-/** Axios base URL: dev uses Vite /api proxy unless VITE_API_URL is set. Prod uses campusza-urls.json. */
+/** Axios base URL. Empty VITE_API_URL means the same host as the page, so /api works through a tunnel. */
 export function getApiBaseUrl(): string {
   const fromEnv = String(import.meta.env.VITE_API_URL ?? "").trim().replace(/\/$/, "");
-  if (import.meta.env.DEV) {
-    if (fromEnv) return fromEnv.endsWith("/api") ? fromEnv : `${fromEnv}/api`;
-    return "/api";
-  }
+  if (!fromEnv || import.meta.env.DEV) return "/api";
+  if (fromEnv.endsWith("/api")) return fromEnv;
 
   const origin = publicOrigin();
   if (!origin) return "/api";

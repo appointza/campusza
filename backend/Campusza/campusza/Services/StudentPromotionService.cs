@@ -109,8 +109,8 @@ namespace Campusza.Services.Campusza
 
             if (!string.IsNullOrWhiteSpace(req.studentid))
                 query += " AND student_id = @student_id";
-            if (!string.IsNullOrWhiteSpace(req.academicyear))
-                query += " AND academic_year_from = @academic_year";
+            if (!req.listallyears && !string.IsNullOrWhiteSpace(req.academicyear))
+                query += " AND (" + AcademicYearScope.MatchSql("academic_year_from") + " OR " + AcademicYearScope.MatchSql("academic_year_to") + ")";
 
             query += " ORDER BY promotion_date DESC";
 

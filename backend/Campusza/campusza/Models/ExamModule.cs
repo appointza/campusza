@@ -80,6 +80,7 @@ namespace Campusza.Models.Campusza
     {
         public string? id { get; set; }
         public string? organizationid { get; set; }
+        public string? academicyear { get; set; }
         public string? termid { get; set; }
         public string? status { get; set; }
     }
@@ -88,6 +89,7 @@ namespace Campusza.Models.Campusza
     {
         public ExamSeries series { get; set; } = new();
         public string? organizationid { get; set; }
+        public string? academicyear { get; set; }
         public string? email { get; set; }
     }
 
@@ -95,6 +97,7 @@ namespace Campusza.Models.Campusza
     {
         public string id { get; set; } = "";
         public string? organizationid { get; set; }
+        public string? academicyear { get; set; }
         public string? email { get; set; }
         public string? reason { get; set; }
     }
@@ -115,6 +118,7 @@ namespace Campusza.Models.Campusza
     {
         public string id { get; set; } = "";
         public string? organizationid { get; set; }
+        public string? academicyear { get; set; }
         public string? email { get; set; }
     }
 
@@ -122,6 +126,7 @@ namespace Campusza.Models.Campusza
     {
         public ExamSession session { get; set; } = new();
         public string? organizationid { get; set; }
+        public string? academicyear { get; set; }
         public string? email { get; set; }
     }
 
@@ -151,6 +156,7 @@ namespace Campusza.Models.Campusza
     {
         public string? id { get; set; }
         public string? organizationid { get; set; }
+        public string? academicyear { get; set; }
         public string? examseriesid { get; set; }
         public string? classid { get; set; }
         public string? status { get; set; }
@@ -160,6 +166,7 @@ namespace Campusza.Models.Campusza
     {
         public ExamSession session { get; set; } = new();
         public string? organizationid { get; set; }
+        public string? academicyear { get; set; }
         public string? email { get; set; }
     }
 
@@ -185,6 +192,7 @@ namespace Campusza.Models.Campusza
     {
         public string? id { get; set; }
         public string? organizationid { get; set; }
+        public string? academicyear { get; set; }
         public bool? includeinactive { get; set; }
     }
 
@@ -192,6 +200,7 @@ namespace Campusza.Models.Campusza
     {
         public ExamRoom room { get; set; } = new();
         public string? organizationid { get; set; }
+        public string? academicyear { get; set; }
         public string? email { get; set; }
     }
 
@@ -225,6 +234,7 @@ namespace Campusza.Models.Campusza
         public string examseriesid { get; set; } = "";
         public string classid { get; set; } = "";
         public string? organizationid { get; set; }
+        public string? academicyear { get; set; }
         public string? email { get; set; }
         public List<ExamMarkRegisterCell> cells { get; set; } = new();
     }
@@ -283,6 +293,7 @@ namespace Campusza.Models.Campusza
     public class ExamSessionRoomSelectReq
     {
         public string? organizationid { get; set; }
+        public string? academicyear { get; set; }
         public string? examsessionid { get; set; }
     }
 
@@ -297,6 +308,7 @@ namespace Campusza.Models.Campusza
         public string examsessionid { get; set; } = "";
         public List<ExamSessionRoomAllocationItem> rooms { get; set; } = new();
         public string? organizationid { get; set; }
+        public string? academicyear { get; set; }
         public string? email { get; set; }
         public bool allowcorrection { get; set; }
         public string? reason { get; set; }
@@ -322,6 +334,7 @@ namespace Campusza.Models.Campusza
     public class ExamSeatSelectReq
     {
         public string? organizationid { get; set; }
+        public string? academicyear { get; set; }
         public string? examsessionid { get; set; }
     }
 
@@ -332,6 +345,7 @@ namespace Campusza.Models.Campusza
         public bool preservemanual { get; set; } = true;
         public bool forcereplaceauto { get; set; }
         public string? organizationid { get; set; }
+        public string? academicyear { get; set; }
         public string? email { get; set; }
         public bool allowcorrection { get; set; }
         public string? reason { get; set; }
@@ -354,6 +368,7 @@ namespace Campusza.Models.Campusza
         public bool islocked { get; set; } = true;
         public bool replaceexisting { get; set; }
         public string? organizationid { get; set; }
+        public string? academicyear { get; set; }
         public string? email { get; set; }
         public bool allowcorrection { get; set; }
         public string? reason { get; set; }
@@ -375,6 +390,7 @@ namespace Campusza.Models.Campusza
     public class ExamInvigilatorSelectReq
     {
         public string? organizationid { get; set; }
+        public string? academicyear { get; set; }
         public string? examsessionid { get; set; }
     }
 
@@ -382,6 +398,7 @@ namespace Campusza.Models.Campusza
     {
         public ExamInvigilator invigilator { get; set; } = new();
         public string? organizationid { get; set; }
+        public string? academicyear { get; set; }
         public string? email { get; set; }
     }
 
@@ -389,6 +406,7 @@ namespace Campusza.Models.Campusza
     {
         public string id { get; set; } = "";
         public string? organizationid { get; set; }
+        public string? academicyear { get; set; }
         public string? email { get; set; }
     }
 
@@ -397,6 +415,7 @@ namespace Campusza.Models.Campusza
         public string examseriesid { get; set; } = "";
         public string classid { get; set; } = "";
         public string? organizationid { get; set; }
+        public string? academicyear { get; set; }
         public string? email { get; set; }
     }
 
@@ -452,6 +471,7 @@ namespace Campusza.Models.Campusza
         public string examseriesid { get; set; } = "";
         public string classid { get; set; } = "";
         public string? organizationid { get; set; }
+        public string? academicyear { get; set; }
         public string? email { get; set; }
         public string? reason { get; set; }
     }
@@ -460,6 +480,7 @@ namespace Campusza.Models.Campusza
     {
         public string examseriesid { get; set; } = "";
         public string? organizationid { get; set; }
+        public string? academicyear { get; set; }
         public string? email { get; set; }
         public string? remarks { get; set; }
     }
@@ -476,6 +497,7 @@ namespace Campusza.Models.Campusza
         public string examseriesid { get; set; } = "";
         public string studentid { get; set; } = "";
         public string? organizationid { get; set; }
+        public string? academicyear { get; set; }
         public string? email { get; set; }
     }
 
@@ -511,6 +533,7 @@ namespace Campusza.Models.Campusza
         public string examseriesid { get; set; } = "";
         public string classid { get; set; } = "";
         public string? organizationid { get; set; }
+        public string? academicyear { get; set; }
         public string? email { get; set; }
     }
 
@@ -530,6 +553,7 @@ namespace Campusza.Models.Campusza
         public string examsessionid { get; set; } = "";
         public string studentenrollmentid { get; set; } = "";
         public string? organizationid { get; set; }
+        public string? academicyear { get; set; }
         public string? email { get; set; }
     }
 

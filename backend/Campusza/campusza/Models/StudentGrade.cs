@@ -22,6 +22,7 @@ namespace Campusza.Models.Campusza
     public class StudentGradeSelectReq
     {
         public string? organizationid { get; set; }
+        public string? academicyear { get; set; }
         public string? classid { get; set; }
         public string? termid { get; set; }
         public string? assessmentrefid { get; set; }

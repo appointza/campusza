@@ -110,7 +110,7 @@ export function AttendanceSchoolCalendarDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <CalendarDays className="h-5 w-5" />
-            School Calendar
+            Holidays
           </DialogTitle>
           <DialogDescription>
             View school open days, weekly offs, and staff on approved leave.

@@ -70,6 +70,7 @@ namespace Campusza.Models.Campusza
         public string email { get; set; } = "";
         public string studentid { get; set; } = "";
         public string academicyear { get; set; } = "";
+        public bool listallyears { get; set; }
         public string grade { get; set; } = "";
         public string classid { get; set; } = "";
     }

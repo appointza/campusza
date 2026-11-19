@@ -59,11 +59,16 @@ class TermService {
         } as Term;
     }
 
-    public async getAll(): Promise<Term[]> {
+    public async getAll(options?: { allYears?: boolean }): Promise<Term[]> {
         const response = await apiClient.post<ActionRes<Term[]>>(`${this.endpoint}/Select`, {
-            item: { organizationid: this.getOrganizationId() }
+            item: {
+                organizationid: this.getOrganizationId(),
+                listallyears: options?.allYears === true,
+            }
         });
-        return response.data.item.map((item) => this.mapFromServer(item));
+        const rows = response.data.item;
+        if (!Array.isArray(rows)) return [];
+        return rows.map((item) => this.mapFromServer(item));
     }
 
     public async save(data: Partial<Term>): Promise<Term> {

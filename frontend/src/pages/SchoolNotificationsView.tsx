@@ -284,7 +284,7 @@ export function SchoolNotificationsView({
             <div>
               <h1 className="text-2xl font-semibold tracking-tight">{pageTitle}</h1>
               <p className="text-muted-foreground text-sm">
-                School calendar status and official notices
+                Messages for everyone, for staff, or for students.
                 {page.term?.name ? ` · ${page.term.name}` : ""}
               </p>
             </div>

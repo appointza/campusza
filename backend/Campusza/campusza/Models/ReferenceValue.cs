@@ -18,6 +18,7 @@ namespace Campusza.Models.Campusza
         public bool isdefault { get; set; }
         public string status { get; set; } = "active";
         public string organizationid { get; set; } = "";
+        public string email { get; set; } = "";
         public bool isfactory { get; set; }
         public bool isactive { get; set; }
         public DateTime createdat { get; set; }
@@ -33,6 +34,8 @@ namespace Campusza.Models.Campusza
         public string code { get; set; } = "";
         public string status { get; set; } = "";
         public string organizationid { get; set; } = "";
+        public string email { get; set; } = "";
+        public string academicyear { get; set; } = "";
         /// <summary>Optional filter: when set, only rows with this is_default value are returned.</summary>
         public bool? isdefault { get; set; }
     }
@@ -41,6 +44,8 @@ namespace Campusza.Models.Campusza
     {
         public string id { get; set; } = "";
         public string organizationid { get; set; } = "";
+        public string email { get; set; } = "";
+        public string academicyear { get; set; } = "";
         public string updatedby { get; set; } = "";
     }
 }

@@ -102,6 +102,16 @@ class ReferenceValueService {
         };
     }
 
+    private forThisOrganization(items: ReferenceValue[]): ReferenceValue[] {
+        const orgId = this.getOrganizationId();
+        if (!orgId) return items;
+        return items.filter((item) =>
+            item.organizationId
+                ? item.organizationId === orgId
+                : item.isSystem
+        );
+    }
+
     public async getAll(): Promise<ReferenceValue[]> {
         const response = await apiClient.post<ActionRes<ReferenceValue[]>>(`${this.endpoint}/Select`, {
             item: {
@@ -112,14 +122,14 @@ class ReferenceValueService {
                 organizationid: this.getOrganizationId(),
             }
         });
-        return response.data.item.map(this.mapFromServer);
+        return this.forThisOrganization(response.data.item.map(this.mapFromServer));
     }
 
     public async getByCategory(category: string): Promise<ReferenceValue[]> {
         const response = await apiClient.post<ActionRes<ReferenceValue[]>>(`${this.endpoint}/Select`, {
             item: { category: category, organizationid: this.getOrganizationId() }
         });
-        return response.data.item.map(this.mapFromServer);
+        return this.forThisOrganization(response.data.item.map(this.mapFromServer));
     }
 
     public async create(data: Partial<ReferenceValue>): Promise<ReferenceValue> {

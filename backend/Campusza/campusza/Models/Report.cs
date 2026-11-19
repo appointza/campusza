@@ -55,6 +55,7 @@ namespace Campusza.Models.Campusza
     {
         public long id { get; set; }
         public long organisationid { get; set; }
+        public string academicyear { get; set; } = "";
         public string type { get; set; }
         public string status { get; set; }
         public DateTime? fromdate { get; set; }
@@ -66,5 +67,6 @@ namespace Campusza.Models.Campusza
         public long id { get; set; }
         public int version { get; set; }
         public long organisationid { get; set; }
+        public string academicyear { get; set; } = "";
     }
 }

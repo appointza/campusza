@@ -62,6 +62,7 @@ namespace Campusza.Services.Campusza
                 throw new AppException(AppException.ErrorCodes.BadRequest, "Organization name is required.");
             if (string.IsNullOrWhiteSpace(req.organizationType))
                 throw new AppException(AppException.ErrorCodes.BadRequest, "Organization type is required.");
+            MapOrganizationType(req.organizationType);
             if (string.IsNullOrWhiteSpace(req.address))
                 throw new AppException(AppException.ErrorCodes.BadRequest, "Address is required.");
             if (string.IsNullOrWhiteSpace(req.city))

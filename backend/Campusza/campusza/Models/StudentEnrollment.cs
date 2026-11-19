@@ -77,10 +77,15 @@ namespace Campusza.Models.Campusza
         public string email { get; set; } = "";
         public string studentid { get; set; } = "";
         public string academicyear { get; set; } = "";
+        /// <summary>When true, Select returns every year for the student (history).</summary>
+        public bool listallyears { get; set; }
         public string classid { get; set; } = "";
         public string section { get; set; } = "";
         public string status { get; set; } = "";
         public bool? iscurrent { get; set; }
+        public string search { get; set; } = "";
+        public int page { get; set; }
+        public int pagesize { get; set; }
     }
 
     public class CreateStudentWithEnrollmentReq
@@ -94,6 +99,7 @@ namespace Campusza.Models.Campusza
     {
         public string id { get; set; } = "";
         public string organizationid { get; set; } = "";
+        public string academicyear { get; set; } = "";
         public string email { get; set; } = "";
         public int? rollnumber { get; set; }
     }

@@ -59,8 +59,7 @@ namespace Campusza.Services.Campusza
             if (!string.IsNullOrWhiteSpace(req.gradeid))
                 queryBuilder.AddParameter("grade_id", "=", "grade_id", req.gradeid, DbTypes.Types.String);
 
-            if (!string.IsNullOrWhiteSpace(req.academicyearid))
-                queryBuilder.AddParameter("academic_year_id", "=", "academic_year_id", req.academicyearid, DbTypes.Types.String);
+            AcademicYearScope.Apply(queryBuilder, "academic_year_id", req.academicyearid);
 
             if (!string.IsNullOrWhiteSpace(req.termid))
                 queryBuilder.AddParameter("term_id", "=", "term_id", req.termid, DbTypes.Types.String);

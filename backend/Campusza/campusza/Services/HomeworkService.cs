@@ -51,7 +51,7 @@ namespace Campusza.Services.Campusza
             var result = new List<HomeworkAssignment>();
             const string query = @"
                 SELECT
-                    id, organization_id, staff_id, staff_name, class_id, class_name, subject,
+                    id, organization_id, academic_year, staff_id, staff_name, class_id, class_name, subject,
                     title, description, assigned_date, due_date, status,
                     is_active, created_at, updated_at, created_by
                 FROM homework_assignments
@@ -67,6 +67,7 @@ namespace Campusza.Services.Campusza
                 queryBuilder.AddParameter("staff_id", "=", "staff_id", req.staffid, DbTypes.Types.String);
             if (!string.IsNullOrWhiteSpace(req.classid))
                 queryBuilder.AddParameter("class_id", "=", "class_id", req.classid, DbTypes.Types.String);
+            AcademicYearScope.Apply(queryBuilder, "academic_year", req.academicyear, includeBlank: true);
             if (req.fromdate.HasValue)
                 queryBuilder.AddParameter("assigned_date", ">=", "fromdate", req.fromdate.Value.Date, DbTypes.Types.Date);
             if (req.todate.HasValue)
@@ -325,6 +326,7 @@ namespace Campusza.Services.Campusza
                 assigneddate = assignedDate.Date,
                 duedate = dueDate,
                 status = "assigned",
+                academicyear = AcademicYearScope.Require(req.academicyear, classInfo?.academicyear),
                 isactive = true,
             };
 
@@ -488,12 +490,12 @@ namespace Campusza.Services.Campusza
 
             const string query = @"
                 INSERT INTO homework_assignments (
-                    id, organization_id, staff_id, staff_name, class_id, class_name, subject,
+                    id, organization_id, academic_year, staff_id, staff_name, class_id, class_name, subject,
                     title, description, assigned_date, due_date, status,
                     is_active, created_at, updated_at, created_by
                 )
                 VALUES (
-                    @id, @organization_id, @staff_id, @staff_name, @class_id, @class_name, @subject,
+                    @id, @organization_id, @academic_year, @staff_id, @staff_name, @class_id, @class_name, @subject,
                     @title, @description, @assigned_date, @due_date, @status,
                     @is_active, @created_at, @updated_at, @created_by
                 );
@@ -512,7 +514,8 @@ namespace Campusza.Services.Campusza
 
             const string query = @"
                 UPDATE homework_assignments
-                SET class_id = @class_id,
+                SET academic_year = CASE WHEN @academic_year = '' THEN academic_year ELSE @academic_year END,
+                    class_id = @class_id,
                     class_name = @class_name,
                     subject = @subject,
                     title = @title,
@@ -527,6 +530,7 @@ namespace Campusza.Services.Campusza
 
             var command = db.GetCommand(query);
             db.AddParameter(command, "id", DbTypes.Types.String).Value = assignment.id;
+            db.AddParameter(command, "academic_year", DbTypes.Types.String).Value = assignment.academicyear ?? "";
             db.AddParameter(command, "class_id", DbTypes.Types.String).Value = assignment.classid;
             db.AddParameter(command, "class_name", DbTypes.Types.String).Value = assignment.classname ?? "";
             db.AddParameter(command, "subject", DbTypes.Types.String).Value = assignment.subject ?? "";
@@ -544,6 +548,7 @@ namespace Campusza.Services.Campusza
         {
             db.AddParameter(command, "id", DbTypes.Types.String).Value = assignment.id;
             db.AddParameter(command, "organization_id", DbTypes.Types.String).Value = assignment.organizationid;
+            db.AddParameter(command, "academic_year", DbTypes.Types.String).Value = assignment.academicyear ?? "";
             db.AddParameter(command, "staff_id", DbTypes.Types.String).Value = assignment.staffid;
             db.AddParameter(command, "staff_name", DbTypes.Types.String).Value = assignment.staffname ?? "";
             db.AddParameter(command, "class_id", DbTypes.Types.String).Value = assignment.classid;
@@ -567,6 +572,7 @@ namespace Campusza.Services.Campusza
             {
                 id = reader["id"]?.ToString() ?? "",
                 organizationid = reader["organization_id"]?.ToString() ?? "",
+                academicyear = reader["academic_year"]?.ToString() ?? "",
                 staffid = reader["staff_id"]?.ToString() ?? "",
                 staffname = reader["staff_name"]?.ToString() ?? "",
                 classid = reader["class_id"]?.ToString() ?? "",

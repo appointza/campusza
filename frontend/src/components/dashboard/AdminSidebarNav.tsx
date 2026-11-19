@@ -19,6 +19,7 @@ import {
   readAuthSession,
   syncSuperAdminFlagFromApi,
 } from "@/utils/auth-session";
+import { collegeService } from "@/services/college.service";
 
 const triggerFocus =
   "outline-none focus-visible:ring-2 focus-visible:ring-border focus-visible:ring-offset-0";
@@ -26,7 +27,8 @@ const triggerFocus =
 export function AdminSidebarNavMenu({ role, onNavigate }: { role: UserRole; onNavigate?: () => void }) {
   const location = useLocation();
   const [superAdmin, setSuperAdmin] = useState(() => isSuperAdminFromStorage());
-  const { standalone, groups } = getAdminSidebarNav(role, superAdmin);
+  const [institutionType, setInstitutionType] = useState("school");
+  const { standalone, groups } = getAdminSidebarNav(role, superAdmin, institutionType);
   const activeGroupId = getNavGroupIdForPath(location.pathname, groups);
 
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => {
@@ -53,6 +55,22 @@ export function AdminSidebarNavMenu({ role, onNavigate }: { role: UserRole; onNa
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    if (superAdmin) return;
+    let cancelled = false;
+    collegeService
+      .institution()
+      .then((info) => {
+        if (!cancelled) setInstitutionType(info.institutiontype || "school");
+      })
+      .catch(() => {
+        /* school nav stays in place when the type cannot be read */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [superAdmin]);
 
   return (
     <div className="flex flex-col flex-1 min-h-0">

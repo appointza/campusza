@@ -4,6 +4,7 @@ namespace Campusza.Models.Campusza
     {
         public string id { get; set; } = "";
         public string organizationid { get; set; } = "";
+        public string academicyear { get; set; } = "";
         public string title { get; set; } = "";
         public string body { get; set; } = "";
         /// <summary>all | staff | student</summary>
@@ -21,6 +22,7 @@ namespace Campusza.Models.Campusza
     {
         public string id { get; set; } = "";
         public string organizationid { get; set; } = "";
+        public string academicyear { get; set; } = "";
         /// <summary>Reader role: staff | student | admin (admin sees all for management)</summary>
         public string audience { get; set; } = "staff";
         public bool includemanagement { get; set; }
@@ -30,6 +32,7 @@ namespace Campusza.Models.Campusza
     {
         public string id { get; set; } = "";
         public string organizationid { get; set; } = "";
+        public string academicyear { get; set; } = "";
         public string title { get; set; } = "";
         public string body { get; set; } = "";
         public string audience { get; set; } = "all";
@@ -41,11 +44,13 @@ namespace Campusza.Models.Campusza
     {
         public string id { get; set; } = "";
         public string organizationid { get; set; } = "";
+        public string academicyear { get; set; } = "";
     }
 
     public class SchoolNotificationsPageReq
     {
         public string organizationid { get; set; } = "";
+        public string academicyear { get; set; } = "";
         /// <summary>staff | student | admin</summary>
         public string audience { get; set; } = "staff";
     }

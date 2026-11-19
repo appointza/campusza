@@ -1,11 +1,11 @@
 # Campusza production build (UI + server) — same flow as TakeBuild.
 # Produces one deploy folder: Campusza.exe + DLLs + wwwroot SPA + campusza-urls.json
 #
-# Default output (inside this repo):
-#   <repo>\build-out\campusza
+# Default output:
+#   D:\aravindan\build\campusza
 #
 # Override:
-#   .\build-campusza.ps1 -OutDir "D:\aravindan\build\campusza"
+#   .\build-campusza.ps1 -OutDir "D:\some\other\folder"
 
 #Requires -Version 5.1
 
@@ -19,11 +19,11 @@ $ErrorActionPreference = "Stop"
 
 $root = if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path -Parent $MyInvocation.MyCommand.Path }
 if (-not $OutDir) {
-    $OutDir = Join-Path $root "build-out\campusza"
+    $OutDir = "D:\aravindan\build\campusza"
 }
 
-$uiDir = Join-Path $root "school-hub"
-$serverProj = Join-Path $root "campusza_server\Campusza\Campusza.csproj"
+$uiDir = Join-Path $root "frontend"
+$serverProj = Join-Path $root "backend\Campusza\Campusza.csproj"
 $prodOut = (New-Item -ItemType Directory -Path $OutDir -Force).FullName
 $wwwroot = Join-Path $prodOut "wwwroot"
 $urlsPublic = Join-Path $uiDir "public\campusza-urls.json"

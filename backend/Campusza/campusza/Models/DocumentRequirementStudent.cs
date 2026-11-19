@@ -18,6 +18,7 @@ namespace Campusza.Models.Campusza
     public class DocumentRequirementStudentSelectReq
     {
         public string? organizationid { get; set; }
+        public string? academicyear { get; set; }
         public string? documentrequirementid { get; set; }
         public string? studentid { get; set; }
     }

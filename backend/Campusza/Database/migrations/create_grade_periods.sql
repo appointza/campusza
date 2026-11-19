@@ -9,14 +9,20 @@ CREATE TABLE IF NOT EXISTS grade_periods (
     start_time TIME NOT NULL,
     end_time TIME NOT NULL,
     display_order INTEGER NOT NULL DEFAULT 0,
+    academic_year_id VARCHAR(255) NOT NULL DEFAULT '',
+    academic_year_name VARCHAR(255) NOT NULL DEFAULT '',
+    term_id VARCHAR(255) NOT NULL DEFAULT '',
+    term_name VARCHAR(255) NOT NULL DEFAULT '',
     is_active BOOLEAN NOT NULL DEFAULT true,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     created_by VARCHAR(255) NOT NULL DEFAULT '',
-    updated_by VARCHAR(255),
-    UNIQUE (organization_id, grade_id, period_code)
+    updated_by VARCHAR(255)
 );
 
-CREATE INDEX IF NOT EXISTS idx_grade_periods_org_grade
-    ON grade_periods (organization_id, grade_id)
+CREATE UNIQUE INDEX IF NOT EXISTS uq_grade_periods_org_year_term_grade_code
+    ON grade_periods (organization_id, academic_year_id, term_id, grade_id, period_code);
+
+CREATE INDEX IF NOT EXISTS idx_grade_periods_org_year_term_grade
+    ON grade_periods (organization_id, academic_year_id, term_id, grade_id)
     WHERE is_active = true;

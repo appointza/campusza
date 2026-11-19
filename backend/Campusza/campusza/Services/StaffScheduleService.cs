@@ -50,6 +50,7 @@ namespace Campusza.Services.Campusza
                 queryBuilder.AddParameter("day", "=", "day", req.day, DbTypes.Types.String);
             if (!string.IsNullOrWhiteSpace(req.organizationid))
                 queryBuilder.AddParameter("organization_id", "=", "organization_id", req.organizationid, DbTypes.Types.String);
+            AcademicYearScope.Apply(queryBuilder, "academic_year", req.academicyear, includeBlank: true);
 
             queryBuilder.AddParameter("is_active", "=", "is_active", true, DbTypes.Types.Boolean);
             queryBuilder.AddOrderBy(QueryBuilder.Order.ASC, "day");
@@ -101,6 +102,7 @@ namespace Campusza.Services.Campusza
                 schedule.organizationid = requeststate.usercontext.organisationid.ToString();
             if (string.IsNullOrWhiteSpace(schedule.organizationid))
                 throw new AppException(AppException.ErrorCodes.BadRequest, "Organization ID is required.");
+            schedule.academicyear = AcademicYearScope.Require(schedule.academicyear);
             if (string.IsNullOrWhiteSpace(schedule.staffid) || string.IsNullOrWhiteSpace(schedule.classid))
                 throw new AppException(AppException.ErrorCodes.BadRequest, "Staff and class are required.");
 
@@ -114,12 +116,12 @@ namespace Campusza.Services.Campusza
                 INSERT INTO staff_schedules (
                     id, staff_id, staff_name, day, start_time, end_time, subject, subject_id,
                     class_id, class_name, room, is_replacement, original_teacher_id, original_teacher_name,
-                    replacement_teacher_id, replacement_teacher_name, organization_id, is_active
+                    replacement_teacher_id, replacement_teacher_name, organization_id, academic_year, is_active
                 )
                 VALUES (
                     @id, @staff_id, @staff_name, @day, @start_time, @end_time, @subject, @subject_id,
                     @class_id, @class_name, @room, @is_replacement, @original_teacher_id, @original_teacher_name,
-                    @replacement_teacher_id, @replacement_teacher_name, @organization_id, @is_active
+                    @replacement_teacher_id, @replacement_teacher_name, @organization_id, @academic_year, @is_active
                 );
             ";
 
@@ -142,6 +144,7 @@ namespace Campusza.Services.Campusza
             db.AddParameter(command, "replacement_teacher_id", DbTypes.Types.String).Value = schedule.replacementteacherid ?? "";
             db.AddParameter(command, "replacement_teacher_name", DbTypes.Types.String).Value = schedule.replacementteachername ?? "";
             db.AddParameter(command, "organization_id", DbTypes.Types.String).Value = schedule.organizationid ?? "";
+            db.AddParameter(command, "academic_year", DbTypes.Types.String).Value = schedule.academicyear ?? "";
             db.AddParameter(command, "is_active", DbTypes.Types.Boolean).Value = schedule.isactive;
 
             await db.ExecuteNonQuery(command);

@@ -10,6 +10,7 @@ export interface Attendance {
   className?: string;
   studentId?: string; // For student attendance
   studentName?: string;
+  rollNumber?: number;
   staffId?: string; // For staff attendance
   staffName?: string;
   status: AttendanceStatus;

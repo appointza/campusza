@@ -8,6 +8,7 @@ const MOBILE_LABEL: Record<string, string> = {
   "/student": "Home",
   "/student/timetable": "Schedule",
   "/student/homework": "Homework",
+  "/student/exams": "Exams",
   "/student/exam-results": "Results",
   "/student/profile": "Profile",
 };

@@ -57,6 +57,7 @@ namespace Campusza.Services.Campusza
                 queryBuilder.AddParameter("status", "=", "status", req.status, DbTypes.Types.String);
             if (!string.IsNullOrWhiteSpace(req.organizationid))
                 queryBuilder.AddParameter("organization_id", "=", "organization_id", req.organizationid, DbTypes.Types.String);
+            AcademicYearScope.Apply(queryBuilder, "academic_year", req.academicyear, includeBlank: true);
 
             queryBuilder.AddParameter("is_active", "=", "is_active", true, DbTypes.Types.Boolean);
             queryBuilder.AddOrderBy(QueryBuilder.Order.DESC, "assigned_date");
@@ -105,6 +106,7 @@ namespace Campusza.Services.Campusza
                 replacement.organizationid = requeststate.usercontext.organisationid.ToString();
             if (string.IsNullOrWhiteSpace(replacement.organizationid))
                 throw new AppException(AppException.ErrorCodes.BadRequest, "Organization ID is required.");
+            replacement.academicyear = AcademicYearScope.Require(replacement.academicyear);
 
             await ValidateReplacementNoTimeConflict(db, replacement);
 
@@ -120,14 +122,14 @@ namespace Campusza.Services.Campusza
                     replacement_teacher_id, replacement_teacher_name,
                     subject_id, subject,
                     date, reason,
-                    assigned_by, assigned_date, status, organization_id, is_active
+                    assigned_by, assigned_date, status, organization_id, academic_year, is_active
                 )
                 VALUES (
                     @id, @schedule_id, @original_teacher_id, @original_teacher_name,
                     @replacement_teacher_id, @replacement_teacher_name,
                     @subject_id, @subject,
                     @date, @reason,
-                    @assigned_by, @assigned_date, @status, @organization_id, @is_active
+                    @assigned_by, @assigned_date, @status, @organization_id, @academic_year, @is_active
                 );
             ";
 
@@ -146,6 +148,7 @@ namespace Campusza.Services.Campusza
             db.AddParameter(command, "assigned_date", DbTypes.Types.Date).Value = replacement.assigneddate.Date;
             db.AddParameter(command, "status", DbTypes.Types.String).Value = replacement.status ?? "active";
             db.AddParameter(command, "organization_id", DbTypes.Types.String).Value = replacement.organizationid ?? "";
+            db.AddParameter(command, "academic_year", DbTypes.Types.String).Value = replacement.academicyear ?? "";
             db.AddParameter(command, "is_active", DbTypes.Types.Boolean).Value = replacement.isactive;
 
             await db.ExecuteNonQuery(command);

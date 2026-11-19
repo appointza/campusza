@@ -1,180 +1,160 @@
+import { useEffect, useState } from "react";
 import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { 
-  Users, 
-  GraduationCap, 
-  Download,
-  BarChart3,
-  PieChart,
-  TrendingUp,
-  FileSpreadsheet,
-  FileText,
-  Printer
-} from "lucide-react";
+import { Download, FileSpreadsheet } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import { referenceValueService } from "@/services/reference-value.service";
+import { ReferenceValueCategory, type ReferenceValue } from "@/models/referencevalue.model";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-
-const reportTypes = [
-  {
-    id: "attendance",
-    title: "Attendance Report",
-    description: "Comprehensive attendance records by class, student, or date range",
-    icon: <BarChart3 className="w-8 h-8" />,
-    color: "primary",
-  },
-  {
-    id: "student-performance",
-    title: "Student Performance",
-    description: "Academic performance metrics and grade distributions",
-    icon: <TrendingUp className="w-8 h-8" />,
-    color: "secondary",
-  },
-  {
-    id: "class-summary",
-    title: "Class Summary",
-    description: "Overview of class sizes, assignments, and statistics",
-    icon: <PieChart className="w-8 h-8" />,
-    color: "accent",
-  },
-  {
-    id: "staff-report",
-    title: "Staff Report",
-    description: "Staff workload, class assignments, and attendance",
-    icon: <Users className="w-8 h-8" />,
-    color: "purple",
-  },
-  {
-    id: "enrollment",
-    title: "Enrollment Report",
-    description: "Student enrollment trends and demographics",
-    icon: <GraduationCap className="w-8 h-8" />,
-    color: "primary",
-  },
-  {
-    id: "financial",
-    title: "Fee Collection",
-    description: "Fee payment status and pending collections",
-    icon: <FileSpreadsheet className="w-8 h-8" />,
-    color: "secondary",
-  },
-];
-
-const recentReports = [
-  { name: "Monthly Attendance Report - December 2023", date: "Jan 5, 2024", type: "PDF" },
-  { name: "Student Performance Q4 2023", date: "Jan 3, 2024", type: "Excel" },
-  { name: "Enrollment Summary 2023-24", date: "Dec 28, 2023", type: "PDF" },
-  { name: "Staff Attendance Report", date: "Dec 20, 2023", type: "PDF" },
-];
-
-const colorClasses: Record<string, string> = {
-  primary: "bg-primary/10 text-primary",
-  secondary: "bg-secondary/10 text-secondary",
-  accent: "bg-accent/10 text-accent",
-  purple: "bg-purple/10 text-purple",
-};
+  collegeService,
+  isCollegeInstitution,
+  type CollegeBatchReport,
+} from "@/services/college.service";
+import { yearExportService } from "@/services/year-export.service";
 
 const AdminReports = () => {
+  const { toast } = useToast();
+  const [ready, setReady] = useState(false);
+  const [isCollege, setIsCollege] = useState(false);
+  const [years, setYears] = useState<ReferenceValue[]>([]);
+  const [batches, setBatches] = useState<CollegeBatchReport[]>([]);
+  const [busyId, setBusyId] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    collegeService
+      .institution()
+      .then(async (info) => {
+        const college = info.iscollege || isCollegeInstitution(info.institutiontype);
+        if (cancelled) return;
+        setIsCollege(college);
+        if (college) {
+          const rows = await collegeService.batchAnalytics();
+          if (!cancelled) setBatches(rows);
+          return;
+        }
+        const values = await referenceValueService.getAll();
+        if (cancelled) return;
+        setYears(
+          values
+            .filter((item) => item.category === ReferenceValueCategory.ACADEMIC_YEAR && item.isActive !== false)
+            .sort((a, b) => b.name.localeCompare(a.name))
+        );
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          toast({
+            title: "Download",
+            description: error instanceof Error ? error.message : "Could not load the download list.",
+            variant: "destructive",
+          });
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setReady(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [toast]);
+
+  const downloadYear = async (year: ReferenceValue) => {
+    setBusyId(year.id);
+    try {
+      await yearExportService.schoolYear(year.id, year.name);
+      toast({ title: "Excel downloaded", description: `${year.name} is saved.` });
+    } catch (error) {
+      toast({
+        title: "Download",
+        description: error instanceof Error ? error.message : "Could not download this year.",
+        variant: "destructive",
+      });
+    } finally {
+      setBusyId("");
+    }
+  };
+
+  const downloadBatch = async (batch: CollegeBatchReport) => {
+    setBusyId(batch.admissionbatchid);
+    try {
+      await yearExportService.collegeBatch(batch.admissionbatchid, batch.label);
+      toast({ title: "Excel downloaded", description: `${batch.label} is saved.` });
+    } catch (error) {
+      toast({
+        title: "Download",
+        description: error instanceof Error ? error.message : "Could not download this course.",
+        variant: "destructive",
+      });
+    } finally {
+      setBusyId("");
+    }
+  };
+
   return (
-    <DashboardLayout role="admin" userName="Admin User">
+    <DashboardLayout role="admin">
       <div className="space-y-6">
-        {/* Page header */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-display font-bold text-foreground">Reports</h1>
-            <p className="text-muted-foreground mt-1">Generate and download various reports</p>
-          </div>
-          <div className="flex gap-2">
-            <Select defaultValue="monthly">
-              <SelectTrigger className="w-[150px]">
-                <SelectValue placeholder="Period" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="daily">Daily</SelectItem>
-                <SelectItem value="weekly">Weekly</SelectItem>
-                <SelectItem value="monthly">Monthly</SelectItem>
-                <SelectItem value="quarterly">Quarterly</SelectItem>
-                <SelectItem value="yearly">Yearly</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Download</h1>
+          <p className="text-sm text-muted-foreground">
+            {isCollege
+              ? "Each finished course is one Excel file, covering the whole duration."
+              : "Each academic year is one Excel file."}
+          </p>
         </div>
-
-        {/* Report types grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {reportTypes.map((report) => (
-            <Card key={report.id} className="shadow-lg border-border/50 hover:shadow-xl transition-all cursor-pointer group">
-              <CardContent className="pt-6">
-                <div className="flex items-start gap-4">
-                  <div className={`p-3 rounded-xl ${colorClasses[report.color]}`}>
-                    {report.icon}
-                  </div>
-                  <div className="flex-1">
-                    <h3 className="font-display font-semibold text-foreground group-hover:text-primary transition-colors">
-                      {report.title}
-                    </h3>
-                    <p className="text-sm text-muted-foreground mt-1">
-                      {report.description}
-                    </p>
-                  </div>
+        {!ready ? <p className="text-sm text-muted-foreground">Loading…</p> : null}
+        {ready && !isCollege && years.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Add an academic year in Settings first.</p>
+        ) : null}
+        {ready && isCollege && batches.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Add a batch first. The file is ready after that course is complete.</p>
+        ) : null}
+        {ready && !isCollege
+          ? years.map((year) => (
+            <Card key={year.id}>
+              <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0">
+                <div>
+                  <CardTitle className="flex items-center gap-2 text-lg">
+                    <FileSpreadsheet className="h-5 w-5" />
+                    {year.name}
+                  </CardTitle>
+                  <CardDescription>Students, classes, fees, attendance, homework, and published results for this year.</CardDescription>
                 </div>
-                <div className="mt-4 pt-4 border-t border-border/50 flex gap-2">
-                  <Button variant="outline" size="sm" className="flex-1">
-                    <Download className="w-4 h-4 mr-2" />
-                    PDF
-                  </Button>
-                  <Button variant="outline" size="sm" className="flex-1">
-                    <FileSpreadsheet className="w-4 h-4 mr-2" />
-                    Excel
-                  </Button>
-                  <Button variant="ghost" size="sm">
-                    <Printer className="w-4 h-4" />
-                  </Button>
-                </div>
-              </CardContent>
+                <Button disabled={busyId === year.id} onClick={() => void downloadYear(year)}>
+                  <Download className="mr-2 h-4 w-4" />
+                  {busyId === year.id ? "Preparing…" : "Download Excel"}
+                </Button>
+              </CardHeader>
             </Card>
-          ))}
-        </div>
-
-        {/* Recent Reports */}
-        <Card className="shadow-lg border-border/50">
-          <CardHeader>
-            <CardTitle className="font-display">Recently Generated Reports</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              {recentReports.map((report, index) => (
-                <div 
-                  key={index}
-                  className="flex flex-col sm:flex-row sm:items-center justify-between p-4 rounded-xl bg-muted/50 gap-3"
-                >
-                  <div className="flex items-center gap-4">
-                    <div className="w-10 h-10 rounded-lg gradient-primary flex items-center justify-center text-primary-foreground">
-                      <FileText className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <div className="font-medium text-foreground">{report.name}</div>
-                      <div className="text-sm text-muted-foreground">{report.date}</div>
-                    </div>
+          ))
+          : null}
+        {ready && isCollege
+          ? batches.map((batch) => {
+            const complete = (batch.status || "").toLowerCase() === "completed";
+            return (
+              <Card key={batch.admissionbatchid}>
+                <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0">
+                  <div>
+                    <CardTitle className="flex items-center gap-2 text-lg">
+                      <FileSpreadsheet className="h-5 w-5" />
+                      {batch.label}
+                    </CardTitle>
+                    <CardDescription>
+                      {complete
+                        ? "Students, semesters, fees, and published results for the whole course."
+                        : "Download is ready when this course is complete."}
+                    </CardDescription>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <span className="px-2 py-1 bg-muted rounded text-xs font-medium">
-                      {report.type}
-                    </span>
-                    <Button variant="ghost" size="sm">
-                      <Download className="w-4 h-4" />
-                    </Button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
+                  <Button disabled={!complete || busyId === batch.admissionbatchid} onClick={() => void downloadBatch(batch)}>
+                    <Download className="mr-2 h-4 w-4" />
+                    {busyId === batch.admissionbatchid ? "Preparing…" : "Download Excel"}
+                  </Button>
+                </CardHeader>
+                {!complete ? <CardContent className="pt-0 text-sm text-muted-foreground">Still running</CardContent> : null}
+              </Card>
+            );
+          })
+          : null}
       </div>
     </DashboardLayout>
   );

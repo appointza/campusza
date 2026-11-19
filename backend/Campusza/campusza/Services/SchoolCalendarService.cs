@@ -74,6 +74,7 @@ namespace Campusza.Services.Campusza
                 {
                     id = string.IsNullOrWhiteSpace(req.id) ? match?.id ?? Guid.NewGuid().ToString() : req.id,
                     organizationid = orgId,
+                    academicyear = AcademicYearScope.Require(req.academicyear),
                     termid = req.termid,
                     weekday = req.weekday,
                     daytype = dayType,
@@ -125,6 +126,7 @@ namespace Campusza.Services.Campusza
                 {
                     id = string.IsNullOrWhiteSpace(req.id) ? match?.id ?? Guid.NewGuid().ToString() : req.id,
                     organizationid = orgId,
+                    academicyear = AcademicYearScope.Require(req.academicyear),
                     termid = req.termid,
                     calendardate = calendarDate.Date,
                     daytype = dayType,
@@ -177,7 +179,7 @@ namespace Campusza.Services.Campusza
         private async Task<List<SchoolCalendarWeeklyRule>> SelectWeeklyRulesTransaction(IDb db, string orgId, string termId)
         {
             const string query = @"
-                SELECT id, organization_id, term_id, weekday, day_type, reason, is_active
+                SELECT id, organization_id, academic_year, term_id, weekday, day_type, reason, is_active
                 FROM school_calendar_weekly_rules
             ";
             var qb = querybuilderprovider.GetQueryBuilder(query);
@@ -198,7 +200,7 @@ namespace Campusza.Services.Campusza
         private async Task<List<SchoolCalendarDayOverride>> SelectDayOverridesTransaction(IDb db, string orgId, string termId)
         {
             const string query = @"
-                SELECT id, organization_id, term_id, calendar_date, day_type, reason, is_active
+                SELECT id, organization_id, academic_year, term_id, calendar_date, day_type, reason, is_active
                 FROM school_calendar_day_overrides
             ";
             var qb = querybuilderprovider.GetQueryBuilder(query);
@@ -222,6 +224,7 @@ namespace Campusza.Services.Campusza
             {
                 id = reader["id"]?.ToString() ?? "",
                 organizationid = reader["organization_id"] == DBNull.Value ? "" : reader["organization_id"].ToString() ?? "",
+                academicyear = reader["academic_year"] == DBNull.Value ? "" : reader["academic_year"].ToString() ?? "",
                 termid = reader["term_id"] == DBNull.Value ? "" : reader["term_id"].ToString() ?? "",
                 weekday = reader["weekday"] == DBNull.Value ? 0 : Convert.ToInt32(reader["weekday"]),
                 daytype = reader["day_type"] == DBNull.Value ? "" : reader["day_type"].ToString() ?? "",
@@ -236,6 +239,7 @@ namespace Campusza.Services.Campusza
             {
                 id = reader["id"]?.ToString() ?? "",
                 organizationid = reader["organization_id"] == DBNull.Value ? "" : reader["organization_id"].ToString() ?? "",
+                academicyear = reader["academic_year"] == DBNull.Value ? "" : reader["academic_year"].ToString() ?? "",
                 termid = reader["term_id"] == DBNull.Value ? "" : reader["term_id"].ToString() ?? "",
                 calendardate = reader["calendar_date"] == DBNull.Value ? DateTime.MinValue : Convert.ToDateTime(reader["calendar_date"]),
                 daytype = reader["day_type"] == DBNull.Value ? "" : reader["day_type"].ToString() ?? "",
@@ -248,11 +252,12 @@ namespace Campusza.Services.Campusza
         {
             const string query = @"
                 INSERT INTO school_calendar_weekly_rules (
-                    id, organization_id, term_id, weekday, day_type, reason, is_active, created_at, updated_at
+                    id, organization_id, academic_year, term_id, weekday, day_type, reason, is_active, created_at, updated_at
                 ) VALUES (
-                    @id, @organization_id, @term_id, @weekday, @day_type, @reason, @is_active, @created_at, @updated_at
+                    @id, @organization_id, @academic_year, @term_id, @weekday, @day_type, @reason, @is_active, @created_at, @updated_at
                 )
                 ON CONFLICT (id) DO UPDATE SET
+                    academic_year = EXCLUDED.academic_year,
                     weekday = EXCLUDED.weekday,
                     day_type = EXCLUDED.day_type,
                     reason = EXCLUDED.reason,
@@ -262,6 +267,7 @@ namespace Campusza.Services.Campusza
             var cmd = db.GetCommand(query);
             db.AddParameter(cmd, "id", DbTypes.Types.String).Value = rule.id;
             db.AddParameter(cmd, "organization_id", DbTypes.Types.String).Value = rule.organizationid;
+            db.AddParameter(cmd, "academic_year", DbTypes.Types.String).Value = rule.academicyear ?? "";
             db.AddParameter(cmd, "term_id", DbTypes.Types.String).Value = rule.termid;
             db.AddParameter(cmd, "weekday", DbTypes.Types.Integer).Value = rule.weekday;
             db.AddParameter(cmd, "day_type", DbTypes.Types.String).Value = rule.daytype;
@@ -276,11 +282,12 @@ namespace Campusza.Services.Campusza
         {
             const string query = @"
                 INSERT INTO school_calendar_day_overrides (
-                    id, organization_id, term_id, calendar_date, day_type, reason, is_active, created_at, updated_at
+                    id, organization_id, academic_year, term_id, calendar_date, day_type, reason, is_active, created_at, updated_at
                 ) VALUES (
-                    @id, @organization_id, @term_id, @calendar_date, @day_type, @reason, @is_active, @created_at, @updated_at
+                    @id, @organization_id, @academic_year, @term_id, @calendar_date, @day_type, @reason, @is_active, @created_at, @updated_at
                 )
                 ON CONFLICT (id) DO UPDATE SET
+                    academic_year = EXCLUDED.academic_year,
                     calendar_date = EXCLUDED.calendar_date,
                     day_type = EXCLUDED.day_type,
                     reason = EXCLUDED.reason,
@@ -290,6 +297,7 @@ namespace Campusza.Services.Campusza
             var cmd = db.GetCommand(query);
             db.AddParameter(cmd, "id", DbTypes.Types.String).Value = item.id;
             db.AddParameter(cmd, "organization_id", DbTypes.Types.String).Value = item.organizationid;
+            db.AddParameter(cmd, "academic_year", DbTypes.Types.String).Value = item.academicyear ?? "";
             db.AddParameter(cmd, "term_id", DbTypes.Types.String).Value = item.termid;
             db.AddParameter(cmd, "calendar_date", DbTypes.Types.Date).Value = item.calendardate.Date;
             db.AddParameter(cmd, "day_type", DbTypes.Types.String).Value = item.daytype;

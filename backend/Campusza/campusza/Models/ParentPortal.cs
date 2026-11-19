@@ -6,6 +6,7 @@ namespace Campusza.Models.Campusza
         public string email { get; set; } = "";
         /// <summary>Organization from session; must match parent user row.</summary>
         public string organizationid { get; set; } = "";
+        public string academicyear { get; set; } = "";
         /// <summary>Selected child students.id — validated against parent_student_links server-side.</summary>
         public string studentid { get; set; } = "";
         public string date { get; set; } = "";
@@ -105,6 +106,7 @@ namespace Campusza.Models.Campusza
         public string displayname { get; set; } = "";
         public string mobile { get; set; } = "";
         public string organizationid { get; set; } = "";
+        public string academicyear { get; set; } = "";
         /// <summary>Admin/staff actor email from session.</summary>
         public string actoremail { get; set; } = "";
     }
@@ -119,6 +121,7 @@ namespace Campusza.Models.Campusza
     public class ParentStudentLinkSaveReq
     {
         public string organizationid { get; set; } = "";
+        public string academicyear { get; set; } = "";
         public string actoremail { get; set; } = "";
         public string parentuserid { get; set; } = "";
         public string studentid { get; set; } = "";
@@ -129,6 +132,7 @@ namespace Campusza.Models.Campusza
     public class ParentStudentLinkRevokeReq
     {
         public string organizationid { get; set; } = "";
+        public string academicyear { get; set; } = "";
         public string actoremail { get; set; } = "";
         public string linkid { get; set; } = "";
     }
@@ -136,6 +140,7 @@ namespace Campusza.Models.Campusza
     public class ParentStudentLinkSelectReq
     {
         public string organizationid { get; set; } = "";
+        public string academicyear { get; set; } = "";
         public string actoremail { get; set; } = "";
         public string studentid { get; set; } = "";
     }

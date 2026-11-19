@@ -13,6 +13,7 @@ namespace Campusza.Models.Campusza
     public class AdmissionNumberSettingsSaveReq
     {
         public string organizationid { get; set; } = "";
+        public string academicyear { get; set; } = "";
         public string email { get; set; } = "";
         public string prefix { get; set; } = "";
         public string suffix { get; set; } = "";

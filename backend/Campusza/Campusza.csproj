@@ -10,6 +10,7 @@
   <ItemGroup>
     <PackageReference Include="AWSSDK.Core" Version="3.7.303" />
     <PackageReference Include="AWSSDK.S3" Version="3.7.307.1" />
+    <PackageReference Include="ClosedXML" Version="0.104.2" />
     <PackageReference Include="FirebaseAdmin" Version="2.4.0" />
     <PackageReference Include="Google.Apis.Auth" Version="1.73.0" />
     <PackageReference Include="Google.Apis.Core" Version="1.73.0" />

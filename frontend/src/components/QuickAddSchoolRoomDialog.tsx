@@ -152,7 +152,21 @@ type ClassRoomPickerProps = {
   triggerClassName?: string;
 };
 
-/** Room dropdown for class homeroom; offers inline create when the org has no rooms yet. */
+/** Keep the list open, and still let each box in the form be clicked. */
+function keepFooterOpen(event: React.PointerEvent) {
+  event.stopPropagation();
+  const target = event.target as HTMLElement;
+  const field = target.closest("input, textarea, select");
+  if (field instanceof HTMLSelectElement) return;
+  if (field instanceof HTMLElement) {
+    event.preventDefault();
+    field.focus();
+    return;
+  }
+  if (!target.closest("button")) event.preventDefault();
+}
+
+/** Room dropdown for class homeroom. The last row adds a room without leaving the list. */
 export function ClassRoomPicker({
   roomId,
   onRoomChange,
@@ -165,72 +179,137 @@ export function ClassRoomPicker({
   onRoomListRefresh,
   triggerClassName,
 }: ClassRoomPickerProps) {
-  const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const { toast } = useToast();
+  const [open, setOpen] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [name, setName] = useState("");
+  const [capacity, setCapacity] = useState(defaultCapacity);
 
-  const handleCreated = async (room: { id: string; name: string }) => {
-    await onRoomListRefresh();
-    onRoomChange(room.id);
+  const startAdd = () => {
+    setName("");
+    setCapacity(defaultCapacity);
+    setAdding(true);
   };
 
-  if (roomOptions.length === 0) {
-    return (
-      <>
-        <div className="rounded-lg border border-dashed bg-muted/30 p-4 space-y-3">
-          <p className="text-sm text-muted-foreground">No rooms yet. Add one in Settings → References → School rooms.</p>
-          <Button type="button" variant="secondary" size="sm" onClick={() => setQuickAddOpen(true)}>
-            <Plus className="h-4 w-4 mr-2" />
-            Add room
-          </Button>
-        </div>
-        <QuickAddSchoolRoomDialog
-          open={quickAddOpen}
-          onOpenChange={setQuickAddOpen}
-          onCreated={(room) => void handleCreated(room)}
-          defaultCapacity={defaultCapacity}
-        />
-      </>
-    );
-  }
+  const handleSave = async () => {
+    const trimmed = name.trim();
+    if (!trimmed) {
+      toast({ title: "Room name is required", variant: "destructive" });
+      return;
+    }
+    setSaving(true);
+    try {
+      const saved = await schoolRoomApi.save({
+        name: trimmed,
+        capacity: capacity > 0 ? capacity : defaultCapacity,
+        isActive: true,
+      });
+      await onRoomListRefresh();
+      onRoomChange(saved.id);
+      toast({ title: "Room added", description: trimmed });
+      setAdding(false);
+      setOpen(false);
+    } catch (err) {
+      toast({
+        title: saveRoomErrorMessage(err, "Could not save room"),
+        variant: "destructive",
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
-    <>
-      <div className="flex items-start gap-2">
-        <Select
-          value={selectValue(roomId)}
-          onValueChange={(value) => onRoomChange(value === "none" ? "" : value)}
+    <Select
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) setAdding(false);
+      }}
+      value={selectValue(roomId)}
+      onValueChange={(value) => onRoomChange(value === "none" ? "" : value)}
+    >
+      <SelectTrigger className={triggerClassName ?? "w-full min-w-0"}>
+        <SelectValue placeholder="Select room" />
+      </SelectTrigger>
+      <SelectContent className="max-h-80">
+        <SelectItem value="none">Not set</SelectItem>
+        {roomOptions.length === 0 ? (
+          <div className="px-2 py-1.5 text-sm text-muted-foreground">No rooms yet</div>
+        ) : (
+          roomOptions.map((room) => {
+            const taken = homeroomOwner?.(room.id, exceptClassId, academicYear);
+            return (
+              <SelectItem key={room.id} value={room.id} disabled={!!taken}>
+                {taken ? `${room.name} (assigned to ${taken.name})` : room.name}
+              </SelectItem>
+            );
+          })
+        )}
+        <div
+          className="sticky bottom-0 border-t border-border bg-popover p-2"
+          onPointerDown={keepFooterOpen}
+          onPointerUp={(event) => event.stopPropagation()}
         >
-          <SelectTrigger className={triggerClassName ?? "w-full min-w-0 flex-1"}>
-            <SelectValue placeholder="Select room" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="none">Not set</SelectItem>
-            {roomOptions.map((room) => {
-              const taken = homeroomOwner?.(room.id, exceptClassId, academicYear);
-              return (
-                <SelectItem key={room.id} value={room.id} disabled={!!taken}>
-                  {taken ? `${room.name} (assigned to ${taken.name})` : room.name}
-                </SelectItem>
-              );
-            })}
-          </SelectContent>
-        </Select>
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          className="shrink-0"
-          title="Add another room"
-          onClick={() => setQuickAddOpen(true)}
-        >
-          <Plus className="h-4 w-4" />
-        </Button>
-      </div>
-      <QuickAddSchoolRoomDialog
-        open={quickAddOpen}
-        onOpenChange={setQuickAddOpen}
-        onCreated={(room) => void handleCreated(room)}
-        defaultCapacity={defaultCapacity}
-      />
-    </>
+          {adding ? (
+            <div className="space-y-2">
+              <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Add room</p>
+              <Input
+                className="h-8 text-sm"
+                placeholder="Room name"
+                value={name}
+                autoFocus
+                disabled={saving}
+                onChange={(e) => setName(e.target.value)}
+                onKeyDown={(e) => {
+                  e.stopPropagation();
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    void handleSave();
+                  }
+                }}
+              />
+              <Input
+                className="h-8 text-sm"
+                type="number"
+                min={1}
+                placeholder="Capacity"
+                value={capacity}
+                disabled={saving}
+                onChange={(e) => setCapacity(parseInt(e.target.value, 10) || 0)}
+                onKeyDown={(e) => e.stopPropagation()}
+              />
+              <div className="flex gap-1.5">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="h-8 flex-1"
+                  disabled={saving}
+                  onClick={() => setAdding(false)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  className="h-8 flex-1"
+                  disabled={saving || !name.trim()}
+                  onClick={() => void handleSave()}
+                >
+                  {saving ? "Saving…" : "Save"}
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <Button type="button" variant="ghost" size="sm" className="h-8 w-full justify-start" onClick={startAdd}>
+              <Plus className="h-4 w-4 mr-2" />
+              Add room
+            </Button>
+          )}
+        </div>
+      </SelectContent>
+    </Select>
   );
 }

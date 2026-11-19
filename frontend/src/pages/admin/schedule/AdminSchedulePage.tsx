@@ -770,7 +770,7 @@ export default function AdminSchedulePage() {
                 <div className="py-8 text-center text-sm text-muted-foreground space-y-2">
                   <p>Bell schedule not configured for this grade.</p>
                   <Button variant="outline" size="sm" asChild>
-                    <a href="/admin/bell-schedule">Configure Bell Schedule</a>
+                    <a href="/admin/bell-schedule">Set period times</a>
                   </Button>
                 </div>
               ) : (

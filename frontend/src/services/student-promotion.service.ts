@@ -47,6 +47,7 @@ class StudentPromotionService {
     organizationId?: string;
     studentId?: string;
     academicYear?: string;
+    listAllYears?: boolean;
   }): Promise<StudentPromotion[]> {
     const response = await apiClient.post<ActionRes<StudentPromotion[]>>(
       `${this.endpoint}/SelectPromotions`,
@@ -56,6 +57,7 @@ class StudentPromotionService {
           email: staffService.getSessionEmail(),
           studentid: filters?.studentId || "",
           academicyear: filters?.academicYear || "",
+          listallyears: filters?.listAllYears === true,
           id: "",
           grade: "",
           classid: "",
