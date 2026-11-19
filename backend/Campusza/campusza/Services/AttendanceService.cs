@@ -40,7 +40,15 @@ namespace Campusza.Services.Campusza
             using (IDb db = await dbprovider.GetDb())
             {
                 await db.Connect();
-                result = await this.SelectTransaction(db, req);
+                // Roster mode is single-day (marks + unmarked people). Date-range queries
+                // (e.g. this week's bars) must use SelectTransaction even when academic year is set.
+                var isDateRange = req.fromdate.HasValue
+                    && req.todate.HasValue
+                    && req.fromdate.Value.Date != req.todate.Value.Date;
+                if (!string.IsNullOrWhiteSpace(req.academicyear) && !isDateRange)
+                    result = await SelectRosterForAcademicYear(db, req);
+                else
+                    result = await this.SelectTransaction(db, req);
             }
             return result;
         }
@@ -128,6 +136,242 @@ namespace Campusza.Services.Campusza
             return result;
         }
 
+        /// <summary>
+        /// When academic year is sent, return people for that year (current student enrollments, or staff linked to classes)
+        /// with that day's attendance mark when one exists. Saved marks alone cannot list unmarked people.
+        /// </summary>
+        private async Task<List<Attendance>> SelectRosterForAcademicYear(IDb db, AttendanceSelectReq req)
+        {
+            var orgId = req.organizationid?.Trim() ?? "";
+            if (string.IsNullOrWhiteSpace(orgId) && requeststate.usercontext?.organisationid > 0)
+                orgId = requeststate.usercontext.organisationid.ToString(CultureInfo.InvariantCulture);
+            if (string.IsNullOrWhiteSpace(orgId))
+                throw new AppException(AppException.ErrorCodes.BadRequest, "Organization ID is required.");
+
+            var yearInput = req.academicyear.Trim();
+            var (yearId, yearName, yearCode) = await ResolveAcademicYearKeys(db, orgId, yearInput);
+            var attendanceDate = (req.fromdate ?? req.todate ?? DateTime.Today).Date;
+            var type = (req.type ?? "").Trim().ToLowerInvariant();
+            if (type == "staff")
+                return await SelectStaffRoster(db, orgId, attendanceDate, yearId, yearName, yearCode, yearInput);
+            return await SelectStudentRoster(db, orgId, attendanceDate, yearId, yearName, yearCode, yearInput, req.classid);
+        }
+
+        private async Task<(string id, string name, string code)> ResolveAcademicYearKeys(IDb db, string orgId, string input)
+        {
+            const string query = @"
+                SELECT id::text AS id, COALESCE(name, '') AS name, COALESCE(code, '') AS code
+                FROM reference_values
+                WHERE (organization_id = @organization_id OR organization_id IS NULL)
+                  AND category = 'academic_year'
+                  AND is_active = true
+                  AND (
+                    id::text = @input
+                    OR LOWER(TRIM(name)) = LOWER(TRIM(@input))
+                    OR LOWER(TRIM(COALESCE(code, ''))) = LOWER(TRIM(@input))
+                  )
+                ORDER BY CASE WHEN organization_id = @organization_id THEN 0 ELSE 1 END
+                LIMIT 1";
+            DbCommand cmd = db.GetCommand(query);
+            db.AddParameter(cmd, "organization_id", DbTypes.Types.String).Value = orgId;
+            db.AddParameter(cmd, "input", DbTypes.Types.String).Value = input;
+            using DbDataReader reader = await db.Execute(cmd);
+            if (await reader.ReadAsync())
+            {
+                return (
+                    reader["id"]?.ToString() ?? input,
+                    reader["name"]?.ToString() ?? "",
+                    reader["code"]?.ToString() ?? "");
+            }
+            return (input, input, "");
+        }
+
+        private static void BindYearKeys(IDb db, DbCommand command, string yearId, string yearName, string yearCode, string yearInput)
+        {
+            db.AddParameter(command, "year_id", DbTypes.Types.String).Value = yearId ?? "";
+            db.AddParameter(command, "year_name", DbTypes.Types.String).Value = yearName ?? "";
+            db.AddParameter(command, "year_code", DbTypes.Types.String).Value = yearCode ?? "";
+            db.AddParameter(command, "year_input", DbTypes.Types.String).Value = yearInput ?? "";
+        }
+
+        private static string YearMatchSql(string column) => $@"
+            (
+                {column} = @year_id
+                OR {column} = @year_name
+                OR ({column} = @year_code AND @year_code <> '')
+                OR {column} = @year_input
+                OR LOWER(TRIM({column})) = LOWER(TRIM(@year_name))
+                OR LOWER(TRIM({column})) = LOWER(TRIM(@year_input))
+            )";
+
+        private async Task<List<Attendance>> SelectStudentRoster(
+            IDb db,
+            string orgId,
+            DateTime attendanceDate,
+            string yearId,
+            string yearName,
+            string yearCode,
+            string yearInput,
+            string? classId)
+        {
+            var result = new List<Attendance>();
+            var query = $@"
+                SELECT DISTINCT ON (e.student_id)
+                    COALESCE(a.id, '') AS id,
+                    e.student_id,
+                    COALESCE(NULLIF(s.full_name, ''), TRIM(CONCAT(COALESCE(s.first_name, ''), ' ', COALESCE(s.last_name, '')))) AS student_name,
+                    COALESCE(NULLIF(cl.id, ''), e.class_id) AS class_id,
+                    COALESCE(NULLIF(cl.name, ''), e.class_name) AS class_name,
+                    COALESCE(e.roll_number, 0) AS roll_number,
+                    COALESCE(a.status, '') AS status,
+                    COALESCE(a.check_in_time::text, '') AS check_in_time,
+                    COALESCE(a.check_out_time::text, '') AS check_out_time,
+                    COALESCE(a.remarks, '') AS remarks,
+                    COALESCE(a.marked_by, '') AS marked_by,
+                    a.marked_at
+                FROM student_enrollments e
+                INNER JOIN students s ON s.id = e.student_id AND s.organization_id = e.organization_id
+                LEFT JOIN classes cl ON cl.id = e.class_id AND cl.organization_id = e.organization_id AND cl.is_active = true
+                LEFT JOIN attendance a ON a.organization_id = e.organization_id
+                    AND a.isactive = true
+                    AND a.type = 'student'
+                    AND a.student_id = e.student_id
+                    AND a.date = @attendance_date
+                WHERE e.organization_id = @organization_id
+                  AND e.is_active = true
+                  AND e.is_current = true
+                  AND LOWER(COALESCE(s.status, '')) NOT IN ('inactive', 'transferred', 'graduated')
+                  AND {YearMatchSql("e.academic_year")}
+            ";
+            if (!string.IsNullOrWhiteSpace(classId))
+                query += " AND e.class_id = @class_id";
+            query += " ORDER BY e.student_id, a.id DESC NULLS LAST";
+
+            DbCommand command = db.GetCommand(query);
+            db.AddParameter(command, "organization_id", DbTypes.Types.String).Value = orgId;
+            db.AddParameter(command, "attendance_date", DbTypes.Types.Date).Value = attendanceDate;
+            BindYearKeys(db, command, yearId, yearName, yearCode, yearInput);
+            if (!string.IsNullOrWhiteSpace(classId))
+                db.AddParameter(command, "class_id", DbTypes.Types.String).Value = classId.Trim();
+
+            using DbDataReader reader = await db.Execute(command);
+            while (await reader.ReadAsync())
+            {
+                result.Add(new Attendance
+                {
+                    id = reader["id"]?.ToString() ?? "",
+                    type = "student",
+                    date = attendanceDate,
+                    classid = reader["class_id"]?.ToString() ?? "",
+                    classname = reader["class_name"]?.ToString() ?? "",
+                    studentid = reader["student_id"]?.ToString() ?? "",
+                    studentname = reader["student_name"]?.ToString() ?? "",
+                    status = reader["status"]?.ToString() ?? "",
+                    checkintime = reader["check_in_time"]?.ToString() ?? "",
+                    checkouttime = reader["check_out_time"]?.ToString() ?? "",
+                    remarks = reader["remarks"]?.ToString() ?? "",
+                    markedby = reader["marked_by"]?.ToString() ?? "",
+                    markedat = reader["marked_at"] == DBNull.Value ? null : Convert.ToDateTime(reader["marked_at"]),
+                    rollnumber = reader["roll_number"] == DBNull.Value ? 0 : Convert.ToInt32(reader["roll_number"]),
+                    organizationid = orgId,
+                    isactive = true,
+                });
+            }
+            result.Sort((a, b) =>
+            {
+                var byClass = string.Compare(a.classname, b.classname, StringComparison.OrdinalIgnoreCase);
+                if (byClass != 0) return byClass;
+                var byRoll = a.rollnumber.CompareTo(b.rollnumber);
+                if (byRoll != 0) return byRoll;
+                return string.Compare(a.studentname, b.studentname, StringComparison.OrdinalIgnoreCase);
+            });
+            return result;
+        }
+
+        private async Task<List<Attendance>> SelectStaffRoster(
+            IDb db,
+            string orgId,
+            DateTime attendanceDate,
+            string yearId,
+            string yearName,
+            string yearCode,
+            string yearInput)
+        {
+            var result = new List<Attendance>();
+            var yearMatch = YearMatchSql("c.academic_year");
+            var query = $@"
+                WITH year_staff AS (
+                    SELECT DISTINCT staff_id FROM (
+                        SELECT NULLIF(TRIM(c.class_teacher_id), '') AS staff_id
+                        FROM classes c
+                        WHERE c.organization_id = @organization_id AND c.is_active = true AND {yearMatch}
+                        UNION
+                        SELECT NULLIF(TRIM(c.assistant_mentor_id), '')
+                        FROM classes c
+                        WHERE c.organization_id = @organization_id AND c.is_active = true AND {yearMatch}
+                        UNION
+                        SELECT NULLIF(TRIM(COALESCE(elem->>'teacherId', elem->>'teacherid')), '')
+                        FROM classes c
+                        CROSS JOIN LATERAL jsonb_array_elements(
+                            CASE
+                                WHEN c.subjects IS NULL THEN '[]'::jsonb
+                                WHEN jsonb_typeof(c.subjects::jsonb) = 'array' THEN c.subjects::jsonb
+                                ELSE '[]'::jsonb
+                            END
+                        ) elem
+                        WHERE c.organization_id = @organization_id AND c.is_active = true AND {yearMatch}
+                    ) linked
+                    WHERE staff_id IS NOT NULL AND staff_id <> ''
+                )
+                SELECT DISTINCT ON (s.id)
+                    COALESCE(a.id, '') AS id,
+                    s.id AS staff_id,
+                    COALESCE(NULLIF(s.full_name, ''), TRIM(CONCAT(COALESCE(s.first_name, ''), ' ', COALESCE(s.last_name, '')))) AS staff_name,
+                    COALESCE(a.status, '') AS status,
+                    COALESCE(a.check_in_time::text, '') AS check_in_time,
+                    COALESCE(a.check_out_time::text, '') AS check_out_time,
+                    COALESCE(a.remarks, '') AS remarks,
+                    COALESCE(a.marked_by, '') AS marked_by,
+                    a.marked_at
+                FROM year_staff ys
+                INNER JOIN staff s ON s.id = ys.staff_id AND s.organization_id = @organization_id AND s.is_active = true
+                LEFT JOIN attendance a ON a.organization_id = s.organization_id
+                    AND a.isactive = true
+                    AND a.type = 'staff'
+                    AND a.staff_id = s.id
+                    AND a.date = @attendance_date
+                WHERE LOWER(COALESCE(s.status, '')) <> 'inactive'
+                ORDER BY s.id, a.id DESC NULLS LAST";
+
+            DbCommand command = db.GetCommand(query);
+            db.AddParameter(command, "organization_id", DbTypes.Types.String).Value = orgId;
+            db.AddParameter(command, "attendance_date", DbTypes.Types.Date).Value = attendanceDate;
+            BindYearKeys(db, command, yearId, yearName, yearCode, yearInput);
+
+            using DbDataReader reader = await db.Execute(command);
+            while (await reader.ReadAsync())
+            {
+                result.Add(new Attendance
+                {
+                    id = reader["id"]?.ToString() ?? "",
+                    type = "staff",
+                    date = attendanceDate,
+                    staffid = reader["staff_id"]?.ToString() ?? "",
+                    staffname = reader["staff_name"]?.ToString() ?? "",
+                    status = reader["status"]?.ToString() ?? "",
+                    checkintime = reader["check_in_time"]?.ToString() ?? "",
+                    checkouttime = reader["check_out_time"]?.ToString() ?? "",
+                    remarks = reader["remarks"]?.ToString() ?? "",
+                    markedby = reader["marked_by"]?.ToString() ?? "",
+                    markedat = reader["marked_at"] == DBNull.Value ? null : Convert.ToDateTime(reader["marked_at"]),
+                    organizationid = orgId,
+                    isactive = true,
+                });
+            }
+            result.Sort((a, b) => string.Compare(a.staffname, b.staffname, StringComparison.OrdinalIgnoreCase));
+            return result;
+        }
+
         public async Task<Attendance> Save(Attendance attendance)
         {
             using (IDb db = await dbprovider.GetDb())
@@ -184,18 +428,19 @@ namespace Campusza.Services.Campusza
                 INSERT INTO attendance (
                     id, type, date, class_id, class_name, student_id, student_name, staff_id, staff_name,
                     status, check_in_time, check_out_time, remarks, marked_by, marked_at,
-                    organization_id, isactive, created_at, updated_at
+                    organization_id, academic_year, isactive, created_at, updated_at
                 )
                 VALUES (
                     @id, @type, @date, @class_id, @class_name, @student_id, @student_name, @staff_id, @staff_name,
                     @status, @check_in_time, @check_out_time, @remarks, @marked_by, @marked_at,
-                    @organization_id, @isactive, @created_at, @updated_at
+                    @organization_id, @academic_year, @isactive, @created_at, @updated_at
                 )
                 RETURNING id;
             ";
 
             if (string.IsNullOrWhiteSpace(attendance.organizationid))
                 throw new AppException(AppException.ErrorCodes.BadRequest, "Organization ID is required.");
+            attendance.academicyear = AcademicYearScope.Require(attendance.academicyear);
 
             DateTime now = DateTime.UtcNow;
             attendance.id = string.IsNullOrWhiteSpace(attendance.id) ? Guid.NewGuid().ToString() : attendance.id;
@@ -226,6 +471,7 @@ namespace Campusza.Services.Campusza
             db.AddParameter(command, "marked_by", DbTypes.Types.String).Value = attendance.markedby ?? "";
             db.AddParameter(command, "marked_at", DbTypes.Types.DateTime).Value = attendance.markedat ?? now;
             db.AddParameter(command, "organization_id", DbTypes.Types.String).Value = attendance.organizationid ?? "";
+            db.AddParameter(command, "academic_year", DbTypes.Types.String).Value = attendance.academicyear ?? "";
             db.AddParameter(command, "isactive", DbTypes.Types.Boolean).Value = attendance.isactive;
             db.AddParameter(command, "created_at", DbTypes.Types.DateTime).Value = attendance.createdat ?? now;
             db.AddParameter(command, "updated_at", DbTypes.Types.DateTime).Value = attendance.updatedat ?? now;
@@ -237,6 +483,7 @@ namespace Campusza.Services.Campusza
                     attendance.id = reader["id"]?.ToString() ?? "";
                 }
             }
+            await RefreshAttendanceTotal(db, attendance.organizationid, attendance.studentid);
         }
 
         public async Task<Attendance> Update(Attendance attendance)
@@ -259,7 +506,9 @@ namespace Campusza.Services.Campusza
                     student_id = @student_id, student_name = @student_name, staff_id = @staff_id, staff_name = @staff_name,
                     status = @status, check_in_time = @check_in_time, check_out_time = @check_out_time, remarks = @remarks,
                     marked_by = @marked_by, marked_at = @marked_at,
-                    organization_id = @organization_id, isactive = @isactive, updated_at = @updated_at
+                    organization_id = @organization_id,
+                    academic_year = CASE WHEN @academic_year = '' THEN academic_year ELSE @academic_year END,
+                    isactive = @isactive, updated_at = @updated_at
                 WHERE id = @id
             ";
 
@@ -288,12 +537,14 @@ namespace Campusza.Services.Campusza
             db.AddParameter(command, "marked_by", DbTypes.Types.String).Value = attendance.markedby ?? "";
             db.AddParameter(command, "marked_at", DbTypes.Types.DateTime).Value = attendance.markedat ?? now;
             db.AddParameter(command, "organization_id", DbTypes.Types.String).Value = attendance.organizationid ?? "";
+            db.AddParameter(command, "academic_year", DbTypes.Types.String).Value = attendance.academicyear ?? "";
             db.AddParameter(command, "isactive", DbTypes.Types.Boolean).Value = attendance.isactive;
             db.AddParameter(command, "updated_at", DbTypes.Types.DateTime).Value = attendance.updatedat ?? now;
 
             if (await db.ExecuteNonQuery(command) > 0)
             {
                 result = true;
+                await RefreshAttendanceTotal(db, attendance.organizationid, attendance.studentid);
             }
             return result;
         }
@@ -319,6 +570,19 @@ namespace Campusza.Services.Campusza
                 WHERE id = @id
             ";
             
+            var lookup = db.GetCommand("SELECT organization_id, student_id FROM attendance WHERE id = @id");
+            db.AddParameter(lookup, "id", DbTypes.Types.String).Value = req.id ?? "";
+            string orgId = "";
+            string studentId = "";
+            using (var reader = await db.Execute(lookup))
+            {
+                if (await reader.ReadAsync())
+                {
+                    orgId = reader["organization_id"] == DBNull.Value ? "" : reader["organization_id"]?.ToString() ?? "";
+                    studentId = reader["student_id"] == DBNull.Value ? "" : reader["student_id"]?.ToString() ?? "";
+                }
+            }
+
             var command = db.GetCommand(query);
             db.AddParameter(command, "id", DbTypes.Types.String).Value = req.id ?? "";
             db.AddParameter(command, "updated_at", DbTypes.Types.DateTime).Value = DateTime.UtcNow;
@@ -326,8 +590,30 @@ namespace Campusza.Services.Campusza
             if (await db.ExecuteNonQuery(command) > 0)
             {
                 result = true;
+                await RefreshAttendanceTotal(db, orgId, studentId);
             }
             return result;
+        }
+
+        private async Task RefreshAttendanceTotal(IDb db, string orgId, string studentId)
+        {
+            if (string.IsNullOrWhiteSpace(orgId) || string.IsNullOrWhiteSpace(studentId)) return;
+            var command = db.GetCommand(@"
+                INSERT INTO student_attendance_totals (organization_id, student_id, marked_count, present_count, updated_at)
+                SELECT @organization_id, @student_id,
+                       COUNT(*),
+                       COUNT(*) FILTER (WHERE LOWER(COALESCE(status, '')) IN ('present', 'late')),
+                       @updated_at
+                FROM attendance
+                WHERE organization_id = @organization_id AND student_id = @student_id AND isactive = true
+                ON CONFLICT (organization_id, student_id) DO UPDATE
+                SET marked_count = EXCLUDED.marked_count,
+                    present_count = EXCLUDED.present_count,
+                    updated_at = EXCLUDED.updated_at");
+            db.AddParameter(command, "organization_id", DbTypes.Types.String).Value = orgId;
+            db.AddParameter(command, "student_id", DbTypes.Types.String).Value = studentId;
+            db.AddParameter(command, "updated_at", DbTypes.Types.DateTime).Value = DateTime.UtcNow;
+            await db.ExecuteNonQuery(command);
         }
 
         private object ParseTimeOrNull(string time)
@@ -596,6 +882,7 @@ namespace Campusza.Services.Campusza
                         studentname = studentName,
                         status = NormalizeAttendanceStatus(item.status),
                         organizationid = orgId,
+                        academicyear = AcademicYearScope.Require(req.academicyear, classInfo?.academicyear),
                         isactive = true,
                     };
 
@@ -617,6 +904,7 @@ namespace Campusza.Services.Campusza
                         await UpdateTransaction(db, attendance);
                     else
                         await InsertTransaction(db, attendance);
+                    await RefreshAttendanceTotal(db, orgId, studentPk);
                 }
             }
 
