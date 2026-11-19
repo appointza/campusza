@@ -45,7 +45,6 @@ import {
   categoryHasValues,
   countByCategory,
   getOnboardingStatus,
-  onboardingCategoryLabel,
   toReferenceCode,
   type OnboardingCategorySpec,
 } from "@/models/onboarding.model";
