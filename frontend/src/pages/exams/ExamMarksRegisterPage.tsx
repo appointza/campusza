@@ -140,6 +140,21 @@ export function ExamMarksRegisterPage({ role }: Props) {
 
   const saveDraft = async () => {
     if (!seriesId || !classId || dirtyCells.length === 0) return;
+    if (register) {
+      for (const cell of dirtyCells) {
+        if (cell.marksObtained == null) continue;
+        const session = register.sessions.find((s) => s.sessionid === cell.sessionId);
+        const max = Number(session?.maxmarks ?? 0);
+        if (max > 0 && cell.marksObtained > max) {
+          toast({
+            title: "Marks too high",
+            description: `${session?.subjectname || "Subject"}: entered marks cannot be more than ${max}.`,
+            variant: "destructive",
+          });
+          return;
+        }
+      }
+    }
     setSaveState("Saving…");
     try {
       await examService.saveMarkRegister(seriesId, classId, dirtyCells);
