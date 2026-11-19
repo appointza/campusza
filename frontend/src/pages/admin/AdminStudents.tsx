@@ -295,21 +295,23 @@ const AdminStudents = () => {
     [referenceValues]
   );
 
-  const classesForFilterYear = useMemo(() => {
-    if (!selectedYearId) return classOptions;
-    return institutionClasses.filter((c) => academicYearsMatch(c.academicYear, selectedYearId, referenceValues));
-  }, [institutionClasses, selectedYearId, referenceValues]);
-
   const institutionClasses = useMemo(
     () => classesForInstitution(classOptions, isCollege),
     [classOptions, isCollege],
   );
 
+  const classesForFilterYear = useMemo(() => {
+    if (!selectedYearId) return institutionClasses;
+    const matched = institutionClasses.filter((c) => academicYearsMatch(c.academicYear, selectedYearId, referenceValues));
+    return isCollege && matched.length === 0 ? institutionClasses : matched;
+  }, [institutionClasses, isCollege, selectedYearId, referenceValues]);
+
   const addFormClassOptions = useMemo(() => {
     const year = addFormData.currentAcademicYear;
-    if (!year) return [];
-    return institutionClasses.filter((c) => academicYearsMatch(c.academicYear, year, referenceValues));
-  }, [institutionClasses, addFormData.currentAcademicYear, referenceValues]);
+    if (!year) return isCollege ? institutionClasses : [];
+    const matched = institutionClasses.filter((c) => academicYearsMatch(c.academicYear, year, referenceValues));
+    return isCollege && matched.length === 0 ? institutionClasses : matched;
+  }, [institutionClasses, isCollege, addFormData.currentAcademicYear, referenceValues]);
 
   useEffect(() => {
     if (filterClassId === "all") return;
@@ -614,7 +616,7 @@ const AdminStudents = () => {
                   </div>
                 </div>
                 <div className="space-y-2">
-                    <Label htmlFor="classId">Class *</Label>
+                    <Label htmlFor="classId">{isCollege ? "Programme, batch and section *" : "Class *"}</Label>
                   <Select
                     value={addFormData.classId || ""}
                     onValueChange={(value) => setAddFormData({ ...addFormData, classId: value })}
@@ -623,7 +625,9 @@ const AdminStudents = () => {
                     <SelectTrigger className={cn(addAttempted && !addFormData.classId && "border-destructive")}>
                       <SelectValue
                         placeholder={
-                          addFormData.currentAcademicYear
+                          isCollege
+                            ? "Select a section, such as BSC-CS · 2026-29 · Sem 1 · A"
+                            : addFormData.currentAcademicYear
                             ? "Select class for this year"
                             : "Select academic year first"
                         }
@@ -636,7 +640,7 @@ const AdminStudents = () => {
                         </SelectItem>
                       ) : addFormClassOptions.length === 0 ? (
                         <SelectItem value="no-classes" disabled>
-                          No classes for this academic year
+                          {isCollege ? "Create a programme and section first" : "No classes for this academic year"}
                         </SelectItem>
                       ) : (
                         addFormClassOptions.map((cls) => {
@@ -644,7 +648,7 @@ const AdminStudents = () => {
                           return (
                             <SelectItem key={cls.id} value={cls.id}>
                               {cls.name}
-                              {yearLabel !== "—" ? ` (${yearLabel})` : ""}
+                              {!isCollege && yearLabel !== "—" ? ` (${yearLabel})` : ""}
                             </SelectItem>
                           );
                         })
@@ -733,10 +737,10 @@ const AdminStudents = () => {
                     disabled={!yearScopeReady || (!selectedYearId && classesForFilterYear.length === 0)}
                   >
                     <SelectTrigger className="w-full sm:w-[200px]">
-                      <SelectValue placeholder="Class" />
+                      <SelectValue placeholder={isCollege ? "Section" : "Class"} />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="all">All classes</SelectItem>
+                      <SelectItem value="all">{isCollege ? "All sections" : "All classes"}</SelectItem>
                       {classesForFilterYear.map((cls) => (
                         <SelectItem key={cls.id} value={cls.id}>
                           {cls.name}
@@ -760,7 +764,7 @@ const AdminStudents = () => {
                       <TableHead>Student ID</TableHead>
                       <TableHead>Name</TableHead>
                       <TableHead>Academic year</TableHead>
-                      <TableHead>Class</TableHead>
+                      <TableHead>{isCollege ? "Section" : "Class"}</TableHead>
                       <TableHead className="hidden lg:table-cell">Email</TableHead>
                       <TableHead className="hidden lg:table-cell">Phone</TableHead>
                       <TableHead className="hidden lg:table-cell">Status</TableHead>

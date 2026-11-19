@@ -1,7 +1,7 @@
 # Campusza — Business rules by screen
 
 > **Living document.** When you change a feature, workflow, or validation rule, update the matching section here in the same change.  
-> Last updated: 2026-11-18
+> Last updated: 2026-11-19
 
 ---
 
@@ -343,6 +343,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
   - **Edit** opens `/admin/students/{studentId}/{tab}` (bookmarkable tabs: `basic`, `academic`, `parents`, `address`, `medical`, `transport`, `fees`, `documents`, `history`). `/admin/students/{id}` redirects to `…/basic`. **Fees** and **Documents** have **no year/term picker** on edit — **all** ledger rows and document statuses load for that student (fees show year, term, class columns); **Add fee** / **From class template** use **current enrollment** only; **Mark paid** / **Record payment** on a row sets `paid_amount` (status auto: paid / partial / unpaid / overdue). **Documents:** active rules for the student’s current class/grade (all terms); per-student status **pending** / **issued** / **collected** / **not required**. **History** is read-only enrollments, transfers, promotions. **Back to students** returns to the list.
   - Enrollment is per academic year; history is not overwritten on promotion.
   - Add student requires first name, last name, sign-in mobile, date of birth, class, and academic year. Empty required fields are marked. Sign-in uses that mobile, not the parent phone. The signed-in person's email is never written into the student's email, phone, or parent email.
+  - A college student list always opens, even when there is no school grade. Add Student asks for the programme, batch, and section (for example BSC-CS · 2026-29 · Sem 1 · A).
   - Roster **class / year** column reflects the student’s **current enrollment**, resolved from the linked **class** record (not stale copied names on the enrollment row alone).
   - Single **roster** view with year/class filters (no Fees / promotion / transfer tabs on this page — use **`/admin/fees`**, **`/admin/promotion`**, and student **History** tab).
   - The list is **50 students at a time** for the sidebar academic year. Search by name, student number, or class runs on the server. **Previous** and **Next** move the page. The count is everyone who matches, including students on other pages. Address, medical notes, and photo stay on the open student.
@@ -728,6 +729,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 
 | Date | Area | Change |
 |------|------|--------|
+| 2026-11-19 | Students | A college student list opens with a programme, batch, and section picker. |
 | 2026-11-18 | Dates | Dates on setup, fees, homework, and attendance show as 1 Jul 2026. |
 | 2026-11-18 | Classes | The class list says it is loading the year instead of asking you to choose one. |
 | 2026-11-18 | Students | The missing-field message says sign-in mobile. |
