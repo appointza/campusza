@@ -466,11 +466,25 @@ const SignIn = () => {
                     <p className="text-sm text-muted-foreground text-center">
                       One login per student. Guardians use the same mobile and date of birth.
                     </p>
-                    <Button variant="hero" className="w-full h-12" onClick={() => goFamilyPortal("student")}>
-                      Student app
+                    <Button
+                      variant="hero"
+                      className="w-full h-auto min-h-12 flex-col items-stretch gap-0.5 py-3"
+                      onClick={() => goFamilyPortal("student")}
+                    >
+                      <span className="font-semibold">Student app</span>
+                      <span className="text-xs font-normal opacity-90">
+                        Your timetable, marks and fees
+                      </span>
                     </Button>
-                    <Button variant="secondary" className="w-full h-12" onClick={() => goFamilyPortal("parent")}>
-                      Parent (guardian) view
+                    <Button
+                      variant="secondary"
+                      className="w-full h-auto min-h-12 flex-col items-stretch gap-0.5 py-3"
+                      onClick={() => goFamilyPortal("parent")}
+                    >
+                      <span className="font-semibold">Guardian view</span>
+                      <span className="text-xs font-normal text-muted-foreground">
+                        What a parent sees
+                      </span>
                     </Button>
                   </div>
                 ) : familyPinStep ? (

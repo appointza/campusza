@@ -193,7 +193,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 ### `/signin`
 - **Who:** Public
 - **Purpose:** Login; session stored for API calls (`campusza_user` in localStorage).
-- **Rules:** A sign-in with no email or password returns "Email and password are required." A sign-in with no mobile or password returns "Mobile number and password are required." Staff tab: enter email — if the account still needs a password, the page shows **Set password** (emails a link on this screen; no separate forgot-password steps). After setting password via the email link, use **I set my password — sign in** to show the password field. Normal accounts see email + password and **Sign In**; **Forgot your password?** sends a reset link inline (same email API). Students: mobile + DOB tab. **Org wording:** college vs school copy comes from `campusza_institution_type` (set on `/register` and refreshed after staff login) so the first visit after college registration already says college, not school. **`users.isfactory = true`** marks a **platform super admin**; login response includes **`isfactory`** and the session stores it for future cross-org tooling (same admin UI as org admin today).
+- **Rules:** A sign-in with no email or password returns "Email and password are required." A sign-in with no mobile or password returns "Mobile number and password are required." Staff tab: enter email — if the account still needs a password, the page shows **Set password** (emails a link on this screen; no separate forgot-password steps). After setting password via the email link, use **I set my password — sign in** to show the password field. Normal accounts see email + password and **Sign In**; **Forgot your password?** sends a reset link inline (same email API). Students: mobile + DOB tab. **Org wording:** college vs school copy comes from `campusza_institution_type` (set on `/register` and refreshed after staff login) so the first visit after college registration already says college, not school. After family PIN is saved, the chooser explains **Student app** (timetable, marks and fees) vs **Guardian view** (what a parent sees). **`users.isfactory = true`** marks a **platform super admin**; login response includes **`isfactory`** and the session stores it for future cross-org tooling (same admin UI as org admin today).
 
 ### `/auth/forgot-password`
 - **Who:** Public
@@ -652,7 +652,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 
 ### `/signin` (Student & parent)
 - **Who:** Student and guardians (same credentials)
-- **Rules:** Mobile number + date of birth the first time. API: `User/LoginWithMobile`. If that sign-in still used the date of birth, or the password was temporary, the next screen asks for a 4 to 6 digit PIN, a password, or a text code. The date of birth is not accepted again after that. Text codes are not sent while messaging is off. After the new secret is saved, they open the student app or the parent view. **Staff** tab remains email + password.
+- **Rules:** Mobile number + date of birth the first time. API: `User/LoginWithMobile`. If that sign-in still used the date of birth, or the password was temporary, the next screen asks for a 4 to 6 digit PIN, a password, or a text code. The date of birth is not accepted again after that. Text codes are not sent while messaging is off. After the new secret is saved, they choose **Student app** (timetable, marks and fees) or **Guardian view** (what a parent sees). **Staff** tab remains email + password.
 
 ### `/student` (learning dashboard)
 - **Who:** Student (signed in with mobile + DOB)
@@ -787,6 +787,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 | 2026-11-19 | College wording | Shared terminology map: Faculty, Section, Semester, Guardian; signup review shows College; fees/import/sign-in/sections use it. |
 | 2026-11-19 | College wording | Finish org-type term map on fees, exams, marks, attendance, dashboard, student app, import, onboarding, sign-in after register. |
 | 2026-11-19 | Dates | Exam All sessions and other list dates use shared short formatter (21 Nov 2026). |
+| 2026-11-19 | Sign-in | After PIN: Student app vs Guardian view explained with short subtitles. |
 | 2026-11-19 | Admin exams | College series detail uses a Section picker and section wording instead of an empty Grade list. |
 | 2026-11-19 | Admin onboarding | College checklist uses programme/batch; reuse course code; Save programme spinner; stop grade-based redirect. |
 | 2026-11-19 | Admin students | Student save/import map semester check failures to a plain message; empty semester type is unset. |
