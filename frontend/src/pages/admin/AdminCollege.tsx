@@ -97,7 +97,13 @@ const AdminCollege = () => {
           <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
           <p className="text-sm text-muted-foreground">{subtitle}</p>
         </div>
-        {!ready ? <p className="text-sm text-muted-foreground">Loading…</p> : null}
+        {!ready ? (
+          <div className="space-y-3" aria-busy="true" aria-label="Loading programme">
+            <div className="h-8 w-56 animate-pulse rounded-md bg-muted" />
+            <div className="h-32 animate-pulse rounded-lg bg-muted" />
+            <div className="h-32 animate-pulse rounded-lg bg-muted" />
+          </div>
+        ) : null}
         {ready && !isCollege ? (
           <Card>
             <CardHeader>

@@ -1394,11 +1394,12 @@ const AdminSchedule = () => {
           {/* Timetable Tab — one compact grid per class */}
           <TabsContent value="timetable" className="space-y-4">
             {loading ? (
-              <Card>
-                <CardContent className="py-10 text-center text-sm text-muted-foreground" aria-live="polite">
-                  Loading…
-                </CardContent>
-              </Card>
+              <div className="grid gap-4 lg:grid-cols-2" aria-busy="true" aria-label="Loading timetable">
+                <div className="h-56 animate-pulse rounded-lg bg-muted" />
+                <div className="h-56 animate-pulse rounded-lg bg-muted" />
+                <div className="h-56 animate-pulse rounded-lg bg-muted" />
+                <div className="h-56 animate-pulse rounded-lg bg-muted" />
+              </div>
             ) : classOptionsDisplay.length === 0 ? (
               <Card>
                 <CardContent className="py-10 text-center text-sm text-muted-foreground">
@@ -1553,9 +1554,11 @@ const AdminSchedule = () => {
                 </div>
 
                 {loading ? (
-                  <p className="text-sm text-muted-foreground text-center py-8" aria-live="polite">
-                    Loading…
-                  </p>
+                  <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3" aria-busy="true" aria-label="Loading classes">
+                    <div className="h-40 animate-pulse rounded-lg bg-muted" />
+                    <div className="h-40 animate-pulse rounded-lg bg-muted" />
+                    <div className="h-40 animate-pulse rounded-lg bg-muted" />
+                  </div>
                 ) : filteredClasses.length === 0 ? (
                   <p className="text-sm text-muted-foreground text-center py-8">
                     {classOptionsDisplay.length === 0

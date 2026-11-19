@@ -403,7 +403,11 @@ export function ExamMarksRegisterPage({ role }: Props) {
           </CardHeader>
           <CardContent className="overflow-x-auto">
             {loading ? (
-              <p className="text-sm text-muted-foreground">Loading…</p>
+              <div className="space-y-3" aria-busy="true" aria-label="Loading register">
+                <div className="h-8 w-64 animate-pulse rounded-md bg-muted" />
+                <div className="h-40 animate-pulse rounded-lg bg-muted" />
+                <div className="h-40 animate-pulse rounded-lg bg-muted" />
+              </div>
             ) : !register || register.sessions.length === 0 ? (
               <p className="text-sm text-muted-foreground">
                 Select a series and {termsMap.classSingularLower} with exam sessions.

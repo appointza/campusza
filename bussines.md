@@ -805,6 +805,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 | 2026-11-19 | Exam planner | Prefill dates from saved sessions including Published; explain lock when published. |
 | 2026-11-19 | Fees payment | Record payment defaults date to today; amount placeholder is pending balance. |
 | 2026-11-19 | College wording | Shared terminology map: Faculty, Section, Semester, Guardian; signup review shows College; fees/import/sign-in/sections use it. |
+| 2026-11-19 | Loading | Admin boot, timetable, marks, seating, fees, and college programme show skeletons on first paint. |
 | 2026-11-19 | Onboarding | Finish/term save refreshes academic year context so Students sees the year without reload. |
 | 2026-11-19 | Exams | Single Publish exam dates action (schedule+publish); Marks uses Publish results. |
 | 2026-11-19 | Fees | Record payment example date uses today. |
