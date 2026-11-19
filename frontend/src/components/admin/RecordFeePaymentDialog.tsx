@@ -95,7 +95,18 @@ export function RecordFeePaymentDialog({
               <p className="font-medium">{summary?.studentName || "Student"}</p>
               <p className="text-muted-foreground">{summary?.title || "Fee"} · Balance {money(summary?.balance ?? 0)}</p>
             </div>
-            <div className="space-y-1"><Label>Amount</Label><Input value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="5000" /></div>
+            <div className="space-y-1">
+              <Label>Amount</Label>
+              <Input
+                value={amount}
+                onChange={(event) => setAmount(event.target.value)}
+                placeholder={
+                  summary?.balance != null && summary.balance > 0
+                    ? String(summary.balance)
+                    : "Amount pending"
+                }
+              />
+            </div>
             <div className="space-y-1">
               <Label>How paid</Label>
               <Select value={mode} onValueChange={setMode}>
