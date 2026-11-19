@@ -1,10 +1,12 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { rosterImportService, type RosterRow } from "@/services/roster-import.service";
 import { describeApiError } from "@/utils/api-error";
+import { collegeService, isCollegeInstitution } from "@/services/college.service";
+import { orgTerms } from "@/utils/org-terminology";
 
 type Kind = "student" | "staff";
 
@@ -48,6 +50,22 @@ function passwordFile(rows: RosterRow[]) {
 
 const AdminImport = () => {
   const { toast } = useToast();
+  const [isCollege, setIsCollege] = useState(false);
+  const terms = orgTerms(isCollege);
+
+  useEffect(() => {
+    let cancelled = false;
+    collegeService
+      .institution()
+      .then((info) => {
+        if (!cancelled) setIsCollege(Boolean(info.iscollege) || isCollegeInstitution(info.institutiontype));
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const [kind, setKind] = useState<Kind>("student");
   const [busy, setBusy] = useState("");
   const [progress, setProgress] = useState(0);
@@ -127,7 +145,9 @@ const AdminImport = () => {
             <CardDescription>
               {kind === "staff"
                 ? "Columns: name, role, subjects, phone, email, joining date."
-                : "Columns: name, gender, date of birth (12-04-2010), class, section, roll no, admission no, parent name, sign-in mobile, parent email, address. Sign-in mobile is the same number as Add Student. A class like 1-A must already exist."}
+                : isCollege
+                  ? `Columns: name, gender, date of birth (12-04-2010), section (full name such as BSC-CS · 2026-29 · Sem 1 · A), or programme / batch / semester / section, roll no, admission no, guardian name, sign-in mobile, guardian email, address. Sign-in mobile is the same number as Add Student. ${terms.importClassHint}`
+                  : "Columns: name, gender, date of birth (12-04-2010), class, section, roll no, admission no, parent name, sign-in mobile, parent email, address. Sign-in mobile is the same number as Add Student. A class like 1-A must already exist."}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">

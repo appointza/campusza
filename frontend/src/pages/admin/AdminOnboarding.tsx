@@ -1114,7 +1114,7 @@ const AdminOnboarding = () => {
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="teacher">Teacher</SelectItem>
+                        <SelectItem value="teacher">{isCollege ? "Faculty" : "Teacher"}</SelectItem>
                         <SelectItem value="administrator">Administrator</SelectItem>
                         <SelectItem value="counselor">Counselor</SelectItem>
                         <SelectItem value="coach">Coach</SelectItem>

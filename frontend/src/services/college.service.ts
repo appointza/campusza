@@ -307,6 +307,16 @@ export function isCollegeInstitution(type: string | null | undefined): boolean {
   return value === "college" || value === "university";
 }
 
+/** Persist org type so sign-in and other cold pages can use college wording. */
+export function rememberCollegeInstitution(type: string | null | undefined, isCollegeFlag?: boolean): void {
+  try {
+    const resolved = (type ?? "").trim() || (isCollegeFlag ? "college" : "");
+    if (resolved) localStorage.setItem("campusza_institution_type", resolved.toLowerCase());
+  } catch {
+    /* ignore */
+  }
+}
+
 export function collegeErrorMessage(error: unknown, fallback: string): string {
   const data = (error as { response?: { data?: { message?: string } } })?.response?.data;
   if (data?.message) return data.message;

@@ -9,6 +9,8 @@ import { feeBillingService, type FeeDue } from "@/services/fee-billing.service";
 import type { Class } from "@/models/class.model";
 import { RecordFeePaymentDialog } from "@/components/admin/RecordFeePaymentDialog";
 import { formatShortDate } from "@/utils/date";
+import { collegeService, isCollegeInstitution } from "@/services/college.service";
+import { orgTerms } from "@/utils/org-terminology";
 
 const heads = [
   { id: "tuition", label: "Tuition" },
@@ -20,6 +22,8 @@ const heads = [
 
 export function FeeDesk({ classes, yearId }: { classes: Class[]; yearId: string }) {
   const { toast } = useToast();
+  const [isCollege, setIsCollege] = useState(false);
+  const terms = orgTerms(isCollege);
   const [classId, setClassId] = useState("");
   const [head, setHead] = useState("tuition");
   const [amount, setAmount] = useState("");
@@ -46,6 +50,19 @@ export function FeeDesk({ classes, yearId }: { classes: Class[]; yearId: string 
     const name = item.name && !/^\d+$/.test(item.name) ? item.name : "Class";
     return `${name}${section}`;
   };
+
+  useEffect(() => {
+    let cancelled = false;
+    collegeService
+      .institution()
+      .then((info) => {
+        if (!cancelled) setIsCollege(Boolean(info.iscollege) || isCollegeInstitution(info.institutiontype));
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!classId || !yearId) {
@@ -98,13 +115,13 @@ export function FeeDesk({ classes, yearId }: { classes: Class[]; yearId: string 
       <Card>
         <CardHeader>
           <CardTitle>Fee plan</CardTitle>
-          <CardDescription>Set the fee for a class. A missing class is not created here.</CardDescription>
+          <CardDescription>{terms.setFeeForClass}</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-3 md:grid-cols-3">
           <div className="space-y-1">
-            <Label>Class</Label>
+            <Label>{terms.classNoun}</Label>
             <Select value={classId} onValueChange={setClassId}>
-              <SelectTrigger><SelectValue placeholder="Choose a class" /></SelectTrigger>
+              <SelectTrigger><SelectValue placeholder={terms.chooseClass} /></SelectTrigger>
               <SelectContent>
                 {classes.map((item) => <SelectItem key={item.id} value={item.id}>{className(item)}</SelectItem>)}
               </SelectContent>
@@ -134,7 +151,7 @@ export function FeeDesk({ classes, yearId }: { classes: Class[]; yearId: string 
           <div className="space-y-1"><Label>Late fee</Label><Input value={lateFee} onChange={(event) => setLateFee(event.target.value)} placeholder="0" /></div>
           <div className="md:col-span-3 flex flex-wrap gap-2">
             <Button type="button" disabled={busy || !classId || !yearId} onClick={() => void savePlan()}>Save plan</Button>
-            <Button type="button" variant="outline" disabled={busy || !planId} onClick={() => void feeBillingService.assignPlan(planId).then((count) => toast({ title: "Plan assigned", description: `${count} fee rows added.` })).catch((error) => toast({ title: "Could not assign", description: error instanceof Error ? error.message : "", variant: "destructive" }))}>Assign to class</Button>
+            <Button type="button" variant="outline" disabled={busy || !planId} onClick={() => void feeBillingService.assignPlan(planId).then((count) => toast({ title: "Plan assigned", description: `${count} fee rows added.` })).catch((error) => toast({ title: "Could not assign", description: error instanceof Error ? error.message : "", variant: "destructive" }))}>Assign to {terms.classNoun.toLowerCase()}</Button>
           </div>
         </CardContent>
       </Card>
@@ -147,7 +164,7 @@ export function FeeDesk({ classes, yearId }: { classes: Class[]; yearId: string 
           <div className="space-y-1">
             <Label>Student</Label>
             <Select value={studentId} onValueChange={setStudentId}>
-              <SelectTrigger><SelectValue placeholder={classId ? "Choose a student" : "Choose a class first"} /></SelectTrigger>
+              <SelectTrigger><SelectValue placeholder={classId ? "Choose a student" : `${terms.chooseClass} first`} /></SelectTrigger>
               <SelectContent>
                 {students.map((student) => <SelectItem key={student.id} value={student.id}>{student.name}</SelectItem>)}
               </SelectContent>

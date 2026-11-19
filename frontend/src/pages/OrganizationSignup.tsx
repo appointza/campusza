@@ -341,7 +341,13 @@ const OrganizationSignup = () => {
                 </div>
                 <div>
                   <p className="text-muted-foreground">Type</p>
-                  <p className="font-medium capitalize">{formData.organizationType?.replace("-", " ") || "-"}</p>
+                  <p className="font-medium">
+                    {formData.organizationType === "college"
+                      ? "College"
+                      : formData.organizationType === "school"
+                        ? "School"
+                        : formData.organizationType?.replace("-", " ") || "-"}
+                  </p>
                 </div>
                 <div className="col-span-2">
                   <p className="text-muted-foreground">Address</p>

@@ -10,6 +10,8 @@ import { ArrowLeft, Eye, EyeOff } from "lucide-react";
 import logo from "@/assets/logo.jpg";
 import { userService } from "@/services/user.service";
 import { onboardingService } from "@/services/onboarding.service";
+import { collegeService, isCollegeInstitution } from "@/services/college.service";
+import { orgTerms, orgTermsFromStorage, rememberInstitutionType } from "@/utils/org-terminology";
 import { authenticationService } from "@/services/authentication.service";
 import {
   getSignInReturnPath,
@@ -69,6 +71,11 @@ const SignIn = () => {
   }, [email, loginMode]);
 
   const needsPasswordSetup = emailStatus === "setup_required";
+  const [terms, setTerms] = useState(orgTermsFromStorage);
+
+  useEffect(() => {
+    setTerms(orgTermsFromStorage());
+  }, []);
 
   const returnTo = getSignInReturnPath(
     (location.state as { from?: string } | null)?.from,
@@ -157,6 +164,14 @@ const SignIn = () => {
         });
         navigate(resolvePostLoginPath(session.role, returnTo));
         return;
+      }
+
+      try {
+        const info = await collegeService.institution();
+        rememberInstitutionType(info.institutiontype || (info.iscollege ? "college" : "school"));
+        setTerms(orgTerms(Boolean(info.iscollege) || isCollegeInstitution(info.institutiontype)));
+      } catch {
+        /* keep stored terms */
       }
 
       try {
@@ -294,7 +309,7 @@ const SignIn = () => {
               Welcome to <span className="text-primary">Campusza</span>
             </CardTitle>
             <CardDescription className="text-base">
-              Sign in to access your school management dashboard
+              {terms.managementDashboard}
             </CardDescription>
           </CardHeader>
 
@@ -309,17 +324,17 @@ const SignIn = () => {
             >
               <TabsList className="grid w-full grid-cols-2 mb-4">
                 <TabsTrigger value="staff">Staff</TabsTrigger>
-                <TabsTrigger value="family">Student &amp; parent</TabsTrigger>
+                <TabsTrigger value="family">{terms.studentAndParent}</TabsTrigger>
               </TabsList>
 
               <TabsContent value="staff" className="mt-0 space-y-4">
-                <p className="text-sm text-muted-foreground">Teachers: use the invite email your school sent you.</p>
+                <p className="text-sm text-muted-foreground">{terms.inviteHint}</p>
                 <div className="space-y-2">
                   <Label htmlFor="signin-email">Email</Label>
                   <Input
                     id="signin-email"
                     type="email"
-                    placeholder="you@school.edu"
+                    placeholder={terms.emailPlaceholder}
                     className="h-12"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}

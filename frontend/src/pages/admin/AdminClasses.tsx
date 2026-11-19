@@ -1179,7 +1179,7 @@ const AdminClasses = () => {
                       </div>
                       <div className="space-y-1.5 min-w-0 sm:col-span-2 lg:col-span-1">
                         <Label htmlFor={`${cls.id}-teacher`} className="text-xs">
-                          Teacher
+                          {isCollege ? "Faculty / Mentor" : "Teacher"}
                         </Label>
                         <Input
                           id={`${cls.id}-teacher`}
@@ -1217,6 +1217,7 @@ const AdminClasses = () => {
                           }
                         />
                       </div>
+                      {!isCollege ? (
                       <div className="space-y-1.5 min-w-0 sm:col-span-2">
                         <Label htmlFor={`${cls.id}-schedule`} className="text-xs">
                           Schedule
@@ -1229,6 +1230,7 @@ const AdminClasses = () => {
                           placeholder="Mon-Fri, 8:00 AM - 3:00 PM"
                         />
                       </div>
+                      ) : null}
                       <div className="space-y-1.5 min-w-0 sm:col-span-2 lg:col-span-1">
                         <Label className="text-xs">Class Mentor</Label>
                         <ClassStaffPicker
@@ -1283,7 +1285,7 @@ const AdminClasses = () => {
                         <dd className="font-medium truncate">{cls.subject || "All Subjects"}</dd>
                       </div>
                       <div className="min-w-0">
-                        <dt className="text-muted-foreground">Teacher</dt>
+                        <dt className="text-muted-foreground">{isCollege ? "Faculty / Mentor" : "Teacher"}</dt>
                         <dd className="font-medium truncate" title={displayPersonName(cls.teacher, "—")}>
                           {displayPersonName(cls.teacher, "—")}
                         </dd>
@@ -1292,12 +1294,14 @@ const AdminClasses = () => {
                         <dt className="text-muted-foreground">Room</dt>
                         <dd className="font-medium truncate">{displayRoom(cls.room)}</dd>
                       </div>
+                      {!isCollege ? (
                       <div className="min-w-0 col-span-2">
                         <dt className="text-muted-foreground">Schedule</dt>
                         <dd className="font-medium truncate" title={cls.schedule || "—"}>
                           {cls.schedule || "—"}
                         </dd>
                       </div>
+                      ) : null}
                       <div className="min-w-0">
                         <dt className="text-muted-foreground">Mentor</dt>
                         <dd className="font-medium truncate" title={displayPersonName(cls.mentorName, "No Mentor")}>
@@ -1413,7 +1417,7 @@ const AdminClasses = () => {
                             <p className="font-semibold">{selectedClass.subject || "All Subjects"}</p>
                           </div>
                           <div>
-                            <p className="text-sm text-muted-foreground">Teacher</p>
+                            <p className="text-sm text-muted-foreground">{isCollege ? "Faculty / Mentor" : "Teacher"}</p>
                             <p className="font-semibold">{displayPersonName(selectedClass.teacher, "—")}</p>
                           </div>
                           <div>
@@ -1424,10 +1428,12 @@ const AdminClasses = () => {
                             <p className="text-sm text-muted-foreground">Students</p>
                             <p className="font-semibold">{selectedClass.students}</p>
                           </div>
+                          {!isCollege ? (
                           <div>
                             <p className="text-sm text-muted-foreground">Schedule</p>
                             <p className="font-semibold">{selectedClass.schedule || "—"}</p>
                           </div>
+                          ) : null}
                           <div>
                             <p className="text-sm text-muted-foreground">Class Mentor</p>
                             <p className="font-semibold">

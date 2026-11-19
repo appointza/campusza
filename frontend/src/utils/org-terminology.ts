@@ -1,0 +1,101 @@
+import { isCollegeInstitution } from "@/services/college.service";
+
+const INSTITUTION_TYPE_KEY = "campusza_institution_type";
+
+export type OrgTerms = {
+  institution: "College" | "School";
+  institutionLower: "college" | "school";
+  teacher: string;
+  teachers: string;
+  classNoun: string;
+  classes: string;
+  grade: string;
+  grades: string;
+  parent: string;
+  parents: string;
+  studentAndParent: string;
+  managementDashboard: string;
+  emailPlaceholder: string;
+  inviteHint: string;
+  chooseClass: string;
+  setFeeForClass: string;
+  importClassHint: string;
+  guardianNameLabel: string;
+  mentorLabel: string;
+};
+
+const SCHOOL_TERMS: OrgTerms = {
+  institution: "School",
+  institutionLower: "school",
+  teacher: "Teacher",
+  teachers: "Teachers",
+  classNoun: "Class",
+  classes: "Classes",
+  grade: "Grade",
+  grades: "Grades",
+  parent: "Parent",
+  parents: "Parents",
+  studentAndParent: "Student & parent",
+  managementDashboard: "Sign in to access your school management dashboard",
+  emailPlaceholder: "you@school.edu",
+  inviteHint: "Teachers: use the invite email your school sent you.",
+  chooseClass: "Choose a class",
+  setFeeForClass: "Set the fee for a class. A missing class is not created here.",
+  importClassHint:
+    "A class like 1-A must already exist. Use class and section columns as in the template.",
+  guardianNameLabel: "Parent/Guardian Name",
+  mentorLabel: "Teacher",
+};
+
+const COLLEGE_TERMS: OrgTerms = {
+  institution: "College",
+  institutionLower: "college",
+  teacher: "Faculty",
+  teachers: "Faculty",
+  classNoun: "Section",
+  classes: "Sections",
+  grade: "Semester",
+  grades: "Semesters",
+  parent: "Guardian",
+  parents: "Guardians",
+  studentAndParent: "Student & guardian",
+  managementDashboard: "Sign in to access your college management dashboard",
+  emailPlaceholder: "you@college.edu",
+  inviteHint: "Faculty: use the invite email your college sent you.",
+  chooseClass: "Choose a section",
+  setFeeForClass: "Set the fee for a section. A missing section is not created here.",
+  importClassHint:
+    "Use the full section name (for example BSC-CS · 2026-29 · Sem 1 · A) or the programme, batch, semester, and section columns.",
+  guardianNameLabel: "Guardian name",
+  mentorLabel: "Faculty / Mentor",
+};
+
+export function rememberInstitutionType(type: string | null | undefined): void {
+  const value = (type ?? "").trim().toLowerCase();
+  if (!value) return;
+  try {
+    localStorage.setItem(INSTITUTION_TYPE_KEY, value);
+  } catch {
+    /* ignore */
+  }
+}
+
+export function readStoredInstitutionType(): string {
+  try {
+    return localStorage.getItem(INSTITUTION_TYPE_KEY) || "";
+  } catch {
+    return "";
+  }
+}
+
+export function orgTermsFromType(type: string | null | undefined): OrgTerms {
+  return isCollegeInstitution(type) ? COLLEGE_TERMS : SCHOOL_TERMS;
+}
+
+export function orgTerms(isCollege: boolean): OrgTerms {
+  return isCollege ? COLLEGE_TERMS : SCHOOL_TERMS;
+}
+
+export function orgTermsFromStorage(): OrgTerms {
+  return orgTermsFromType(readStoredInstitutionType());
+}

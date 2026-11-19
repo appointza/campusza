@@ -661,10 +661,10 @@ const AdminStudents = () => {
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label htmlFor="guardianName">Parent/Guardian Name</Label>
+                    <Label htmlFor="guardianName">{isCollege ? "Guardian name" : "Parent/Guardian Name"}</Label>
                     <Input
                       id="guardianName"
-                      placeholder="Parent name"
+                      placeholder={isCollege ? "Guardian name" : "Parent name"}
                       value={addFormData.parentGuardian?.name || ""}
                       onChange={(e) =>
                         setAddFormData({
