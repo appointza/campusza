@@ -179,7 +179,7 @@ const OrganizationSignup = () => {
               <Label htmlFor="organizationName">Organization Name *</Label>
               <Input
                 id="organizationName"
-                placeholder="Enter your school/organization name"
+                placeholder="Enter your school or college name"
                 value={formData.organizationName}
                 onChange={(e) => handleInputChange("organizationName", e.target.value)}
                 className="h-12"
