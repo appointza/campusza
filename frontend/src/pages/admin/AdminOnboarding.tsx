@@ -712,6 +712,14 @@ const AdminOnboarding = () => {
         endDate: "",
         description: "",
       }));
+      if (termForm.academicYear) {
+        writeAcademicYearId(termForm.academicYear);
+        try {
+          await reloadYears(termForm.academicYear);
+        } catch {
+          /* finish() will retry */
+        }
+      }
       toast({ title: "Term created", description: `${saved.name} is ready to use.` });
     } catch {
       toast({
@@ -737,11 +745,23 @@ const AdminOnboarding = () => {
       return;
     }
     const yearId = termForm.academicYear || academicYears[0]?.id || "";
-    if (yearId) writeAcademicYearId(yearId);
+    if (!yearId) {
+      toast({
+        title: "Add an academic year first",
+        description: "Create the year under Academic structure, then finish setup.",
+        variant: "destructive",
+      });
+      return;
+    }
+    writeAcademicYearId(yearId);
     try {
       await reloadYears(yearId);
     } catch {
-      /* The saved year id is still selected on the next page. */
+      toast({
+        title: "Could not refresh the academic year list",
+        description: "Open Settings → References if Students still asks you to add a year.",
+        variant: "destructive",
+      });
     }
     onboardingService.markCompleteLocally();
     navigate("/admin", { replace: true });

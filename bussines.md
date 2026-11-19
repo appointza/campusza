@@ -256,7 +256,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 - **Rules:**
   - Flow order: welcome → **staff** (roles, departments, leave types + optional add staff) → academic structure → teaching setup → grading → **rooms** (at least one room, such as Room 101) → terms → **first class** (grade, section, and room, such as 1-A) → finish. A class cannot be saved without a room. The Add Class form can also create a room in the room list.
   - Creating the first **school** class also saves every active subject from Teaching setup onto that grade (same data as Period times → **Save grade subjects**) and onto the class, so exam timetables can use those subjects immediately.
-  - Finishing setup reloads the academic year list and selects the year used for the term, shown as 2026-27. Classes does not ask you to choose a year again.
+  - Finishing setup (and saving the first term) reloads the academic year list and selects the year used for the term, shown as 2026-27. Students and Classes do not ask you to add a year again after a full page reload.
   - Reference chips can be added; suggested/added chips are not shown as removable clutter on wrong steps.
   - Staff roles/departments belong on the staff step, not the grading step.
   - **Terms step:** A school year can hold **Term 1, Term 2, and Term 3** (or more). A college year can hold **Semester 1, Semester 2**. Each name is unique in that year. Dates should cover the year and not overlap. The next year can reuse the first term/semester name. Duplicate name + year is blocked. Lists existing terms for the selected year.
@@ -496,8 +496,9 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
   - **Save details** on edit keeps you on the list; **Edit grade timetable** / **Save & open timetable** opens `/admin/exams/:seriesId` for subject dates. Create flow still opens timetable after save.
   - Series dates must fall within the selected **term**; academic year must match the term.
   - The **Term** dropdown on create and edit shows the term with its year, for example **Term 1 (2026-2027)**.
-  - Lifecycle: **Draft → Scheduled → Published** (Cancel allowed with reason). **Validate** runs calendar, overlap, and session checks before Schedule/Publish.
-  - **Publish** sets all non-cancelled sessions in the series to **Published** (students only see published series + published sessions).
+  - Lifecycle: **Draft → Scheduled → Published** (Cancel allowed with reason). **Validate** runs calendar, overlap, and session checks before publishing.
+  - **Publish exam dates** is the primary Exams action: from Draft with sessions it schedules then publishes; from Scheduled it publishes. Greyed out until at least one session exists (tooltip explains why). **Publish results** on Marks publishes series results after registers are approved.
+  - Publishing exam dates sets all non-cancelled sessions in the series to **Published** (students only see published series + published sessions).
   - Sessions support **multiple classes** on one sitting (combined exam).
   - Subject must be allowed for each attached class (grade metadata + class subjects).
   - **School calendar:** `closed` days block exams; **half_day** allows exams only until the configured latest end time (`organizations.settings` → `{ "exams": { "halfDayLatestEnd": "12:00:00" } }`, default `12:00:00`). Policy text is returned on `GetAdminExamsPage` for admins.
@@ -804,6 +805,10 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 | 2026-11-19 | Exam planner | Prefill dates from saved sessions including Published; explain lock when published. |
 | 2026-11-19 | Fees payment | Record payment defaults date to today; amount placeholder is pending balance. |
 | 2026-11-19 | College wording | Shared terminology map: Faculty, Section, Semester, Guardian; signup review shows College; fees/import/sign-in/sections use it. |
+| 2026-11-19 | Onboarding | Finish/term save refreshes academic year context so Students sees the year without reload. |
+| 2026-11-19 | Exams | Single Publish exam dates action (schedule+publish); Marks uses Publish results. |
+| 2026-11-19 | Fees | Record payment example date uses today. |
+| 2026-11-19 | Onboarding | School exam types add Unit Test 1/2, Half-yearly, Annual. |
 | 2026-11-19 | College wording | Timetable/calendar nav, wizard terms, schedule Class View, student edit; wait for org type before school/college labels. |
 | 2026-11-19 | Settings | Academic structure student counts match Classes live enrollment. |
 | 2026-11-19 | Timetable | Add Schedule always has Class; teacher labels drop trailing dash; empty Staff subjects hidden. |
