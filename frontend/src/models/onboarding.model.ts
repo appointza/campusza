@@ -103,6 +103,10 @@ export const ONBOARDING_CATEGORIES: OnboardingCategorySpec[] = [
       { code: "FA2", name: "Formative 2" },
       { code: "SA1", name: "Summative 1" },
       { code: "SA2", name: "Summative 2" },
+      { code: "UT1", name: "Unit Test 1" },
+      { code: "UT2", name: "Unit Test 2" },
+      { code: "HY", name: "Half-yearly" },
+      { code: "ANN", name: "Annual" },
     ],
   },
   {
