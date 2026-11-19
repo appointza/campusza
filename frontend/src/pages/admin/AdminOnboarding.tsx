@@ -57,6 +57,7 @@ import {
   Circle,
   DoorOpen,
   GraduationCap,
+  Loader2,
   Plus,
   Sparkles,
   Users,
@@ -343,21 +344,39 @@ const AdminOnboarding = () => {
     } catch {
       setRooms([]);
     }
+    let college = false;
     try {
       const info = await collegeService.institution();
-      setIsCollege(info.iscollege || isCollegeInstitution(info.institutiontype));
+      college = Boolean(info.iscollege) || isCollegeInstitution(info.institutiontype);
+      setIsCollege(college);
     } catch {
       setIsCollege(false);
     }
-    return { values, termList, isComplete: Boolean(page.iscomplete) };
+    let programmeSections: { id: string; name: string }[] = [];
+    try {
+      const classes = await classService.getAll();
+      programmeSections = classes
+        .filter((c) => String(c.admissionBatchId || "").trim())
+        .map((c) => ({ id: c.id, name: c.name }));
+      if (programmeSections.length > 0) setSetupClasses(programmeSections);
+    } catch {
+      /* keep existing setupClasses */
+    }
+    return {
+      values,
+      termList,
+      isComplete: Boolean(page.iscomplete),
+      college,
+      hasProgrammeSection: programmeSections.length > 0,
+    };
   }, []);
 
   useEffect(() => {
     const load = async () => {
       setLoading(true);
       try {
-        const { values, termList, isComplete } = await reload();
-        const status = getOnboardingStatus(values, termList.length, isCollege);
+        const { values, termList, isComplete, college, hasProgrammeSection } = await reload();
+        const status = getOnboardingStatus(values, termList.length, college, hasProgrammeSection);
         if (isComplete || status.complete) {
           onboardingService.markCompleteLocally();
           navigate("/admin", { replace: true });
@@ -380,7 +399,11 @@ const AdminOnboarding = () => {
     () => (isCollege ? ONBOARDING_CATEGORIES.map(collegeOnboardingSpec) : ONBOARDING_CATEGORIES),
     [isCollege],
   );
-  const status = useMemo(() => getOnboardingStatus(refs, terms.length, isCollege), [refs, terms.length, isCollege]);
+  const hasProgrammeSection = setupClasses.length > 0;
+  const status = useMemo(
+    () => getOnboardingStatus(refs, terms.length, isCollege, hasProgrammeSection),
+    [refs, terms.length, isCollege, hasProgrammeSection],
+  );
   const academicYears = useMemo(
     () => getReferenceValuesByCategory(refs, ReferenceValueCategory.ACADEMIC_YEAR),
     [refs]
@@ -678,11 +701,13 @@ const AdminOnboarding = () => {
   };
 
   const finish = async () => {
-    const latest = getOnboardingStatus(refs, terms.length, isCollege);
+    const latest = getOnboardingStatus(refs, terms.length, isCollege, setupClasses.length > 0);
     if (!latest.complete) {
       toast({
         title: "Setup is incomplete",
-        description: "Add the required lists and at least one term first.",
+        description: isCollege
+          ? "Add the required lists, a term, and the first programme and batch."
+          : "Add the required lists and at least one term first.",
         variant: "destructive",
       });
       return;
@@ -746,11 +771,15 @@ const AdminOnboarding = () => {
         ?? progress.find((row) => row.admissionbatchid === savedBatch.id);
       if (active && section.toUpperCase() !== "A") await collegeService.addSection(active.id, section);
       const label = `${name} · ${batch} · ${section}`;
-      setSetupClasses((current) => [{ id: savedBatch.id, name: label }, ...current]);
-      toast({ title: "Programme created", description: `${label} is the section students join.` });
+      setSetupClasses((current) => {
+        const next = [{ id: savedBatch.id, name: label }, ...current.filter((item) => item.id !== savedBatch.id)];
+        return next;
+      });
+      onboardingService.markCompleteLocally();
+      toast({ title: "Programme saved", description: `${label} is the section students join.` });
     } catch (error) {
       toast({
-        title: "Could not create the programme",
+        title: "Could not save the programme",
         description: collegeErrorMessage(error, "Check the year and term, then try again."),
         variant: "destructive",
       });
@@ -851,8 +880,10 @@ const AdminOnboarding = () => {
     if (step === GROUPS.length + 4) {
       if (setupClasses.length === 0) {
         toast({
-          title: "Create a class",
-          description: "Add the first class, such as 1-A, before you continue.",
+          title: isCollege ? "Create a programme and batch" : "Create a class",
+          description: isCollege
+            ? "Add the first programme, batch, and section before you continue."
+            : "Add the first class, such as 1-A, before you continue.",
           variant: "destructive",
         });
         return;
@@ -975,10 +1006,12 @@ const AdminOnboarding = () => {
                     <Circle className="h-5 w-5 text-muted-foreground shrink-0" />
                   )}
                   <div>
-                    <span className="font-medium">First class</span>
+                    <span className="font-medium">{isCollege ? "First programme and batch" : "First class"}</span>
                     <span className="text-xs text-muted-foreground"> · required</span>
                     <p className="text-muted-foreground text-xs">
-                      Create one class, such as 1-A, after the room and the term.
+                      {isCollege
+                        ? "Create a programme, admission batch, and section after the room and the term."
+                        : "Create one class, such as 1-A, after the room and the term."}
                     </p>
                   </div>
                 </li>
@@ -1414,8 +1447,8 @@ const AdminOnboarding = () => {
                 <Input value={programmeForm.subject} onChange={(e) => setProgrammeForm({ ...programmeForm, subject: e.target.value })} placeholder="Programming in C" />
               </div>
               <Button variant="hero" className="w-full" onClick={() => void saveProgramme()} disabled={busy}>
-                <Plus className="h-4 w-4 mr-2" />
-                Save programme
+                {busy ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Plus className="h-4 w-4 mr-2" />}
+                {busy ? "Saving programme…" : "Save programme"}
               </Button>
               <div className="flex justify-between pt-2">
                 <Button variant="outline" onClick={() => setStep(step - 1)}>

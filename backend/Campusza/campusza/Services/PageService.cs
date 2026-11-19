@@ -1578,16 +1578,27 @@ namespace Campusza.Services.Campusza
             }));
 
             var terms = await termService.Select(new TermSelectReq { organizationid = orgId });
+            var isCollege = await IsCollegeOrganizationAsync(orgId);
+            var requiredCategories = isCollege
+                ? RequiredOnboardingCategories.Where(c => !string.Equals(c, "grade", StringComparison.OrdinalIgnoreCase)).ToArray()
+                : RequiredOnboardingCategories;
 
             var categoryCounts = refs
                 .GroupBy(r => NormalizeCategory(r.category))
                 .ToDictionary(g => g.Key, g => g.Count(), StringComparer.OrdinalIgnoreCase);
 
-            var completedSteps = RequiredOnboardingCategories.Count(cat => (categoryCounts.TryGetValue(cat, out var count) ? count : 0) > 0);
+            var completedSteps = requiredCategories.Count(cat => (categoryCounts.TryGetValue(cat, out var count) ? count : 0) > 0);
             if (terms.Count > 0)
                 completedSteps++;
 
-            var totalSteps = RequiredOnboardingCategories.Length + 1;
+            var totalSteps = requiredCategories.Length + 1;
+            if (isCollege)
+            {
+                totalSteps++;
+                var classes = await classService.Select(new ClassSelectReq { organizationid = orgId });
+                if (classes.Any(c => !string.IsNullOrWhiteSpace(c.admissionbatchid)))
+                    completedSteps++;
+            }
             var isComplete = completedSteps == totalSteps;
 
             var termRows = terms.Select(t => new AdminTermRowItem
@@ -1613,6 +1624,19 @@ namespace Campusza.Services.Campusza
                 iscomplete = isComplete,
                 progresspercent = (int)Math.Round(100.0 * completedSteps / totalSteps, MidpointRounding.AwayFromZero),
             };
+        }
+
+        private async Task<bool> IsCollegeOrganizationAsync(string orgId)
+        {
+            using IDb db = await dbprovider.GetDb();
+            await db.Connect();
+            var command = db.GetCommand(@"
+                SELECT COALESCE(type, '') FROM organizations WHERE id::text = @organization_id LIMIT 1");
+            db.AddParameter(command, "organization_id", DbTypes.Types.String).Value = orgId;
+            using DbDataReader reader = await db.Execute(command);
+            if (!await reader.ReadAsync()) return false;
+            var type = (reader[0]?.ToString() ?? "").Trim().ToLowerInvariant();
+            return type is "college" or "university";
         }
 
         private string ResolveOrganizationId(string orgId)

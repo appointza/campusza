@@ -58,51 +58,69 @@ namespace Campusza.Services.Campusza
             {
                 if (string.IsNullOrWhiteSpace(course.id))
                 {
-                    await EnsureCourseCodeFree(db, org, code, "");
-                    course.id = Guid.NewGuid().ToString();
-                    course.totalsemesters = course.durationyears * 2;
-                    var now = DateTime.UtcNow;
-                    var actor = Actor();
-                    await Exec(db, @"
-                        INSERT INTO college_courses (
-                            id, organization_id, course_code, course_name, duration_years, total_semesters,
-                            is_active, created_at, updated_at, created_by, updated_by)
-                        VALUES (
-                            @id, @organization_id, @course_code, @course_name, @duration_years, @total_semesters,
-                            true, @now, @now, @actor, @actor)",
-                        ("id", course.id),
-                        ("organization_id", org),
-                        ("course_code", code),
-                        ("course_name", name),
-                        ("duration_years", course.durationyears),
-                        ("total_semesters", course.totalsemesters),
-                        ("now", now),
-                        ("actor", actor));
-
-                    var versionId = Guid.NewGuid().ToString();
-                    await Exec(db, @"
-                        INSERT INTO course_versions (
-                            id, organization_id, course_id, version_name, effective_from_year, is_active, created_at, updated_at)
-                        VALUES (@id, @organization_id, @course_id, @version_name, @year, true, @now, @now)",
-                        ("id", versionId),
-                        ("organization_id", org),
-                        ("course_id", course.id),
-                        ("version_name", "Initial regulations"),
-                        ("year", now.Year),
-                        ("now", now));
-
-                    for (var n = 1; n <= course.totalsemesters; n++)
+                    var existing = (await LoadCourses(db, org))
+                        .FirstOrDefault(c => string.Equals(c.coursecode, code, StringComparison.OrdinalIgnoreCase));
+                    if (existing != null)
                     {
+                        course.id = existing.id;
                         await Exec(db, @"
-                            INSERT INTO course_semesters (
-                                id, organization_id, course_version_id, semester_no, year_no, semester_name)
-                            VALUES (@id, @organization_id, @version_id, @semester_no, @year_no, @semester_name)",
-                            ("id", Guid.NewGuid().ToString()),
+                            UPDATE college_courses
+                            SET course_name = @course_name, updated_at = @now, updated_by = @actor
+                            WHERE id = @id AND organization_id = @organization_id AND is_active = true",
+                            ("course_name", name),
+                            ("now", DateTime.UtcNow),
+                            ("actor", Actor()),
+                            ("id", course.id),
+                            ("organization_id", org));
+                    }
+                    else
+                    {
+                        await EnsureCourseCodeFree(db, org, code, "");
+                        course.id = Guid.NewGuid().ToString();
+                        course.totalsemesters = course.durationyears * 2;
+                        var now = DateTime.UtcNow;
+                        var actor = Actor();
+                        await Exec(db, @"
+                            INSERT INTO college_courses (
+                                id, organization_id, course_code, course_name, duration_years, total_semesters,
+                                is_active, created_at, updated_at, created_by, updated_by)
+                            VALUES (
+                                @id, @organization_id, @course_code, @course_name, @duration_years, @total_semesters,
+                                true, @now, @now, @actor, @actor)",
+                            ("id", course.id),
                             ("organization_id", org),
-                            ("version_id", versionId),
-                            ("semester_no", n),
-                            ("year_no", (n + 1) / 2),
-                            ("semester_name", "Semester " + n.ToString(CultureInfo.InvariantCulture)));
+                            ("course_code", code),
+                            ("course_name", name),
+                            ("duration_years", course.durationyears),
+                            ("total_semesters", course.totalsemesters),
+                            ("now", now),
+                            ("actor", actor));
+
+                        var versionId = Guid.NewGuid().ToString();
+                        await Exec(db, @"
+                            INSERT INTO course_versions (
+                                id, organization_id, course_id, version_name, effective_from_year, is_active, created_at, updated_at)
+                            VALUES (@id, @organization_id, @course_id, @version_name, @year, true, @now, @now)",
+                            ("id", versionId),
+                            ("organization_id", org),
+                            ("course_id", course.id),
+                            ("version_name", "Initial regulations"),
+                            ("year", now.Year),
+                            ("now", now));
+
+                        for (var n = 1; n <= course.totalsemesters; n++)
+                        {
+                            await Exec(db, @"
+                                INSERT INTO course_semesters (
+                                    id, organization_id, course_version_id, semester_no, year_no, semester_name)
+                                VALUES (@id, @organization_id, @version_id, @semester_no, @year_no, @semester_name)",
+                                ("id", Guid.NewGuid().ToString()),
+                                ("organization_id", org),
+                                ("version_id", versionId),
+                                ("semester_no", n),
+                                ("year_no", (n + 1) / 2),
+                                ("semester_name", "Semester " + n.ToString(CultureInfo.InvariantCulture)));
+                        }
                     }
                 }
                 else
@@ -582,32 +600,37 @@ namespace Campusza.Services.Campusza
 
                 if (string.IsNullOrWhiteSpace(batch.id))
                 {
-                    var dup = await ScalarInt(db, @"
-                        SELECT COUNT(*) FROM admission_batches
+                    var existingId = await ScalarString(db, @"
+                        SELECT id FROM admission_batches
                         WHERE organization_id = @organization_id AND course_id = @course_id
-                          AND LOWER(batch_name) = LOWER(@batch_name) AND is_active = true",
+                          AND LOWER(batch_name) = LOWER(@batch_name) AND is_active = true
+                        LIMIT 1",
                         ("organization_id", org), ("course_id", batch.courseid), ("batch_name", name));
-                    if (dup > 0)
-                        throw new AppException(AppException.ErrorCodes.BadRequest, "That batch name already exists for this course.");
-
-                    batch.id = Guid.NewGuid().ToString();
-                    var now = DateTime.UtcNow;
-                    await Exec(db, @"
-                        INSERT INTO admission_batches (
-                            id, organization_id, course_id, course_version_id, batch_name, admission_academic_year_id,
-                            expected_completion_date, status, is_active, created_at, updated_at, created_by, updated_by)
-                        VALUES (
-                            @id, @organization_id, @course_id, @course_version_id, @batch_name, @year_id,
-                            @expected, 'active', true, @now, @now, @actor, @actor)",
-                        ("id", batch.id),
-                        ("organization_id", org),
-                        ("course_id", batch.courseid),
-                        ("course_version_id", versionId),
-                        ("batch_name", name),
-                        ("year_id", batch.admissionacademicyearid.Trim()),
-                        ("expected", string.IsNullOrWhiteSpace(expected) ? (object)DBNull.Value : DateTime.Parse(expected, CultureInfo.InvariantCulture)),
-                        ("now", now),
-                        ("actor", Actor()));
+                    if (!string.IsNullOrWhiteSpace(existingId))
+                    {
+                        batch.id = existingId;
+                    }
+                    else
+                    {
+                        batch.id = Guid.NewGuid().ToString();
+                        var now = DateTime.UtcNow;
+                        await Exec(db, @"
+                            INSERT INTO admission_batches (
+                                id, organization_id, course_id, course_version_id, batch_name, admission_academic_year_id,
+                                expected_completion_date, status, is_active, created_at, updated_at, created_by, updated_by)
+                            VALUES (
+                                @id, @organization_id, @course_id, @course_version_id, @batch_name, @year_id,
+                                @expected, 'active', true, @now, @now, @actor, @actor)",
+                            ("id", batch.id),
+                            ("organization_id", org),
+                            ("course_id", batch.courseid),
+                            ("course_version_id", versionId),
+                            ("batch_name", name),
+                            ("year_id", batch.admissionacademicyearid.Trim()),
+                            ("expected", string.IsNullOrWhiteSpace(expected) ? (object)DBNull.Value : DateTime.Parse(expected, CultureInfo.InvariantCulture)),
+                            ("now", now),
+                            ("actor", Actor()));
+                    }
                 }
 
                 await EnsureProgress(db, org, batch.id);
