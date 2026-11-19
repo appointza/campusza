@@ -184,6 +184,7 @@ const AdminStudents = () => {
   const pageSize = 50;
   const [filterClassId, setFilterClassId] = useState<string>("all");
   const [loading, setLoading] = useState(true);
+  const [savingStudent, setSavingStudent] = useState(false);
   const [classOptions, setClassOptions] = useState<Class[]>([]);
   const [isCollege, setIsCollege] = useState(false);
   const [referenceValues, setReferenceValues] = useState<ReferenceValue[]>([]);
@@ -396,7 +397,7 @@ const AdminStudents = () => {
       status: statusId || "active",
     };
 
-    setLoading(true);
+    setSavingStudent(true);
     try {
       const created = await studentEnrollmentService.createStudentWithEnrollment({
         student: payload,
@@ -428,7 +429,7 @@ const AdminStudents = () => {
         variant: "destructive",
       });
     } finally {
-      setLoading(false);
+      setSavingStudent(false);
     }
   };
 
@@ -710,11 +711,12 @@ const AdminStudents = () => {
                     setAddAttempted(false);
                     resetAddForm();
                   }}
+                  disabled={savingStudent}
                 >
                   Cancel
                 </Button>
-                <Button variant="hero" onClick={handleAddStudent} disabled={loading}>
-                  {loading ? "Saving..." : "Add Student"}
+                <Button variant="hero" onClick={handleAddStudent} disabled={savingStudent}>
+                  {savingStudent ? "Saving…" : "Add Student"}
                 </Button>
               </DialogFooter>
             </DialogContent>
