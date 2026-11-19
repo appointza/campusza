@@ -11,6 +11,7 @@ import { useToast } from "@/hooks/use-toast";
 import { examService } from "@/services/exam.service";
 import { examRoomApi } from "@/services/exam-room.service";
 import { pageService, mapReferenceValuesFromPage } from "@/services/page.service";
+import { classService } from "@/services/class.service";
 import { studentEnrollmentService } from "@/services/student-enrollment.service";
 import type { ExamGenerateSeatsResult, ExamRoom, ExamSession } from "@/models/exam.model";
 import type { StudentEnrollmentWithProfile } from "@/models/student-enrollment.model";
@@ -23,11 +24,17 @@ import { formatShortDate } from "@/utils/date";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ArrowLeft, Trash2 } from "lucide-react";
 
-function sessionHeading(session: ExamSession | undefined, refs: ReferenceValue[]): string {
+function sessionHeading(
+  session: ExamSession | undefined,
+  refs: ReferenceValue[],
+  subjectNameById: Record<string, string> = {}
+): string {
   if (!session) return "";
+  const subjectId = session.subjectId || "";
   const subject =
-    resolveReferenceValueName(refs, ReferenceValueCategory.SUBJECT, session.subjectId || "") ||
-    session.subjectId ||
+    subjectNameById[subjectId] ||
+    resolveReferenceValueName(refs, ReferenceValueCategory.SUBJECT, subjectId) ||
+    subjectId ||
     "Exam";
   const date = session.examDate ? formatShortDate(session.examDate) : "";
   const time = session.startTime ? String(session.startTime).slice(0, 5) : "";
@@ -84,8 +91,24 @@ const AdminExamSessionSeating = () => {
         Array.isArray(examsPage.referencevalues) ? examsPage.referencevalues : []
       ) as ReferenceValue[];
       const session = sessions.find((s) => s.id === sessionId);
-      setSessionLabel(sessionHeading(session, refs));
       const classIds = session?.classIds?.filter(Boolean) ?? [];
+      // College subjects are course_subjects UUIDs; resolve names from class.subjects like marks does.
+      const subjectNameById: Record<string, string> = {};
+      if (session?.subjectId && classIds.length > 0) {
+        try {
+          const classes = await Promise.all(classIds.map((id) => classService.getById(id)));
+          for (const cls of classes) {
+            for (const s of cls.subjects || []) {
+              const id = String(s.subjectId || "").trim();
+              const name = String(s.subjectName || "").trim();
+              if (id && name) subjectNameById[id] = name;
+            }
+          }
+        } catch {
+          /* fall back to reference / raw id */
+        }
+      }
+      setSessionLabel(sessionHeading(session, refs, subjectNameById));
       const enrollmentLists = await Promise.all(
         classIds.map((classId) => studentEnrollmentService.selectWithProfile({ classId, isCurrent: true }))
       );

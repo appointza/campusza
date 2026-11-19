@@ -528,6 +528,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 - **Who:** Admin / admin_staff
 - **Purpose:** Assign rooms to a session, generate seats (`RollNumber` / `AdmissionNumber`), view seat plan; invigilator API available.
 - **Rules:** Rooms must not overlap other sessions at the same date/time; allocated capacity ≤ room capacity; total capacity must cover eligible students before seating; manual/locked seats preserved on auto-generate; published sessions require correction reason; `FOR UPDATE` session lock during seating writes.
+  - Header shows **subject · date · time**. School subjects use reference names; college subjects resolve from the session class subject list (not raw UUID).
   - **Manual assign:** Student must belong to a class on the session; room must be allocated to the session; replacing an occupied or locked seat requires explicit replace and/or correction reason.
   - **Invigilators:** Staff assigned per session room; staff and room must belong to the organization.
 
@@ -801,6 +802,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 | 2026-11-19 | Exam planner | Prefill dates from saved sessions including Published; explain lock when published. |
 | 2026-11-19 | Fees payment | Record payment defaults date to today; amount placeholder is pending balance. |
 | 2026-11-19 | College wording | Shared terminology map: Faculty, Section, Semester, Guardian; signup review shows College; fees/import/sign-in/sections use it. |
+| 2026-11-19 | Exam seating | College seating header resolves course subject names from class subjects (same as marks). |
 | 2026-11-19 | Exam marks | Register header is Register — Subject, Class/Section; college columns resolve course subject names. |
 | 2026-11-19 | Attendance | Week bars use Mon–Sun per-day roster fetches so today's marks show after save/reload. |
 | 2026-11-19 | Exams / onboarding | Wizard first class copies subjects onto grade + class; eligibility accepts scoped grade subjects; timetable offers Add it now. |
