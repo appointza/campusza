@@ -376,7 +376,7 @@ export function ExamMarksRegisterPage({ role }: Props) {
                   }
                 }}
               >
-                Publish series results
+                Publish results
               </Button>
             ) : null}
           </div>

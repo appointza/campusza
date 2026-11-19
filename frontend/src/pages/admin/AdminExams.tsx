@@ -114,10 +114,15 @@ function seriesStatusBadgeLabel(status: string) {
 
 function seriesLifecycleFlags(row: SeriesRow) {
   const st = normalizeSeriesStatus(row.status);
+  const canSchedule = st === "draft" && row.sessionCount > 0;
+  const canPublish = st === "scheduled";
+  // One primary action: Draft+sessions → schedule then publish; Scheduled → publish.
+  const canPublishDates = canSchedule || canPublish;
   return {
     st,
-    canSchedule: st === "draft" && row.sessionCount > 0,
-    canPublish: st === "scheduled",
+    canSchedule,
+    canPublish,
+    canPublishDates,
   };
 }
 
@@ -136,38 +141,27 @@ type ExamSeriesActionsProps = {
 };
 
 function ExamSeriesActions({ row, onEdit, onValidate, onLifecycle, layout }: ExamSeriesActionsProps) {
-  const { st, canSchedule, canPublish } = seriesLifecycleFlags(row);
-  const scheduleTitle = canSchedule
-    ? "Draft → Scheduled"
-    : st !== "draft"
-      ? "Only draft series can be scheduled"
-      : "Add at least one session on the timetable";
-  const publishTitle = canPublish
-    ? "Scheduled → Published (active for students)"
-    : "Schedule the series first, then publish";
+  const { st, canPublishDates } = seriesLifecycleFlags(row);
+  const publishDatesTitle = canPublishDates
+    ? st === "draft"
+      ? "Publish exam dates (schedules then publishes for students)"
+      : "Publish exam dates so students see the timetable"
+    : st === "published"
+      ? "Already published"
+      : row.sessionCount === 0
+        ? "Add at least one session on the timetable first"
+        : "Only draft or scheduled series can publish exam dates";
 
   const workflowButtons = (
-    <>
-      <Button
-        size="sm"
-        variant="outline"
-        disabled={!canSchedule}
-        title={scheduleTitle}
-        onClick={() => onLifecycle("schedule")}
-        className={layout === "cards" ? "flex-1 min-w-[7rem]" : undefined}
-      >
-        Schedule
-      </Button>
-      <Button
-        size="sm"
-        disabled={!canPublish}
-        title={publishTitle}
-        onClick={() => onLifecycle("publish")}
-        className={layout === "cards" ? "flex-1 min-w-[7rem]" : undefined}
-      >
-        Publish (active)
-      </Button>
-    </>
+    <Button
+      size="sm"
+      disabled={!canPublishDates}
+      title={publishDatesTitle}
+      onClick={() => onLifecycle("publish")}
+      className={layout === "cards" ? "flex-1 min-w-[7rem]" : undefined}
+    >
+      Publish exam dates
+    </Button>
   );
 
   const overflowMenu = (
@@ -437,14 +431,20 @@ const AdminExams = () => {
       const result = await examService.validateSeries(id);
       const errors = action === "cancel" ? [] : (result.errors ?? []);
       setValidationTitle(
-        action === "publish" ? "Publish exam series?" : action === "schedule" ? "Schedule exam series?" : "Cancel exam series?"
+        action === "publish"
+          ? "Publish exam dates?"
+          : action === "schedule"
+            ? "Schedule exam series?"
+            : "Cancel exam series?"
       );
       setValidationDescription(
         action === "cancel"
           ? "Students will no longer see this series after cancellation."
           : errors.length
             ? "Fix validation issues before continuing."
-            : "Validation passed. Confirm to proceed."
+            : action === "publish"
+              ? "Validation passed. This publishes the exam dates for students (schedules first if still Draft)."
+              : "Validation passed. Confirm to proceed."
       );
       setValidationErrors(errors);
       setPendingAction(errors.length ? null : { id, action });
@@ -462,13 +462,18 @@ const AdminExams = () => {
         await examService.scheduleSeries(pendingAction.id);
         toast({
           title: "Series scheduled",
-          description: "Next step: Publish (active) so students see the exam timetable.",
+          description: "Use Publish exam dates when you are ready for students to see it.",
         });
       } else if (pendingAction.action === "publish") {
+        const row = series.find((s) => s.id === pendingAction.id);
+        const st = normalizeSeriesStatus(row?.status || "");
+        if (st === "draft") {
+          await examService.scheduleSeries(pendingAction.id);
+        }
         await examService.publishSeries(pendingAction.id);
         toast({
-          title: "Exam series is active",
-          description: "Published — students can see these exams on their timetable.",
+          title: "Exam dates published",
+          description: "Students can see these exams on their timetable.",
         });
       } else if (pendingAction.action === "cancel") {
         if (!cancelReason.trim()) {
@@ -616,14 +621,11 @@ const AdminExams = () => {
                   <span />
                 )}
                 <div className="flex flex-wrap gap-2 justify-end w-full sm:w-auto">
-                  {editRow && normalizeSeriesStatus(editRow.status) === "draft" && editRow.sessionCount > 0 ? (
-                    <Button type="button" variant="outline" onClick={() => openLifecycleFromEdit("schedule")}>
-                      Schedule
-                    </Button>
-                  ) : null}
-                  {editRow && normalizeSeriesStatus(editRow.status) === "scheduled" ? (
+                  {editRow &&
+                  ((normalizeSeriesStatus(editRow.status) === "draft" && editRow.sessionCount > 0) ||
+                    normalizeSeriesStatus(editRow.status) === "scheduled") ? (
                     <Button type="button" onClick={() => openLifecycleFromEdit("publish")}>
-                      Publish (active)
+                      Publish exam dates
                     </Button>
                   ) : null}
                   {editRow ? (
@@ -839,7 +841,7 @@ const AdminExams = () => {
         errors={validationErrors}
         confirmLabel={
           pendingAction?.action === "publish"
-            ? "Publish (active)"
+            ? "Publish exam dates"
             : pendingAction?.action === "schedule"
               ? "Schedule"
               : "Cancel series"
