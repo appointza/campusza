@@ -73,7 +73,7 @@ function isStudentVisibleForAttendance(status: string | undefined): boolean {
   return st !== "inactive" && st !== "transferred" && st !== "graduated";
 }
 
-/** Mon–Fri of the week containing `anchorYmd` (calendar date, not browser TZ midnight). */
+/** Mon–Sun of the week containing `anchorYmd` (Asia/Kolkata-stable via noon UTC weekday). */
 function thisWeekDays(anchorYmd = localDateYmd()): { label: string; ymd: string }[] {
   const anchor = toDateInputValue(anchorYmd) || localDateYmd();
   const [y, m, d] = anchor.split("-").map(Number);
@@ -81,19 +81,22 @@ function thisWeekDays(anchorYmd = localDateYmd()): { label: string; ymd: string 
   const utcDay = new Date(Date.UTC(y, m - 1, d, 12, 0, 0)).getUTCDay(); // 0=Sun
   const mondayOffset = utcDay === 0 ? -6 : 1 - utcDay;
   const monday = shiftYmd(anchor, mondayOffset);
-  return ["Mon", "Tue", "Wed", "Thu", "Fri"].map((label, index) => ({
+  return ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((label, index) => ({
     label,
     ymd: shiftYmd(monday, index),
   }));
 }
 
-function attendanceDayYmd(value: string | undefined): string {
-  return toDateInputValue(value || "") || String(value || "").slice(0, 10);
-}
-
 function isPresentLikeStatus(status: string | undefined): boolean {
   const s = (status || "").trim().toLowerCase();
-  return s === "present" || s === "late" || s === "p" || s === "l";
+  return (
+    s === "present" ||
+    s === "late" ||
+    s === "p" ||
+    s === "l" ||
+    s.includes("present") ||
+    s.includes("late")
+  );
 }
 
 type StaffSummary = {
@@ -282,29 +285,28 @@ const AdminAttendance = () => {
       return;
     }
     const days = thisWeekDays(selectedDate || localDateYmd());
-    const classFilter = selectedClass !== "all" ? selectedClass : "";
+    const classId = selectedClass !== "all" ? selectedClass : undefined;
     let cancelled = false;
     setWeekReady(false);
-    void attendanceService
-      .getByTypeBetween("student", days[0].ymd, days[4].ymd, selectedYearId)
-      .then((rows) => {
-        if (cancelled) return;
-        const scoped = classFilter
-          ? rows.filter((row) => String(row.classId || "") === classFilter)
-          : rows;
-        setWeekBars(
-          days.map((day) => {
-            const marked = scoped.filter(
-              (row) => attendanceDayYmd(row.date) === day.ymd && Boolean(row.status),
-            );
-            if (marked.length === 0) return { label: day.label, rate: null };
-            const present = marked.filter((row) => isPresentLikeStatus(row.status)).length;
-            return { label: day.label, rate: Math.round((present / marked.length) * 100) };
-          }),
-        );
-      })
-      .catch(() => {
-        if (!cancelled) setWeekBars(days.map((day) => ({ label: day.label, rate: null })));
+    // Same single-day roster path as today's register so marked counts match after reload.
+    void Promise.all(
+      days.map((day) =>
+        attendanceService
+          .getByTypeAndDate("student", day.ymd, classId, selectedYearId)
+          .then((rows) => {
+            const marked = rows.filter((row) => Boolean(row.status) && Boolean(row.id || row.studentId));
+            // Prefer rows that were actually saved (have id); fall back to any statused roster row.
+            const saved = marked.filter((row) => Boolean(row.id));
+            const use = saved.length > 0 ? saved : marked;
+            if (use.length === 0) return { label: day.label, rate: null as number | null };
+            const present = use.filter((row) => isPresentLikeStatus(row.status)).length;
+            return { label: day.label, rate: Math.round((present / use.length) * 100) };
+          })
+          .catch(() => ({ label: day.label, rate: null as number | null })),
+      ),
+    )
+      .then((bars) => {
+        if (!cancelled) setWeekBars(bars);
       })
       .finally(() => {
         if (!cancelled) setWeekReady(true);

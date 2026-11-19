@@ -481,6 +481,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 - **Who:** Admin
 - **Purpose:** View/manage attendance across school.
 - **Rules:** **Academic year** from admin sidebar is sent as `academicyear` on attendance **Select**. The server uses that id (and the matching year name) to return **current students** enrolled in that year and **staff** linked to classes in that year, including people with no mark yet. Class filter lists classes for that year only. Dates formatted consistently (en-GB). School calendar enforcement planned/extend as needed. The daily register still stores each day for one class and one date. Marking, changing, or clearing a student's day updates that student's saved total (days marked, and days present including late).
+  - **This Week's Attendance** uses Mon–Sun (Asia/Kolkata calendar dates) and the same per-day roster fetch as the daily register (class filter applied), so today's marks appear in the week bars after save or reload.
 
 ### `/admin/homework`
 - **Who:** Admin
@@ -799,6 +800,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 | 2026-11-19 | Exam planner | Prefill dates from saved sessions including Published; explain lock when published. |
 | 2026-11-19 | Fees payment | Record payment defaults date to today; amount placeholder is pending balance. |
 | 2026-11-19 | College wording | Shared terminology map: Faculty, Section, Semester, Guardian; signup review shows College; fees/import/sign-in/sections use it. |
+| 2026-11-19 | Attendance | Week bars use Mon–Sun per-day roster fetches so today's marks show after save/reload. |
 | 2026-11-19 | Exams / onboarding | Wizard first class copies subjects onto grade + class; eligibility accepts scoped grade subjects; timetable offers Add it now. |
 | 2026-11-19 | College wording | Finish org-type term map on fees, exams, marks, attendance, dashboard, student app, import, onboarding, sign-in after register. |
 | 2026-11-19 | Dates | Exam All sessions and other list dates use shared short formatter (21 Nov 2026). |
