@@ -780,6 +780,9 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 | 2026-11-13 | School calendar | Term list shows every term and opens the term that contains today. |
 | 2026-11-13 | Settings references | Lookup lists stay on the organization even when the organization id is not a number. |
 | 2026-11-13 | College | Courses, admission batches, and batch promotion for college and university. School screens stay on year, grade, and class. |
+| 2026-11-19 | Admin shell | Direct admin URLs show the app shell with Loading… until the academic year is ready. |
+| 2026-11-19 | Import | College student template uses a full Section name (or programme/batch/semester/section columns). |
+| 2026-11-19 | Sign-in | Student mobile not found message; PIN step after DOB; dates as 18 Nov 2026; DOB dd/mm/yyyy. |
 | 2026-11-19 | College wording | Shared terminology map: Faculty, Section, Semester, Guardian; signup review shows College; fees/import/sign-in/sections use it. |
 | 2026-11-19 | Admin exams | College series detail uses a Section picker and section wording instead of an empty Grade list. |
 | 2026-11-19 | Admin onboarding | College checklist uses programme/batch; reuse course code; Save programme spinner; stop grade-based redirect. |

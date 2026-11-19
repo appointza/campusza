@@ -3,7 +3,8 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate, Outlet } from "react-router-dom";
-import { AdminAcademicYearProvider } from "@/contexts/AdminAcademicYearContext";
+import { AdminAcademicYearProvider, useAdminAcademicYear } from "@/contexts/AdminAcademicYearContext";
+import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
 import { GuestOnly, RequireAuth, AdminSchoolRouteGuard } from "@/components/auth/RequireAuth";
 import Index from "./pages/Index";
 import SignIn from "./pages/SignIn";
@@ -182,9 +183,24 @@ const App = () => (
 function AcademicYearLayout() {
   return (
     <AdminAcademicYearProvider enabled>
-      <Outlet />
+      <AdminBootShell />
     </AdminAcademicYearProvider>
   );
+}
+
+/** Show the admin shell with Loading… on direct URL before the year list is ready. */
+function AdminBootShell() {
+  const { ready } = useAdminAcademicYear();
+  if (!ready) {
+    return (
+      <DashboardLayout role="admin" userName="Admin User">
+        <div className="flex min-h-[40vh] items-center justify-center text-muted-foreground">
+          Loading…
+        </div>
+      </DashboardLayout>
+    );
+  }
+  return <Outlet />;
 }
 
 export default App;
