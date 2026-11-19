@@ -1,8 +1,10 @@
 using Campusza.Models.Campusza;
 using Campusza.Models;
 using Campusza.Utils;
+using System.Collections.Generic;
 using System.Data.Common;
 using System.Globalization;
+using System.Linq;
 
 namespace Campusza.Services.Campusza
 {
@@ -232,7 +234,7 @@ namespace Campusza.Services.Campusza
             db.AddParameter(command, "roll_number", DbTypes.Types.Integer).Value = student.rollnumber;
             db.AddParameter(command, "admission_date", DbTypes.Types.Date).Value = student.admissiondate.Date;
             db.AddParameter(command, "current_academic_year", DbTypes.Types.String).Value = student.currentacademicyear ?? "";
-            db.AddParameter(command, "current_semester_type", DbTypes.Types.String).Value = student.currentsemestertype ?? "";
+            db.AddParameter(command, "current_semester_type", DbTypes.Types.String).Value = NormalizeSemesterType(student.currentsemestertype);
             db.AddParameter(command, "current_term_id", DbTypes.Types.String).Value = string.IsNullOrWhiteSpace(student.currenttermid) ? DBNull.Value : student.currenttermid;
             db.AddParameter(command, "current_term_name", DbTypes.Types.String).Value = student.currenttermname ?? "";
             db.AddParameter(command, "status", DbTypes.Types.String).Value = student.status ?? "";
@@ -331,7 +333,7 @@ namespace Campusza.Services.Campusza
             db.AddParameter(command, "roll_number", DbTypes.Types.Integer).Value = student.rollnumber;
             db.AddParameter(command, "admission_date", DbTypes.Types.Date).Value = student.admissiondate.Date;
             db.AddParameter(command, "current_academic_year", DbTypes.Types.String).Value = student.currentacademicyear ?? "";
-            db.AddParameter(command, "current_semester_type", DbTypes.Types.String).Value = student.currentsemestertype ?? "";
+            db.AddParameter(command, "current_semester_type", DbTypes.Types.String).Value = NormalizeSemesterType(student.currentsemestertype);
             db.AddParameter(command, "current_term_id", DbTypes.Types.String).Value = string.IsNullOrWhiteSpace(student.currenttermid) ? DBNull.Value : student.currenttermid;
             db.AddParameter(command, "current_term_name", DbTypes.Types.String).Value = student.currenttermname ?? "";
             db.AddParameter(command, "status", DbTypes.Types.String).Value = student.status ?? "";
@@ -388,6 +390,29 @@ namespace Campusza.Services.Campusza
                 result = true;
             }
             return result;
+        }
+
+        private static readonly HashSet<string> AllowedSemesterTypes = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "semester_1", "semester_2", "annual", "quarterly", "term_based",
+        };
+
+        /// <summary>
+        /// Empty or unknown values must be NULL — '' fails students_current_semester_type_check.
+        /// </summary>
+        private static object NormalizeSemesterType(string value)
+        {
+            var trimmed = (value ?? "").Trim();
+            if (trimmed.Length == 0) return DBNull.Value;
+            if (AllowedSemesterTypes.Contains(trimmed))
+                return AllowedSemesterTypes.First(a => a.Equals(trimmed, StringComparison.OrdinalIgnoreCase));
+            // College sections often send "Sem 1" / "1" — map to semester_1 / semester_2 when clear.
+            var digits = new string(trimmed.Where(char.IsDigit).ToArray());
+            if (digits == "1" || trimmed.Contains("odd", StringComparison.OrdinalIgnoreCase))
+                return "semester_1";
+            if (digits == "2" || trimmed.Contains("even", StringComparison.OrdinalIgnoreCase))
+                return "semester_2";
+            return DBNull.Value;
         }
 
         private string ResolveActor()

@@ -104,7 +104,11 @@ const AdminImport = () => {
       if (passwords.length > 0) passwordFile(passwords);
       setRows((current) => (current || []).filter((row) => row.status !== "valid"));
     } catch (error) {
-      toast({ title: "Import stopped", description: describeApiError(error, "Try the remaining rows again."), variant: "destructive" });
+      toast({
+        title: "Import stopped",
+        description: describeApiError(error, "Couldn't save this student. Check the section and semester."),
+        variant: "destructive",
+      });
     } finally {
       setBusy("");
     }

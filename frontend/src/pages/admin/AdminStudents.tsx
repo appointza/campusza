@@ -64,6 +64,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { studentEditPath } from "@/components/students/student-edit-tabs";
 import { useAdminAcademicYear } from "@/contexts/AdminAcademicYearContext";
+import { describeApiError } from "@/utils/api-error";
 import { cn } from "@/lib/utils";
 import {
   Select,
@@ -422,8 +423,8 @@ const AdminStudents = () => {
       });
     } catch (error) {
       toast({
-        title: "Failed to add student",
-        description: "Please try again.",
+        title: "Couldn't save this student",
+        description: describeApiError(error, "Check the section and semester."),
         variant: "destructive",
       });
     } finally {

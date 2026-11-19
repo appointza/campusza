@@ -391,6 +391,13 @@ namespace Campusza.Services.Campusza
                 throw new AppException(AppException.ErrorCodes.BadRequest,
                     "Roll number already taken in this class. Try again or pick a different roll number.");
             }
+            catch (PostgresException ex) when (ex.SqlState == "23514"
+                || (ex.ConstraintName?.Contains("current_semester", StringComparison.OrdinalIgnoreCase) ?? false))
+            {
+                await db.RollbackTransaction();
+                throw new AppException(AppException.ErrorCodes.BadRequest,
+                    "Couldn't save this student. Check the section and semester.");
+            }
             catch
             {
                 await db.RollbackTransaction();

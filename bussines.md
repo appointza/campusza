@@ -344,6 +344,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
   - Enrollment is per academic year; history is not overwritten on promotion.
   - Add student requires first name, last name, sign-in mobile, date of birth, class, and academic year. Empty required fields are marked. Sign-in uses that mobile, not the parent phone. The signed-in person's email is never written into the student's email, phone, or parent email.
   - A college student list always opens, even when there is no school grade. Add Student asks for the programme, batch, and section (for example BSC-CS · 2026-29 · Sem 1 · A).
+  - Student save and import never show raw database errors. A semester check failure says "Couldn't save this student. Check the section and semester." Empty semester type is stored as unset, not an empty string.
   - Roster **class / year** column reflects the student’s **current enrollment**, resolved from the linked **class** record (not stale copied names on the enrollment row alone).
   - Single **roster** view with year/class filters (no Fees / promotion / transfer tabs on this page — use **`/admin/fees`**, **`/admin/promotion`**, and student **History** tab).
   - The list is **50 students at a time** for the sidebar academic year. Search by name, student number, or class runs on the server. **Previous** and **Next** move the page. The count is everyone who matches, including students on other pages. Address, medical notes, and photo stay on the open student.
@@ -779,6 +780,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 | 2026-11-13 | School calendar | Term list shows every term and opens the term that contains today. |
 | 2026-11-13 | Settings references | Lookup lists stay on the organization even when the organization id is not a number. |
 | 2026-11-13 | College | Courses, admission batches, and batch promotion for college and university. School screens stay on year, grade, and class. |
+| 2026-11-19 | Admin students | Student save/import map semester check failures to a plain message; empty semester type is unset. |
 | 2026-11-19 | Admin students | College roster always opens; Add Student uses programme/batch/section; onboarding no longer requires school grades for college orgs. |
 | 2026-11-11 | Admin students | Student edit routes `/admin/students/:id/:tab` (fees, documents, etc.). |
 | 2026-11-11 | Admin students | Fees tab: **Mark paid** / **Record payment** updates `paid_amount` → status. |
