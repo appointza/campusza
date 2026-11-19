@@ -803,6 +803,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 | 2026-11-19 | Exam planner | Prefill dates from saved sessions including Published; explain lock when published. |
 | 2026-11-19 | Fees payment | Record payment defaults date to today; amount placeholder is pending balance. |
 | 2026-11-19 | College wording | Shared terminology map: Faculty, Section, Semester, Guardian; signup review shows College; fees/import/sign-in/sections use it. |
+| 2026-11-19 | UI labels | Fees, period times, timetable, classes, and rooms hide raw numeric/UUID ids; show names only. |
 | 2026-11-19 | Exam marks | Score entry enabled from Pending; typing a score sets Present with an inline hint. |
 | 2026-11-19 | Exam seating | College seating header resolves course subject names from class subjects (same as marks). |
 | 2026-11-19 | Exam marks | Register header is Register — Subject, Class/Section; college columns resolve course subject names. |

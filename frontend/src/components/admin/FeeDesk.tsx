@@ -9,6 +9,7 @@ import { feeBillingService, type FeeDue } from "@/services/fee-billing.service";
 import type { Class } from "@/models/class.model";
 import { RecordFeePaymentDialog } from "@/components/admin/RecordFeePaymentDialog";
 import { formatShortDate } from "@/utils/date";
+import { readablePart } from "@/utils/class-label";
 import { collegeService, isCollegeInstitution } from "@/services/college.service";
 import { orgTerms } from "@/utils/org-terminology";
 
@@ -46,7 +47,8 @@ export function FeeDesk({ classes, yearId }: { classes: Class[]; yearId: string 
   const [busy, setBusy] = useState(false);
 
   const className = (item: Class) => {
-    const section = item.section && !/^\d+$/.test(item.section) ? ` · ${item.section}` : "";
+    const sectionLabel = readablePart(item.section);
+    const section = sectionLabel ? ` · ${sectionLabel}` : "";
     const name = item.name && !/^\d+$/.test(item.name) ? item.name : "Class";
     return `${name}${section}`;
   };

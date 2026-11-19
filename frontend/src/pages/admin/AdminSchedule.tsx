@@ -98,6 +98,7 @@ import {
   formatSubjectDayBreakdown,
   summarizeSubjectsByWeek,
 } from "@/pages/admin/schedule/utils/subject-week-summary";
+import { isInternalId, readablePart } from "@/utils/class-label";
 
 const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const dayShort: Record<string, string> = {
@@ -371,12 +372,13 @@ const AdminSchedule = () => {
     const loadData = async () => {
       setLoading(true);
       try {
-        const [staff, classes, subjectRefs, periodRefs, gradeRefs, schedules, leaveItems, replacementItems, schoolRooms] = await Promise.all([
+        const [staff, classes, subjectRefs, periodRefs, gradeRefs, departmentRefs, schedules, leaveItems, replacementItems, schoolRooms] = await Promise.all([
           staffService.getAll(),
           classService.getAll(),
           referenceValueService.getByCategory(ReferenceValueCategory.SUBJECT),
           referenceValueService.getByCategory(ReferenceValueCategory.PERIOD),
           referenceValueService.getByCategory(ReferenceValueCategory.GRADE),
+          referenceValueService.getByCategory(ReferenceValueCategory.DEPARTMENT),
           staffScheduleService.getAll(),
           staffLeaveService.getAll(),
           staffReplacementService.getAll(),
@@ -400,11 +402,15 @@ const AdminSchedule = () => {
         const subjectRefList = getReferenceValuesByCategory(subjectRefs, ReferenceValueCategory.SUBJECT);
         const resolveSubjectName = (value?: string) =>
           resolveReferenceValueName(subjectRefList, ReferenceValueCategory.SUBJECT, value);
+        const resolveDepartmentName = (value?: string) =>
+          resolveReferenceValueName(departmentRefs, ReferenceValueCategory.DEPARTMENT, value) ||
+          readablePart(value) ||
+          "";
 
         const staffList: StaffMember[] = staff.map((s: Staff) => ({
           id: s.id,
           name: s.fullName || `${s.firstName} ${s.lastName}`.trim(),
-          department: s.department,
+          department: resolveDepartmentName(s.department),
           email: s.email,
           phone: s.phone,
           subjects: (s.subjects || []).map((value) => resolveSubjectName(value)).filter(Boolean),
@@ -416,7 +422,7 @@ const AdminSchedule = () => {
         setStaffMembers(staffList);
         setClassOptions(classList);
         setClassDetails(classes);
-        setReferenceValues([...subjectRefs, ...roomRefs, ...periodRefs, ...gradeRefs]);
+        setReferenceValues([...subjectRefs, ...roomRefs, ...periodRefs, ...gradeRefs, ...departmentRefs]);
         const roomLookup = roomRefs.map((r) => ({ id: r.id, name: r.name }));
         setSchedule(schedules.map((s, index) => mapScheduleToEntry(s, index, roomLookup)));
         setLeaves(leaveItems);
@@ -466,18 +472,24 @@ const AdminSchedule = () => {
   const roomOptions = useMemo(() => {
     const refs = getReferenceValuesByCategory(referenceValues, ReferenceValueCategory.ROOM_NUMBER);
     const merged = new Map<string, ReferenceValue>();
-    refs.forEach((ref) => merged.set(ref.id, ref));
-    classDetails.forEach((cls) => {
-      const key = (cls.room ?? "").trim();
-      if (!key || merged.has(key)) return;
-      const fromMaster = refs.find((r) => r.id === key);
-      merged.set(key, fromMaster ?? ({ id: key, name: key } as ReferenceValue));
+    refs.forEach((ref) => {
+      if (ref.name && !isInternalId(ref.name)) merged.set(ref.id, ref);
+      else if (ref.name) merged.set(ref.id, { ...ref, name: ref.name });
+      else merged.set(ref.id, ref);
     });
-    schedule.forEach((s) => {
-      const key = (s.roomId || s.room || "").trim();
+    const addRoom = (key: string, label: string) => {
       if (!key || merged.has(key)) return;
-      merged.set(key, { id: key, name: s.room || key } as ReferenceValue);
-    });
+      const fromMaster = refs.find((r) => r.id === key || r.name === key);
+      if (fromMaster && fromMaster.name && !isInternalId(fromMaster.name)) {
+        merged.set(key, fromMaster);
+        return;
+      }
+      const display = readablePart(label) || readablePart(key);
+      if (!display) return; // never show a raw UUID/id as the room label
+      merged.set(key, { id: key, name: display } as ReferenceValue);
+    };
+    classDetails.forEach((cls) => addRoom((cls.room ?? "").trim(), cls.room ?? ""));
+    schedule.forEach((s) => addRoom((s.roomId || s.room || "").trim(), s.room || ""));
     return Array.from(merged.values());
   }, [referenceValues, schedule, classDetails]);
 
@@ -1544,7 +1556,10 @@ const AdminSchedule = () => {
                                   {c.name}
                                 </h4>
                                 <p className="text-sm text-muted-foreground">
-                                  {[gradeName, cls?.section ? `Section ${cls.section}` : ""]
+                                  {[
+                                    readablePart(gradeName),
+                                    readablePart(cls?.section) ? `Section ${readablePart(cls?.section)}` : "",
+                                  ]
                                     .filter(Boolean)
                                     .join(" · ")}
                                 </p>

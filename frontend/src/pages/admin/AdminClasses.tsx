@@ -1072,9 +1072,6 @@ const AdminClasses = () => {
                               onChange={(e) => setEditFormData({ ...form, name: e.target.value })}
                             />
                           </div>
-                          <p className="text-[10px] text-muted-foreground pb-2 truncate max-w-[12rem]" title={cls.id}>
-                            ID …{cls.id.slice(-8)}
-                          </p>
                         </div>
                       ) : (
                         <>

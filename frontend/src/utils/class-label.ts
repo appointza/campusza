@@ -1,7 +1,8 @@
-/** A stored reference id, not a name a student should read. */
+/** A stored reference id / UUID, not a name a person should read. */
 export function isInternalId(value: unknown): boolean {
   const text = String(value ?? "").trim();
-  return /^\d{3,}$/.test(text);
+  if (/^\d{3,}$/.test(text)) return true;
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(text);
 }
 
 export function readablePart(value: unknown): string {

@@ -28,6 +28,7 @@ import {
   type ReferenceValue,
 } from "@/models/referencevalue.model";
 import { academicYearsMatch } from "@/utils/academic-year-match";
+import { readablePart } from "@/utils/class-label";
 import { orgTerms } from "@/utils/org-terminology";
 import type { Term } from "@/models/term.model";
 import type { Class } from "@/models/class.model";
@@ -431,7 +432,7 @@ export function CreateStudentFeesDialog({
                   {classPickerOptions.map((c) => (
                     <SelectItem key={c.id} value={c.id}>
                       {c.name}
-                      {c.section ? ` · ${c.section}` : ""}
+                      {readablePart(c.section) ? ` · ${readablePart(c.section)}` : ""}
                     </SelectItem>
                   ))}
                 </SelectContent>

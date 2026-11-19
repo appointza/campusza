@@ -75,6 +75,7 @@ import {
   staffOptionsForSubject,
 } from "@/utils/auto-assign-class-staff";
 import { useAdminAcademicYear } from "@/contexts/AdminAcademicYearContext";
+import { readablePart } from "@/utils/class-label";
 
 const AdminGradePeriods = () => {
   const { toast } = useToast();
@@ -1023,8 +1024,8 @@ const AdminGradePeriods = () => {
                         <Card key={cls.id} className="border-border/60 shadow-sm">
                           <CardHeader className="pb-2">
                             <CardTitle className="text-sm font-display">{cls.name}</CardTitle>
-                            {cls.section ? (
-                              <CardDescription>Section {cls.section}</CardDescription>
+                            {readablePart(cls.section) ? (
+                              <CardDescription>Section {readablePart(cls.section)}</CardDescription>
                             ) : null}
                           </CardHeader>
                           <CardContent className="space-y-3">

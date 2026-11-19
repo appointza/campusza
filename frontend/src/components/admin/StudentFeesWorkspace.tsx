@@ -36,6 +36,7 @@ import { academicYearsMatch, formatAcademicYearLabel } from "@/utils/academic-ye
 import type { Term } from "@/models/term.model";
 import type { Class } from "@/models/class.model";
 import { formatShortDate } from "@/utils/date";
+import { readablePart } from "@/utils/class-label";
 import { Plus, RefreshCw, Search } from "lucide-react";
 import { CreateStudentFeesDialog } from "@/components/admin/CreateStudentFeesDialog";
 import { collegeService, isCollegeInstitution } from "@/services/college.service";
@@ -268,7 +269,7 @@ export function StudentFeesWorkspace() {
                   {classesForScope.map((c) => (
                     <SelectItem key={c.id} value={c.id}>
                       {c.name}
-                      {c.section ? ` · ${c.section}` : ""}
+                      {readablePart(c.section) ? ` · ${readablePart(c.section)}` : ""}
                     </SelectItem>
                   ))}
                 </SelectContent>
