@@ -412,8 +412,11 @@ export function ExamMarksRegisterPage({ role }: Props) {
                               <Input
                                 className="h-8"
                                 type="number"
+                                min={0}
+                                max={sess.maxmarks}
+                                step="any"
                                 disabled={readOnly || edit.attendanceStatus !== "Present"}
-                                placeholder="Marks"
+                                placeholder={`0–${sess.maxmarks}`}
                                 value={edit.marksObtained}
                                 onChange={(e) =>
                                   setEdits((prev) => ({
