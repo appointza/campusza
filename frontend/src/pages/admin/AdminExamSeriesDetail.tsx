@@ -70,6 +70,7 @@ const AdminExamSeriesDetail = () => {
   const [selectedSectionId, setSelectedSectionId] = useState("");
   const [sectionSubjectIds, setSectionSubjectIds] = useState<string[]>([]);
   const [sectionSubjectNames, setSectionSubjectNames] = useState<Record<string, string>>({});
+  const [subjectNamesById, setSubjectNamesById] = useState<Record<string, string>>({});
   const [gradePlannerRows, setGradePlannerRows] = useState<GradePlannerRow[]>([]);
   const [gradeStartTime, setGradeStartTime] = useState("09:00");
   const [gradeEndTime, setGradeEndTime] = useState("10:00");
@@ -205,6 +206,33 @@ const AdminExamSeriesDetail = () => {
   }, [isCollegeExamMode, selectedSectionId, seriesId]);
 
   useEffect(() => {
+    if (!isCollegeExamMode || collegeSections.length === 0) {
+      setSubjectNamesById({});
+      return;
+    }
+    let cancelled = false;
+    Promise.all(collegeSections.map((c) => classService.getById(c.id)))
+      .then((classes) => {
+        if (cancelled) return;
+        const names: Record<string, string> = {};
+        for (const cls of classes) {
+          for (const s of cls.subjects || []) {
+            const id = String(s.subjectId || s.id || "").trim();
+            const name = String(s.subjectName || "").trim();
+            if (id && name) names[id] = name;
+          }
+        }
+        setSubjectNamesById(names);
+      })
+      .catch(() => {
+        if (!cancelled) setSubjectNamesById({});
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [collegeSections, isCollegeExamMode]);
+
+  useEffect(() => {
     if (!isCollegeExamMode || !selectedSectionId) {
       setSectionSubjectIds([]);
       setSectionSubjectNames({});
@@ -225,6 +253,7 @@ const AdminExamSeriesDetail = () => {
           .filter(Boolean);
         setSectionSubjectIds(ids);
         setSectionSubjectNames(names);
+        setSubjectNamesById((prev) => ({ ...prev, ...names }));
       })
       .catch(() => {
         if (!cancelled) {
@@ -420,6 +449,17 @@ const AdminExamSeriesDetail = () => {
     const name = (c.name || "").trim();
     if (name) return name;
     return [c.grade, c.section].filter(Boolean).join(" · ") || id;
+  };
+
+  const subjectLabel = (subjectId: string) => {
+    const id = (subjectId || "").trim();
+    if (!id) return "";
+    return (
+      subjectNamesById[id] ||
+      sectionSubjectNames[id] ||
+      resolveReferenceValueName(referenceValues, ReferenceValueCategory.SUBJECT, id) ||
+      id
+    );
   };
 
   return (
@@ -670,9 +710,7 @@ const AdminExamSeriesDetail = () => {
                 <TableBody>
                   {sessions.map((s) => (
                     <TableRow key={s.id}>
-                      <TableCell>
-                        {resolveReferenceValueName(referenceValues, ReferenceValueCategory.SUBJECT, s.subjectId)}
-                      </TableCell>
+                      <TableCell>{subjectLabel(s.subjectId || "")}</TableCell>
                       <TableCell>{s.examDate}</TableCell>
                       <TableCell>
                         {s.startTime?.slice(0, 5)} – {s.endTime?.slice(0, 5)}

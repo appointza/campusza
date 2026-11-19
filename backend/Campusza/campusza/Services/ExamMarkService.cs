@@ -461,6 +461,7 @@ namespace Campusza.Services.Campusza
             var marks = await LoadMarksForEnrollmentsTransaction(db, orgId, sessions.Select(s => s.id).ToList(),
                 new[] { enrollment.enrollmentid });
 
+            var subjectNames = await ResolveSubjectNamesTransaction(db, orgId, refs, sessions.Select(s => s.subjectid));
             var subjects = new List<ExamStudentResultSubjectRow>();
             foreach (var session in sessions)
             {
@@ -469,7 +470,7 @@ namespace Campusza.Services.Campusza
                 {
                     sessionid = session.id,
                     subjectid = session.subjectid,
-                    subjectname = ResolveRefName(refs, "subject", session.subjectid),
+                    subjectname = subjectNames.TryGetValue(session.subjectid ?? "", out var sn) ? sn : (session.subjectid ?? ""),
                     maxmarks = session.maxmarks,
                     passingmarks = session.passingmarks,
                     marksobtained = mark?.marksobtained,
@@ -560,6 +561,7 @@ namespace Campusza.Services.Campusza
             var seats = await examSeatingService.SelectTransaction(db, orgId, req.examsessionid);
             var seat = seats.FirstOrDefault(s =>
                 string.Equals(s.studentenrollmentid, req.studentenrollmentid, StringComparison.OrdinalIgnoreCase));
+            var subjectNames = await ResolveSubjectNamesTransaction(db, orgId, refs, new[] { session.subjectid });
 
             return new ExamHallTicketRes
             {
@@ -568,7 +570,7 @@ namespace Campusza.Services.Campusza
                 rollnumber = profile.rollnumber,
                 admissionnumber = profile.admissionnumber ?? "",
                 seriesname = series.name,
-                subjectname = ResolveRefName(refs, "subject", session.subjectid),
+                subjectname = subjectNames.TryGetValue(session.subjectid ?? "", out var sn) ? sn : (session.subjectid ?? ""),
                 examdate = session.examdate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                 starttime = FormatTime(session.starttime),
                 endtime = FormatTime(session.endtime),
@@ -633,11 +635,12 @@ namespace Campusza.Services.Campusza
                 classid = classId,
             });
 
+            var subjectNames = await ResolveSubjectNamesTransaction(db, orgId, refs, sessions.Select(s => s.subjectid));
             var sessionColumns = sessions.Select(s => new ExamMarkRegisterSessionColumn
             {
                 sessionid = s.id,
                 subjectid = s.subjectid,
-                subjectname = ResolveRefName(refs, "subject", s.subjectid),
+                subjectname = subjectNames.TryGetValue(s.subjectid ?? "", out var sn) ? sn : (s.subjectid ?? ""),
                 maxmarks = s.maxmarks,
                 passingmarks = s.passingmarks,
                 examdate = s.examdate == DateTime.MinValue ? "" : s.examdate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
@@ -1189,6 +1192,64 @@ namespace Campusza.Services.Campusza
                 string.Equals(r.category, category, StringComparison.OrdinalIgnoreCase)
                 && string.Equals(r.id, id, StringComparison.OrdinalIgnoreCase));
             return match?.name ?? id;
+        }
+
+        /// <summary>
+        /// School subjects live in reference_values; college subjects are course_subjects rows (UUID ids).
+        /// </summary>
+        private async Task<Dictionary<string, string>> ResolveSubjectNamesTransaction(
+            IDb db,
+            string orgId,
+            List<ReferenceValue> refs,
+            IEnumerable<string?> subjectIds)
+        {
+            var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var missing = new List<string>();
+            foreach (var raw in subjectIds)
+            {
+                var id = (raw ?? "").Trim();
+                if (string.IsNullOrWhiteSpace(id) || result.ContainsKey(id)) continue;
+                var fromRef = refs.FirstOrDefault(r =>
+                    string.Equals(r.category, "subject", StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(r.id, id, StringComparison.OrdinalIgnoreCase));
+                if (fromRef != null && !string.IsNullOrWhiteSpace(fromRef.name))
+                {
+                    result[id] = fromRef.name;
+                    continue;
+                }
+                missing.Add(id);
+            }
+
+            if (missing.Count == 0) return result;
+
+            var ids = missing.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            var placeholders = string.Join(", ", ids.Select((_, i) => $"@sid{i}"));
+            var query = $@"
+                SELECT id, subject_name
+                FROM course_subjects
+                WHERE organization_id = @organization_id
+                  AND id IN ({placeholders})";
+            var cmd = db.GetCommand(query);
+            db.AddParameter(cmd, "organization_id", DbTypes.Types.String).Value = orgId;
+            for (var i = 0; i < ids.Count; i++)
+                db.AddParameter(cmd, $"sid{i}", DbTypes.Types.String).Value = ids[i];
+            using (var reader = await db.Execute(cmd))
+            {
+                while (await reader.ReadAsync())
+                {
+                    var id = reader["id"]?.ToString() ?? "";
+                    var name = reader["subject_name"]?.ToString() ?? "";
+                    if (!string.IsNullOrWhiteSpace(id) && !string.IsNullOrWhiteSpace(name))
+                        result[id] = name;
+                }
+            }
+
+            foreach (var id in missing)
+            {
+                if (!result.ContainsKey(id))
+                    result[id] = id;
+            }
+            return result;
         }
 
         private static string ResolveDisplayName(string? first, string? last, string? full, string? email)
