@@ -213,7 +213,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 ### `/register`
 - **Who:** Public
 - **Purpose:** New organization signup.
-- **Rules:** Organization type has two choices: **School** and **College**. A new organization is saved as `school` or `college`. Choosing type (and finishing register) stores the type for `/signin` wording; placeholders use neutral institution emails/URLs (`admin@yourinstitution.edu`).
+- **Rules:** Organization type has two choices: **School** and **College**. A new organization is saved as `school` or `college`. If an existing `campusza_user` session is present, it is cleared on open (banner explains who was signed in) so registration cannot keep the old org; after save, `/signin` is shown without dropping into the previous organisation. Choosing type stores org type for in-app screens after login; public `/signin` stays neutral. Placeholders use neutral institution emails/URLs (`admin@yourinstitution.edu`).
 
 ---
 
@@ -785,6 +785,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 | 2026-11-19 | Import | College student template uses a full Section name (or programme/batch/semester/section columns). |
 | 2026-11-19 | Sign-in | Student mobile not found message; PIN step after DOB; dates as 18 Nov 2026; DOB dd/mm/yyyy. |
 | 2026-11-19 | Sign-in | Public page uses neutral Campusza wording; does not read school/college from localStorage. |
+| 2026-11-19 | Register | Clears any existing session on open/after save so /signin cannot reopen the old org. |
 | 2026-11-19 | College wording | Shared terminology map: Faculty, Section, Semester, Guardian; signup review shows College; fees/import/sign-in/sections use it. |
 | 2026-11-19 | College wording | Finish org-type term map on fees, exams, marks, attendance, dashboard, student app, import, onboarding, sign-in after register. |
 | 2026-11-19 | Dates | Exam All sessions and other list dates use shared short formatter (21 Nov 2026). |

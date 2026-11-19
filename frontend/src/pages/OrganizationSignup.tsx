@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,7 +16,8 @@ import { useToast } from "@/hooks/use-toast";
 import { ArrowLeft, ArrowRight, Building2, User, Check } from "lucide-react";
 import logo from "@/assets/logo.jpg";
 import { organizationService } from "@/services/organization.service";
-import { rememberInstitutionType } from "@/utils/org-terminology";
+import { clearStoredInstitutionType, rememberInstitutionType } from "@/utils/org-terminology";
+import { clearAuthSession, readAuthSession, readStoredAuthUser } from "@/utils/auth-session";
 
 const steps = [
   { id: 1, title: "Organization Info", icon: Building2 },
@@ -29,6 +30,7 @@ const OrganizationSignup = () => {
   const { toast } = useToast();
   const [currentStep, setCurrentStep] = useState(1);
   const [loading, setLoading] = useState(false);
+  const [signedOutNotice, setSignedOutNotice] = useState("");
   const [formData, setFormData] = useState({
     // Organization Info
     organizationName: "",
@@ -48,6 +50,22 @@ const OrganizationSignup = () => {
     adminPassword: "",
     confirmPassword: "",
   });
+
+  useEffect(() => {
+    const session = readAuthSession();
+    if (!session) return;
+    const raw = readStoredAuthUser() || {};
+    const who =
+      String(raw.displayname || raw.displayName || "").trim() ||
+      session.email?.trim() ||
+      session.mobile?.trim() ||
+      "another account";
+    clearAuthSession();
+    clearStoredInstitutionType();
+    setSignedOutNotice(
+      `You're signed in as ${who} — that session was ended so you can register a new organisation.`
+    );
+  }, []);
 
   const handleInputChange = (field: string, value: string) => {
     if (field === "organizationType") rememberInstitutionType(value);
@@ -121,12 +139,14 @@ const OrganizationSignup = () => {
         adminPassword: formData.adminPassword,
       });
 
+      clearAuthSession();
+      clearStoredInstitutionType();
       rememberInstitutionType(formData.organizationType);
       toast({
         title: "Organization Registered!",
         description: "Your organization has been successfully registered. You can now sign in.",
       });
-      navigate("/signin", { state: { institutionType: formData.organizationType } });
+      navigate("/signin", { replace: true });
     } catch (error: any) {
       let message = "Registration failed. Please try again.";
       const responseData = error?.response?.data;
@@ -434,6 +454,11 @@ const OrganizationSignup = () => {
           </CardHeader>
 
           <CardContent className="pt-6">
+            {signedOutNotice ? (
+              <p className="mb-4 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-900 dark:text-amber-100">
+                {signedOutNotice}
+              </p>
+            ) : null}
             {/* Progress Steps */}
             <div className="flex items-center justify-center mb-8">
               {steps.map((step, index) => (
