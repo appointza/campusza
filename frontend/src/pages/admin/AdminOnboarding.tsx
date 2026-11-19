@@ -1399,7 +1399,11 @@ const AdminOnboarding = () => {
                       </li>
                     ))}
                   </ul>
-                  <p>A school year can hold Term 1, Term 2, and Term 3. Each name is unique in that year. The next year can use Term 1 again.</p>
+                  <p>
+                    {isCollege
+                      ? "An academic year can hold Semester 1, Semester 2. Each name is unique in that year. The next year can use Semester 1 again."
+                      : "A school year can hold Term 1, Term 2, and Term 3. Each name is unique in that year. The next year can use Term 1 again."}
+                  </p>
                 </div>
               ) : null}
               {termNameConflict ? (

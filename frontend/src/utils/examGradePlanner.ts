@@ -31,7 +31,8 @@ export function defaultMarksForExamType(examTypeName: string | null | undefined)
   } else if (n.includes("mid") || n.includes("unit")) {
     maxMarks = 50;
   }
-  const passingMarks = Math.max(1, Math.round(maxMarks * 0.35));
+  // Prefer round pass marks (Internal 25 → 10, not 9) while staying near 40%.
+  const passingMarks = Math.max(1, Math.round(maxMarks * 0.4));
   return { maxMarks, passingMarks };
 }
 

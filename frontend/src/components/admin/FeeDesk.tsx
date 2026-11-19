@@ -11,7 +11,7 @@ import { RecordFeePaymentDialog } from "@/components/admin/RecordFeePaymentDialo
 import { formatShortDate } from "@/utils/date";
 import { readablePart } from "@/utils/class-label";
 import { collegeService, isCollegeInstitution } from "@/services/college.service";
-import { orgTerms } from "@/utils/org-terminology";
+import { orgTerms, readStoredInstitutionType, rememberInstitutionType } from "@/utils/org-terminology";
 
 const heads = [
   { id: "tuition", label: "Tuition" },
@@ -23,7 +23,11 @@ const heads = [
 
 export function FeeDesk({ classes, yearId }: { classes: Class[]; yearId: string }) {
   const { toast } = useToast();
-  const [isCollege, setIsCollege] = useState(false);
+  const [isCollege, setIsCollege] = useState(() => {
+    const stored = readStoredInstitutionType();
+    return stored ? isCollegeInstitution(stored) : false;
+  });
+  const [orgTypeReady, setOrgTypeReady] = useState(() => Boolean(readStoredInstitutionType()));
   const terms = orgTerms(isCollege);
   const [classId, setClassId] = useState("");
   const [head, setHead] = useState("tuition");
@@ -49,7 +53,8 @@ export function FeeDesk({ classes, yearId }: { classes: Class[]; yearId: string 
   const className = (item: Class) => {
     const sectionLabel = readablePart(item.section);
     const section = sectionLabel ? ` · ${sectionLabel}` : "";
-    const name = item.name && !/^\d+$/.test(item.name) ? item.name : "Class";
+    const name =
+      item.name && !/^\d+$/.test(item.name) ? item.name : orgTypeReady ? terms.classNoun : "…";
     return `${name}${section}`;
   };
 
@@ -58,9 +63,15 @@ export function FeeDesk({ classes, yearId }: { classes: Class[]; yearId: string 
     collegeService
       .institution()
       .then((info) => {
-        if (!cancelled) setIsCollege(Boolean(info.iscollege) || isCollegeInstitution(info.institutiontype));
+        if (cancelled) return;
+        const college = Boolean(info.iscollege) || isCollegeInstitution(info.institutiontype);
+        rememberInstitutionType(info.institutiontype || (college ? "college" : "school"));
+        setIsCollege(college);
+        setOrgTypeReady(true);
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (!cancelled) setOrgTypeReady(true);
+      });
     return () => {
       cancelled = true;
     };

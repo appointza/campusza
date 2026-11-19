@@ -99,6 +99,12 @@ import {
   summarizeSubjectsByWeek,
 } from "@/pages/admin/schedule/utils/subject-week-summary";
 import { isInternalId, readablePart } from "@/utils/class-label";
+import { collegeService, isCollegeInstitution } from "@/services/college.service";
+import {
+  orgTerms,
+  readStoredInstitutionType,
+  rememberInstitutionType,
+} from "@/utils/org-terminology";
 
 const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const dayShort: Record<string, string> = {
@@ -341,6 +347,27 @@ const AdminSchedule = () => {
   const [selectedClassView, setSelectedClassView] = useState<string>("");
   const [loading, setLoading] = useState(true);
   const [autoGenerateOpen, setAutoGenerateOpen] = useState(false);
+  const [isCollege, setIsCollege] = useState(() => {
+    const stored = readStoredInstitutionType();
+    return stored ? isCollegeInstitution(stored) : false;
+  });
+  const termsMap = orgTerms(isCollege);
+
+  useEffect(() => {
+    let cancelled = false;
+    collegeService
+      .institution()
+      .then((info) => {
+        if (cancelled) return;
+        const college = Boolean(info.iscollege) || isCollegeInstitution(info.institutiontype);
+        rememberInstitutionType(info.institutiontype || (college ? "college" : "school"));
+        setIsCollege(college);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const [newSchedule, setNewSchedule] = useState({
     day: "",
@@ -1240,7 +1267,7 @@ const AdminSchedule = () => {
       setAutoGenerateOpen(false);
       toast({
         title: "Timetable applied",
-        description: `${result.entries.length} period(s) saved across ${affectedClassIds.length} class(es).`,
+        description: `${result.entries.length} period(s) saved across ${affectedClassIds.length} ${termsMap.classOrClasses}.`,
       });
     } catch {
       toast({
@@ -1259,8 +1286,13 @@ const AdminSchedule = () => {
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-display font-bold text-foreground">Class timetable</h1>
-            <p className="text-muted-foreground">See each class for the year in the sidebar. Record leave when a teacher is away.</p>
+            <h1 className="text-2xl font-display font-bold text-foreground">
+              {isCollege ? "Timetable" : "Class timetable"}
+            </h1>
+            <p className="text-muted-foreground">
+              See each {termsMap.classSingularLower} for the year in the sidebar. Record leave when a{" "}
+              {termsMap.teacher.toLowerCase()} is away.
+            </p>
           </div>
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" onClick={() => setAutoGenerateOpen(true)}>
@@ -1320,7 +1352,7 @@ const AdminSchedule = () => {
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
           <TabsList className="grid w-full grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 lg:w-auto lg:inline-grid">
             <TabsTrigger value="timetable">Timetable</TabsTrigger>
-            <TabsTrigger value="class-view">Class View</TabsTrigger>
+            <TabsTrigger value="class-view">{termsMap.classNoun} View</TabsTrigger>
             <TabsTrigger value="staff-view">Staff View</TabsTrigger>
             <TabsTrigger value="leaves">Leave Management</TabsTrigger>
             <TabsTrigger value="replacements">Replacements</TabsTrigger>
@@ -1370,7 +1402,7 @@ const AdminSchedule = () => {
             ) : classOptionsDisplay.length === 0 ? (
               <Card>
                 <CardContent className="py-10 text-center text-sm text-muted-foreground">
-                  No classes yet. Create classes first, then build timetables here.
+                  No {termsMap.classesLower} yet. Create {termsMap.classesLower} first, then build timetables here.
                 </CardContent>
               </Card>
             ) : (
@@ -1393,7 +1425,7 @@ const AdminSchedule = () => {
                           </CardTitle>
                           {ctx.orderedGradePeriods.length === 0 ? (
                             <CardDescription className="text-xs text-amber-800">
-                              No period times for this grade —{" "}
+                              No period times for this {termsMap.grade.toLowerCase()} —{" "}
                               <a href="/admin/bell-schedule" className="underline font-medium">
                                 set period times
                               </a>
@@ -1527,8 +1559,8 @@ const AdminSchedule = () => {
                 ) : filteredClasses.length === 0 ? (
                   <p className="text-sm text-muted-foreground text-center py-8">
                     {classOptionsDisplay.length === 0
-                      ? "No classes yet. Create classes first."
-                      : "No classes match your search."}
+                      ? `No ${termsMap.classesLower} yet. Create ${termsMap.classesLower} first.`
+                      : `No ${termsMap.classesLower} match your search.`}
                   </p>
                 ) : (
                   <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -1671,7 +1703,7 @@ const AdminSchedule = () => {
                     <SelectContent className="bg-card">
                       {filteredStaff.map(s => (
                         <SelectItem key={s.id} value={s.id}>
-                          {s.name} - {s.department}
+                          {s.department ? `${s.name} — ${s.department}` : s.name}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -2478,7 +2510,7 @@ const AdminSchedule = () => {
             <CardContent className="pt-6">
               <div className="text-center">
                 <div className="text-3xl font-bold text-blue-600">{loading ? "—" : schedule.length}</div>
-                <p className="text-sm text-muted-foreground">Scheduled Classes</p>
+                <p className="text-sm text-muted-foreground">Scheduled {termsMap.classes}</p>
               </div>
             </CardContent>
           </Card>

@@ -35,6 +35,7 @@ import { StudentEditStudentFeesSection } from "@/components/students/StudentEdit
 import { StudentEditDocumentsSection } from "@/components/students/StudentEditDocumentsSection";
 import { isStudentEditTab, type StudentEditTab } from "@/components/students/student-edit-tabs";
 import { classDisplayName, readablePart, shortYear } from "@/utils/class-label";
+import { orgTermsFromStorage } from "@/utils/org-terminology";
 
 export type { StudentEditTab };
 
@@ -234,7 +235,8 @@ export function StudentEditDialog({
     }
   };
 
-  const description = `Profile fields are stored on the student record. Class, section, and roll number apply to the current enrollment${classLabel ? ` (${classLabel})` : ""}.`;
+  const termsMap = orgTermsFromStorage();
+  const description = `Profile fields are stored on the student record. ${termsMap.classNoun}, section, and roll number apply to the current enrollment${classLabel ? ` (${classLabel})` : ""}.`;
 
   const formBody = loading || !student ? (
     <div className="py-12 text-center text-muted-foreground">Loading student…</div>
@@ -243,7 +245,7 @@ export function StudentEditDialog({
       <TabsList className="grid w-full grid-cols-3 sm:grid-cols-5 lg:grid-cols-9 h-auto gap-1 shrink-0">
               <TabsTrigger value="basic" className="text-xs">Basic</TabsTrigger>
               <TabsTrigger value="academic" className="text-xs">Academic</TabsTrigger>
-              <TabsTrigger value="parents" className="text-xs">Parents</TabsTrigger>
+              <TabsTrigger value="parents" className="text-xs">{termsMap.parents}</TabsTrigger>
               <TabsTrigger value="address" className="text-xs">Address</TabsTrigger>
               <TabsTrigger value="medical" className="text-xs">Medical</TabsTrigger>
               <TabsTrigger value="transport" className="text-xs">Transport</TabsTrigger>

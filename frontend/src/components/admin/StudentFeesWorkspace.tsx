@@ -40,7 +40,11 @@ import { readablePart } from "@/utils/class-label";
 import { Plus, RefreshCw, Search } from "lucide-react";
 import { CreateStudentFeesDialog } from "@/components/admin/CreateStudentFeesDialog";
 import { collegeService, isCollegeInstitution } from "@/services/college.service";
-import { orgTerms } from "@/utils/org-terminology";
+import {
+  orgTerms,
+  readStoredInstitutionType,
+  rememberInstitutionType,
+} from "@/utils/org-terminology";
 import { FeeDesk } from "@/components/admin/FeeDesk";
 import { RecordFeePaymentDialog } from "@/components/admin/RecordFeePaymentDialog";
 import { useAdminAcademicYear } from "@/contexts/AdminAcademicYearContext";
@@ -66,17 +70,25 @@ export function StudentFeesWorkspace() {
   const [referenceValues, setReferenceValues] = useState<ReferenceValue[]>([]);
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [payFeeId, setPayFeeId] = useState("");
-  const [isCollege, setIsCollege] = useState(false);
-  const termsMap = orgTerms(isCollege);
+  const [isCollege, setIsCollege] = useState<boolean | null>(() => {
+    const stored = readStoredInstitutionType();
+    return stored ? isCollegeInstitution(stored) : null;
+  });
+  const termsMap = orgTerms(Boolean(isCollege));
 
   useEffect(() => {
     let cancelled = false;
     collegeService
       .institution()
       .then((info) => {
-        if (!cancelled) setIsCollege(Boolean(info.iscollege) || isCollegeInstitution(info.institutiontype));
+        if (cancelled) return;
+        const college = Boolean(info.iscollege) || isCollegeInstitution(info.institutiontype);
+        rememberInstitutionType(info.institutiontype || (college ? "college" : "school"));
+        setIsCollege(college);
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (!cancelled) setIsCollege((prev) => (prev === null ? false : prev));
+      });
     return () => {
       cancelled = true;
     };
@@ -241,11 +253,13 @@ export function StudentFeesWorkspace() {
               </Select>
             </div>
             <div className="space-y-2 md:col-span-4 lg:col-span-3">
-              <Label className="text-xs font-medium text-muted-foreground">{termsMap.classNoun}</Label>
+              <Label className="text-xs font-medium text-muted-foreground">
+                {isCollege === null ? "…" : termsMap.classNoun}
+              </Label>
               <Select
                 value={filterClassId}
                 onValueChange={setFilterClassId}
-                disabled={!yearSelected}
+                disabled={!yearSelected || isCollege === null}
               >
                 <SelectTrigger className="h-9 w-full">
                   <SelectValue

@@ -20,6 +20,7 @@ import {
   syncSuperAdminFlagFromApi,
 } from "@/utils/auth-session";
 import { collegeService } from "@/services/college.service";
+import { readStoredInstitutionType, rememberInstitutionType } from "@/utils/org-terminology";
 
 const triggerFocus =
   "outline-none focus-visible:ring-2 focus-visible:ring-border focus-visible:ring-offset-0";
@@ -27,8 +28,16 @@ const triggerFocus =
 export function AdminSidebarNavMenu({ role, onNavigate }: { role: UserRole; onNavigate?: () => void }) {
   const location = useLocation();
   const [superAdmin, setSuperAdmin] = useState(() => isSuperAdminFromStorage());
-  const [institutionType, setInstitutionType] = useState("school");
-  const { standalone, groups } = getAdminSidebarNav(role, superAdmin, institutionType);
+  // null until known — avoids a ~0.6s flash of school labels (Classes / Holidays) on college orgs.
+  const [institutionType, setInstitutionType] = useState<string | null>(
+    () => readStoredInstitutionType() || null
+  );
+  const typeReady = institutionType !== null;
+  const { standalone, groups } = getAdminSidebarNav(
+    role,
+    superAdmin,
+    institutionType || "school"
+  );
   const activeGroupId = getNavGroupIdForPath(location.pathname, groups);
 
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => {
@@ -57,15 +66,21 @@ export function AdminSidebarNavMenu({ role, onNavigate }: { role: UserRole; onNa
   }, []);
 
   useEffect(() => {
-    if (superAdmin) return;
+    if (superAdmin) {
+      setInstitutionType((prev) => prev || "school");
+      return;
+    }
     let cancelled = false;
     collegeService
       .institution()
       .then((info) => {
-        if (!cancelled) setInstitutionType(info.institutiontype || "school");
+        if (cancelled) return;
+        const type = (info.institutiontype || "school").trim().toLowerCase() || "school";
+        rememberInstitutionType(type);
+        setInstitutionType(type);
       })
       .catch(() => {
-        /* school nav stays in place when the type cannot be read */
+        if (!cancelled) setInstitutionType((prev) => prev || "school");
       });
     return () => {
       cancelled = true;
@@ -75,11 +90,20 @@ export function AdminSidebarNavMenu({ role, onNavigate }: { role: UserRole; onNa
   return (
     <div className="flex flex-col flex-1 min-h-0">
       <nav className="sidebar-nav-scroll flex-1 px-2.5 py-1 space-y-0.5 overflow-y-auto">
-        {standalone.map((item) => (
-          <SidebarNavItem key={item.href} item={item} onNavigate={onNavigate} />
-        ))}
+        {!typeReady ? (
+          <div className="space-y-2 px-1 py-2" aria-hidden>
+            <div className="h-8 rounded-md bg-muted/60 animate-pulse" />
+            <div className="h-8 rounded-md bg-muted/60 animate-pulse" />
+            <div className="h-8 rounded-md bg-muted/60 animate-pulse" />
+          </div>
+        ) : null}
+        {typeReady
+          ? standalone.map((item) => (
+              <SidebarNavItem key={item.href} item={item} onNavigate={onNavigate} />
+            ))
+          : null}
 
-        {groups.length > 0 ? (
+        {typeReady && groups.length > 0 ? (
           <div className="mt-3 space-y-0.5 border-t border-sidebar-border/70 pt-3">
             {groups.map((group) => {
               const open = openGroups[group.id] ?? false;

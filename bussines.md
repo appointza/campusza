@@ -259,7 +259,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
   - Finishing setup reloads the academic year list and selects the year used for the term, shown as 2026-27. Classes does not ask you to choose a year again.
   - Reference chips can be added; suggested/added chips are not shown as removable clutter on wrong steps.
   - Staff roles/departments belong on the staff step, not the grading step.
-  - **Terms step:** A school year can hold **Term 1, Term 2, and Term 3** (or more). Each name is unique in that year. Dates should cover the year and not overlap. The next year can use Term 1 again. Duplicate name + year is blocked. Lists existing terms for the selected year.
+  - **Terms step:** A school year can hold **Term 1, Term 2, and Term 3** (or more). A college year can hold **Semester 1, Semester 2**. Each name is unique in that year. Dates should cover the year and not overlap. The next year can reuse the first term/semester name. Duplicate name + year is blocked. Lists existing terms for the selected year.
   - **Settings → References → Academic terms** lists **every** term (all years). The year column is the term’s academic year. Sidebar year does not hide terms on this screen. Dates show as **1 Jan 2017 – 13 Mar 2017**.
   - A **college** setup says "Set up your college". It suggests departments (Computer Science, Commerce, English, Mathematics), exam types (Internal Assessment 1 and 2, Model Exam, Semester End Exam), and faculty roles (Faculty, HOD, Class advisor). School grades such as LKG and 1–10 are not required and are not offered. The checklist says **First programme and batch** instead of First class. After the programme, batch, and section are saved, Continue is enabled and admin screens stop redirecting to onboarding. Re-saving the same programme code updates that programme instead of saying the course code is already used. **Save programme** shows a spinner while it saves. Register says "Set up your college" after College is chosen, and the student-count list includes "More than 1,000 students".
   - **College** organizations use these same terms as Odd/Even calendar terms. A course semester (Semester 5 of the degree) is not the same as a term.
@@ -804,6 +804,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 | 2026-11-19 | Exam planner | Prefill dates from saved sessions including Published; explain lock when published. |
 | 2026-11-19 | Fees payment | Record payment defaults date to today; amount placeholder is pending balance. |
 | 2026-11-19 | College wording | Shared terminology map: Faculty, Section, Semester, Guardian; signup review shows College; fees/import/sign-in/sections use it. |
+| 2026-11-19 | College wording | Timetable/calendar nav, wizard terms, schedule Class View, student edit; wait for org type before school/college labels. |
 | 2026-11-19 | Settings | Academic structure student counts match Classes live enrollment. |
 | 2026-11-19 | Timetable | Add Schedule always has Class; teacher labels drop trailing dash; empty Staff subjects hidden. |
 | 2026-11-19 | UI labels | Fees, period times, timetable, classes, and rooms hide raw numeric/UUID ids; show names only. |

@@ -163,12 +163,14 @@ export const adminSidebarNav: AdminSidebarNav = {
         },
         {
           label: "Class timetable",
+          collegeLabel: "Timetable",
           href: "/admin/schedule",
           icon: navIcon(CalendarRange),
           roles: ["admin", "admin_staff"],
         },
         {
           label: "Holidays",
+          collegeLabel: "College calendar",
           href: "/admin/school-calendar",
           icon: navIcon(CalendarDays),
           roles: ["admin", "admin_staff"],
