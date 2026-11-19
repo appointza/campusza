@@ -20,6 +20,8 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { studentClassLine } from "@/utils/class-label";
+import { collegeService, isCollegeInstitution } from "@/services/college.service";
+import { orgTerms } from "@/utils/org-terminology";
 
 const emptyPage = (): StudentDashboardPage => ({
   studentid: "",
@@ -125,6 +127,8 @@ export default function StudentDashboard() {
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const [isCollege, setIsCollege] = useState(false);
+  const termsMap = orgTerms(isCollege);
 
   useEffect(() => {
     setLoading(true);
@@ -137,6 +141,16 @@ export default function StudentDashboard() {
         setPage(emptyPage());
       })
       .finally(() => setLoading(false));
+    let cancelled = false;
+    collegeService
+      .institution()
+      .then((info) => {
+        if (!cancelled) setIsCollege(Boolean(info.iscollege) || isCollegeInstitution(info.institutiontype));
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const classLabel = useMemo(
@@ -147,8 +161,9 @@ export default function StudentDashboard() {
         section: page.section,
         roll: rollNumber,
         year: page.academicyearlabel || page.academicyear,
+        classNoun: termsMap.classNoun,
       }),
-    [page, rollNumber],
+    [page, rollNumber, termsMap.classNoun],
   );
 
   const resultTrend =
@@ -178,7 +193,9 @@ export default function StudentDashboard() {
                 {page.admissionnumber ? <span>Adm. {page.admissionnumber}</span> : null}
                 {rollNumber ? <span>Roll no. {rollNumber}</span> : null}
                 {page.classteachername && page.classteachername !== "—" ? (
-                  <span>Class teacher: {page.classteachername}</span>
+                  <span>
+                    {isCollege ? "Section advisor" : "Class teacher"}: {page.classteachername}
+                  </span>
                 ) : null}
                 {page.greetingdate ? <span>{formatDisplayDate(page.greetingdate)}</span> : null}
               </div>
@@ -467,7 +484,7 @@ export default function StudentDashboard() {
           <Card className="shadow-sm">
             <CardHeader className="flex flex-row items-center justify-between pb-2">
               <CardTitle className="text-base font-display flex items-center gap-1.5">
-                <CalendarDays className="w-4 h-4" /> School calendar
+                <CalendarDays className="w-4 h-4" /> {termsMap.calendarLabel}
               </CardTitle>
               <Link to="/student/notifications" className="text-xs text-primary inline-flex items-center gap-0.5">
                 Calendar <ChevronRight className="w-3.5 h-3.5" />

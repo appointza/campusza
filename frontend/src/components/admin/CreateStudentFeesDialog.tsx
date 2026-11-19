@@ -18,6 +18,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
+import { collegeService, isCollegeInstitution } from "@/services/college.service";
 import { studentFeeService } from "@/services/student-fee.service";
 import { studentService } from "@/services/student.service";
 import { classConfigurationService } from "@/services/class-configuration.service";
@@ -27,6 +28,7 @@ import {
   type ReferenceValue,
 } from "@/models/referencevalue.model";
 import { academicYearsMatch } from "@/utils/academic-year-match";
+import { orgTerms } from "@/utils/org-terminology";
 import type { Term } from "@/models/term.model";
 import type { Class } from "@/models/class.model";
 import type { Student } from "@/models/student.model";
@@ -52,17 +54,18 @@ function resolveClasses(
   yearId: string,
   termId: string,
   classId: string,
-  referenceValues: ReferenceValue[]
+  referenceValues: ReferenceValue[],
+  shareClassesAcrossTerms: boolean
 ): Class[] {
   if (!yearId) return [];
   if (classId && classId !== OPTIONAL) {
     const c = allClasses.find((x) => x.id === classId);
     if (!c || !academicYearsMatch(c.academicYear, yearId, referenceValues)) return [];
-    if (termId && termId !== OPTIONAL && c.termId && c.termId !== termId) return [];
+    if (!shareClassesAcrossTerms && termId && termId !== OPTIONAL && c.termId && c.termId !== termId) return [];
     return [c];
   }
   let list = allClasses.filter((c) => academicYearsMatch(c.academicYear, yearId, referenceValues));
-  if (termId && termId !== OPTIONAL) {
+  if (!shareClassesAcrossTerms && termId && termId !== OPTIONAL) {
     list = list.filter((c) => !c.termId || c.termId === termId);
   }
   return list.sort((a, b) => a.name.localeCompare(b.name));
@@ -82,6 +85,9 @@ export function CreateStudentFeesDialog({
 }: CreateStudentFeesDialogProps) {
   const { toast } = useToast();
   const [creating, setCreating] = useState(false);
+  const [shareClassesAcrossTerms, setShareClassesAcrossTerms] = useState(true);
+  const [isCollege, setIsCollege] = useState(false);
+  const feeTerms = orgTerms(isCollege);
   const [formYearId, setFormYearId] = useState("");
   const [formTermId, setFormTermId] = useState(OPTIONAL);
   const [formClassId, setFormClassId] = useState(OPTIONAL);
@@ -95,6 +101,26 @@ export function CreateStudentFeesDialog({
     paidAmount: "",
     notes: "",
   });
+
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    collegeService
+      .institution()
+      .then((info) => {
+        if (!cancelled) {
+          const college = Boolean(info.iscollege) || isCollegeInstitution(info.institutiontype);
+          setIsCollege(college);
+          setShareClassesAcrossTerms(!college);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setShareClassesAcrossTerms(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -139,14 +165,14 @@ export function CreateStudentFeesDialog({
   }, [termsForYear, formTermId]);
 
   const classesForForm = useMemo(
-    () => resolveClasses(allClasses, formYearId, formTermId, formClassId, referenceValues),
-    [allClasses, formYearId, formTermId, formClassId, referenceValues]
+    () => resolveClasses(allClasses, formYearId, formTermId, formClassId, referenceValues, shareClassesAcrossTerms),
+    [allClasses, formYearId, formTermId, formClassId, referenceValues, shareClassesAcrossTerms]
   );
 
   const classPickerOptions = useMemo(
     () =>
-      resolveClasses(allClasses, formYearId, formTermId, OPTIONAL, referenceValues),
-    [allClasses, formYearId, formTermId, referenceValues]
+      resolveClasses(allClasses, formYearId, formTermId, OPTIONAL, referenceValues, shareClassesAcrossTerms),
+    [allClasses, formYearId, formTermId, referenceValues, shareClassesAcrossTerms]
   );
 
   useEffect(() => {
@@ -184,7 +210,7 @@ export function CreateStudentFeesDialog({
       const c = allClasses.find((x) => x.id === formClassId);
       parts.push(c?.name ?? "class");
     } else {
-      parts.push(`${classesForForm.length} class(es)`);
+      parts.push(`${classesForForm.length} ${feeTerms.classOrClasses}`);
     }
     if (formStudentId !== OPTIONAL) parts.push("one student");
     else parts.push("all enrolled students in scope");
@@ -198,6 +224,7 @@ export function CreateStudentFeesDialog({
     terms,
     allClasses,
     classesForForm.length,
+    feeTerms.classOrClasses,
   ]);
 
   const termForClass = (cls: Class) => {
@@ -232,7 +259,7 @@ export function CreateStudentFeesDialog({
     if (!config) {
       toast({
         title: "No template",
-        description: "Add fee config under Class config for this class/term.",
+        description: `Add fee config under ${feeTerms.classNoun} config for this ${feeTerms.classSingularLower}/term.`,
         variant: "destructive",
       });
       return;
@@ -324,7 +351,7 @@ export function CreateStudentFeesDialog({
       }
       toast({
         title: "Fees created",
-        description: `${created} created across ${targets.length} class(es); ${skipped} skipped.`,
+        description: `${created} created across ${targets.length} ${feeTerms.classOrClasses}; ${skipped} skipped.`,
       });
       onOpenChange(false);
       onCreated();
@@ -387,7 +414,7 @@ export function CreateStudentFeesDialog({
               </Select>
             </div>
             <div className="space-y-2">
-              <Label>Class (optional)</Label>
+              <Label>{feeTerms.classNoun} (optional)</Label>
               <Select
                 value={formClassId}
                 onValueChange={(v) => {
@@ -397,10 +424,10 @@ export function CreateStudentFeesDialog({
                 disabled={!formYearId}
               >
                 <SelectTrigger className="h-9">
-                  <SelectValue placeholder="All classes" />
+                  <SelectValue placeholder={feeTerms.allClasses} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={OPTIONAL}>All classes in scope</SelectItem>
+                  <SelectItem value={OPTIONAL}>All {feeTerms.classesLower} in scope</SelectItem>
                   {classPickerOptions.map((c) => (
                     <SelectItem key={c.id} value={c.id}>
                       {c.name}
@@ -511,7 +538,7 @@ export function CreateStudentFeesDialog({
             Cancel
           </Button>
           <Button type="button" variant="secondary" onClick={() => void loadTemplate()} disabled={creating}>
-             Load from class config
+            {feeTerms.loadFromClassConfig}
           </Button>
           <Button type="button" onClick={() => void handleSubmit()} disabled={creating || !formYearId}>
             {creating ? "Creating…" : "Create fees"}

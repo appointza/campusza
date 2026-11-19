@@ -44,6 +44,8 @@ import { cn } from "@/lib/utils";
 import { formatDateRange, formatShortDate } from "@/utils/date";
 import { pageService, mapReferenceValuesFromPage } from "@/services/page.service";
 import { examService } from "@/services/exam.service";
+import { collegeService, isCollegeInstitution } from "@/services/college.service";
+import { orgTerms } from "@/utils/org-terminology";
 import type { ExamSeries } from "@/models/exam.model";
 import {
   ReferenceValueCategory,
@@ -251,6 +253,8 @@ const AdminExams = () => {
   const [cancelReason, setCancelReason] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
   const [listLayout, setListLayout] = useState<ExamsListLayout>(() => readExamsLayout());
+  const [isCollege, setIsCollege] = useState(false);
+  const examTerms = orgTerms(isCollege);
 
   const setLayout = (layout: ExamsListLayout) => {
     setListLayout(layout);
@@ -289,7 +293,21 @@ const AdminExams = () => {
   const load = async () => {
     setLoading(true);
     try {
+      try {
+        const info = await collegeService.institution();
+        setIsCollege(Boolean(info.iscollege) || isCollegeInstitution(info.institutiontype));
+      } catch {
+        /* keep school terms */
+      }
       const page = await pageService.getAdminExamsPage();
+      const classOpts = Array.isArray(page.classoptions) ? page.classoptions : [];
+      if (
+        classOpts.some((c) =>
+          String((c as { admissionbatchid?: string }).admissionbatchid ?? "").trim()
+        )
+      ) {
+        setIsCollege(true);
+      }
       const rows = Array.isArray(page.series) ? page.series : [];
       setSeries(
         rows.map((row) => {
@@ -483,7 +501,7 @@ const AdminExams = () => {
           <div>
             <h1 className="text-3xl font-display font-bold">Exams</h1>
             <p className="text-muted-foreground mt-1">
-              Create a series, then set subject exam dates by grade on the timetable page.
+              Create a series, then set subject exam dates {examTerms.planByGrade} on the timetable page.
             </p>
           </div>
           <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
@@ -500,13 +518,13 @@ const AdminExams = () => {
                   {editRow ? (
                     <>
                       Update name, term, dates, assessment type, and instructions here. Subject exam dates are edited
-                      on the grade timetable (button below). While status is Draft or Scheduled you can change sessions;
+                      on the {examTerms.gradeTimetable.toLowerCase()} (button below). While status is Draft or Scheduled you can change sessions;
                       then use Schedule → Publish on the list.
                     </>
                   ) : (
                     <>
-                      Set the exam period (name, term, dates). After save you will open the grade timetable to assign
-                      dates per subject.
+                      Set the exam period (name, term, dates). After save you will open the{" "}
+                      {examTerms.gradeTimetable.toLowerCase()} to assign dates per subject.
                     </>
                   )}
                 </DialogDescription>
@@ -530,7 +548,7 @@ const AdminExams = () => {
                     <p className="font-medium">Make exams active for students</p>
                     {normalizeSeriesStatus(editRow.status) === "draft" && (
                       <ol className="list-decimal list-inside text-muted-foreground space-y-1">
-                        <li>Save changes (details or grade timetable)</li>
+                        <li>Save changes (details or {examTerms.gradeTimetable.toLowerCase()})</li>
                         <li>
                           <strong>Schedule</strong> — locks the plan for go-live
                         </li>
@@ -630,7 +648,7 @@ const AdminExams = () => {
                   <Button type="button" variant="outline" asChild className="w-full sm:w-auto">
                     <Link to={`/admin/exams/${editRow.id}`} onClick={() => setDialogOpen(false)}>
                       <CalendarDays className="h-4 w-4 mr-1" aria-hidden />
-                      Edit grade timetable
+                      Edit {examTerms.gradeTimetable.toLowerCase()}
                     </Link>
                   </Button>
                 ) : (

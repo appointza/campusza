@@ -80,8 +80,17 @@ const SignIn = () => {
   const [terms, setTerms] = useState(orgTermsFromStorage);
 
   useEffect(() => {
-    setTerms(orgTermsFromStorage());
-  }, []);
+    const fromNav = (location.state as { institutionType?: string } | null)?.institutionType;
+    if (fromNav) rememberInstitutionType(fromNav);
+    const refresh = () => setTerms(orgTermsFromStorage());
+    refresh();
+    window.addEventListener("storage", refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      window.removeEventListener("storage", refresh);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [location.key, location.state]);
 
   const returnTo = getSignInReturnPath(
     (location.state as { from?: string } | null)?.from,

@@ -36,6 +36,7 @@ import type { StudentEnrollmentWithProfile } from "@/models/student-enrollment.m
 import type { Class } from "@/models/class.model";
 import { ReferenceValueCategory, getReferenceValuesByCategory, resolveReferenceValueId, resolveReferenceValueName, type ReferenceValue } from "@/models/referencevalue.model";
 import { collegeService, classesForInstitution, isCollegeInstitution } from "@/services/college.service";
+import { orgTerms } from "@/utils/org-terminology";
 import { admissionNumberService } from "@/services/admission-number.service";
 import { defaultAdmissionNumberSettings, type AdmissionNumberSettings } from "@/models/admission-number.model";
 import {
@@ -187,6 +188,7 @@ const AdminStudents = () => {
   const [savingStudent, setSavingStudent] = useState(false);
   const [classOptions, setClassOptions] = useState<Class[]>([]);
   const [isCollege, setIsCollege] = useState(false);
+  const termsMap = orgTerms(isCollege);
   const [referenceValues, setReferenceValues] = useState<ReferenceValue[]>([]);
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [addAttempted, setAddAttempted] = useState(false);
@@ -551,7 +553,7 @@ const AdminStudents = () => {
                   <Input
                     id="email"
                     type="email"
-                    placeholder="john.smith@school.com"
+                    placeholder={termsMap.studentEmailPlaceholder}
                     value={addFormData.email || ""}
                     onChange={(e) => setAddFormData({ ...addFormData, email: e.target.value })}
                   />
@@ -730,7 +732,7 @@ const AdminStudents = () => {
                   <div className="relative flex-1 min-w-[200px]">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                     <Input
-                      placeholder="Search students by name, ID, class, or year..."
+                      placeholder={termsMap.searchStudentsPlaceholder}
                       value={searchTerm}
                       onChange={(e) => setSearchTerm(e.target.value)}
                       className="pl-10"

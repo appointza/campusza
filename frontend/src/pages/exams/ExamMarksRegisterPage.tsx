@@ -10,6 +10,8 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { examService } from "@/services/exam.service";
 import { pageService } from "@/services/page.service";
+import { collegeService, isCollegeInstitution } from "@/services/college.service";
+import { orgTerms } from "@/utils/org-terminology";
 import type { ExamMarkRegister, ExamSeries } from "@/models/exam.model";
 import type { ExamMarkAttendance } from "@/models/exam.model";
 import { Printer, Save } from "lucide-react";
@@ -38,6 +40,8 @@ export function ExamMarksRegisterPage({ role }: Props) {
   const [loading, setLoading] = useState(false);
   const [saveState, setSaveState] = useState("");
   const [reopenReason, setReopenReason] = useState("");
+  const [isCollege, setIsCollege] = useState(false);
+  const termsMap = orgTerms(isCollege);
 
   const cellKey = (sessionId: string, enrollmentId: string) => `${sessionId}:${enrollmentId}`;
 
@@ -46,6 +50,12 @@ export function ExamMarksRegisterPage({ role }: Props) {
       try {
         const series = await examService.selectSeries();
         setSeriesList(series);
+        try {
+          const info = await collegeService.institution();
+          setIsCollege(Boolean(info.iscollege) || isCollegeInstitution(info.institutiontype));
+        } catch {
+          /* keep school terms */
+        }
         if (isAdmin) {
           const page = await pageService.getAdminExamsPage();
           const classes = Array.isArray(page.classoptions) ? page.classoptions : [];
@@ -56,6 +66,7 @@ export function ExamMarksRegisterPage({ role }: Props) {
           }));
           const sections = mapped.filter((c) => c.admissionBatchId);
           setClassOptions(sections.length > 0 ? sections : mapped);
+          if (sections.length > 0) setIsCollege(true);
         } else {
           const page = await pageService.getStaffClassesPage();
           setClassOptions(
@@ -205,7 +216,7 @@ export function ExamMarksRegisterPage({ role }: Props) {
         <div className="flex flex-wrap items-center justify-between gap-3 no-print">
           <div>
             <h1 className="text-2xl font-bold">Exam marks register</h1>
-            <p className="text-sm text-muted-foreground">Class-wide entry by subject session</p>
+            <p className="text-sm text-muted-foreground">{termsMap.classWideEntry}</p>
           </div>
           <div className="flex gap-2">
             <Button variant="outline" onClick={() => window.print()} disabled={!register}>
@@ -235,7 +246,7 @@ export function ExamMarksRegisterPage({ role }: Props) {
               </Select>
             </div>
             <div>
-              <Label>Class</Label>
+              <Label>{termsMap.classNoun}</Label>
               <Select value={classId} onValueChange={setClassId}>
                 <SelectTrigger>
                   <SelectValue placeholder="Select class" />
@@ -347,7 +358,7 @@ export function ExamMarksRegisterPage({ role }: Props) {
         <Card>
           <CardHeader>
             <CardTitle>
-              {register?.examseriesname || "Register"} — {register?.classname || "Class"}
+              {register?.examseriesname || "Register"} — {register?.classname || termsMap.classNoun}
             </CardTitle>
           </CardHeader>
           <CardContent className="overflow-x-auto">

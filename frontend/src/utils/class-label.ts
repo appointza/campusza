@@ -33,17 +33,25 @@ export function classDisplayName(parts: {
   return grade || section;
 }
 
-/** "Class 1-A · Roll no. 1 · 2026-27". Numeric ids are left out. */
+/** "Class 1-A · Roll no. 1 · 2026-27" (or Section … for college). Numeric ids are left out. */
 export function studentClassLine(parts: {
   className?: unknown;
   grade?: unknown;
   section?: unknown;
   roll?: unknown;
   year?: unknown;
+  /** Prefix before the class/section name; default "Class". */
+  classNoun?: string;
 }): string {
   const bits: string[] = [];
   const name = classDisplayName(parts);
-  if (name) bits.push(name.toLowerCase().startsWith("class ") ? name : `Class ${name}`);
+  const noun = (parts.classNoun || "Class").trim() || "Class";
+  if (name) {
+    const lower = name.toLowerCase();
+    const alreadyPrefixed =
+      lower.startsWith("class ") || lower.startsWith("section ") || lower.startsWith(`${noun.toLowerCase()} `);
+    bits.push(alreadyPrefixed ? name : `${noun} ${name}`);
+  }
   const roll = String(parts.roll ?? "").trim();
   if (roll && roll !== "0" && !isInternalId(roll)) bits.push(`Roll no. ${roll}`);
   const year = shortYear(parts.year);

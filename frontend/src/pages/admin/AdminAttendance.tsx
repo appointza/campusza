@@ -64,6 +64,8 @@ import { AttendanceSchoolCalendarDialog } from "@/components/attendance/Attendan
 import { formatShortDate, isPastDateYmd, localDateYmd, shiftYmd, toDateInputValue } from "@/utils/date";
 import { describeApiError } from "@/utils/api-error";
 import { useAdminAcademicYear } from "@/contexts/AdminAcademicYearContext";
+import { collegeService, isCollegeInstitution } from "@/services/college.service";
+import { orgTerms } from "@/utils/org-terminology";
 
 function isStudentVisibleForAttendance(status: string | undefined): boolean {
   const st = (status ?? "").trim().toLowerCase();
@@ -147,6 +149,21 @@ const AdminAttendance = () => {
   const [weekBars, setWeekBars] = useState<{ label: string; rate: number | null }[]>([]);
   const [weekReady, setWeekReady] = useState(false);
   const [weekTick, setWeekTick] = useState(0);
+  const [isCollege, setIsCollege] = useState(false);
+  const termsMap = orgTerms(isCollege);
+
+  useEffect(() => {
+    let cancelled = false;
+    collegeService
+      .institution()
+      .then((info) => {
+        if (!cancelled) setIsCollege(Boolean(info.iscollege) || isCollegeInstitution(info.institutiontype));
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   
   // Staff attendance state - Initialize with existing data
   const staffAttendance = useMemo(() => {
@@ -653,7 +670,7 @@ const AdminAttendance = () => {
             <h1 className="text-3xl font-display font-bold text-foreground">Attendance</h1>
             <p className="text-muted-foreground mt-1">
               {selectedYearName
-                ? `Students and staff for ${selectedYearName} (sidebar) — class teachers and subject teachers on classes in this year.`
+                ? `Students and staff for ${selectedYearName} (sidebar) — ${termsMap.classTeachersHint}.`
                 : "Select an academic year in the sidebar."}
             </p>
           </div>
@@ -774,10 +791,10 @@ const AdminAttendance = () => {
             <div className="flex flex-col sm:flex-row gap-4">
               <Select value={selectedClass} onValueChange={setSelectedClass}>
                 <SelectTrigger className="w-full sm:w-[200px]">
-                  <SelectValue placeholder="Select class" />
+                  <SelectValue placeholder={termsMap.chooseClass} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Classes</SelectItem>
+                  <SelectItem value="all">{termsMap.allClasses}</SelectItem>
                   {classesForYear.map((classItem) => (
                     <SelectItem key={classItem.id} value={classItem.id}>
                       {classItem.name || `${classItem.grade}-${classItem.section}`}
@@ -902,7 +919,7 @@ const AdminAttendance = () => {
               <TableHeader>
                 <TableRow>
                   <TableHead>Student Name</TableHead>
-                  <TableHead>Class</TableHead>
+                  <TableHead>{termsMap.classNoun}</TableHead>
                   <TableHead>Roll No</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead className="text-right">Actions</TableHead>

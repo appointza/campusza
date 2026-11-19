@@ -16,6 +16,7 @@ import { useToast } from "@/hooks/use-toast";
 import { ArrowLeft, ArrowRight, Building2, User, Check } from "lucide-react";
 import logo from "@/assets/logo.jpg";
 import { organizationService } from "@/services/organization.service";
+import { rememberInstitutionType } from "@/utils/org-terminology";
 
 const steps = [
   { id: 1, title: "Organization Info", icon: Building2 },
@@ -49,6 +50,7 @@ const OrganizationSignup = () => {
   });
 
   const handleInputChange = (field: string, value: string) => {
+    if (field === "organizationType") rememberInstitutionType(value);
     setFormData({ ...formData, [field]: value });
   };
 
@@ -119,11 +121,12 @@ const OrganizationSignup = () => {
         adminPassword: formData.adminPassword,
       });
 
+      rememberInstitutionType(formData.organizationType);
       toast({
         title: "Organization Registered!",
         description: "Your organization has been successfully registered. You can now sign in.",
       });
-      navigate("/signin");
+      navigate("/signin", { state: { institutionType: formData.organizationType } });
     } catch (error: any) {
       let message = "Registration failed. Please try again.";
       const responseData = error?.response?.data;
@@ -233,7 +236,7 @@ const OrganizationSignup = () => {
                 <Label htmlFor="website">Website (Optional)</Label>
                 <Input
                   id="website"
-                  placeholder="https://www.yourschool.edu"
+                  placeholder="https://www.yourinstitution.edu"
                   value={formData.website}
                   onChange={(e) => handleInputChange("website", e.target.value)}
                   className="h-12"
@@ -286,7 +289,7 @@ const OrganizationSignup = () => {
               <Input
                 id="adminEmail"
                 type="email"
-                placeholder="admin@yourschool.edu"
+                placeholder="admin@yourinstitution.edu"
                 value={formData.adminEmail}
                 onChange={(e) => handleInputChange("adminEmail", e.target.value)}
                 className="h-12"

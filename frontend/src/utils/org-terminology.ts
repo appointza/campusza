@@ -9,6 +9,8 @@ export type OrgTerms = {
   teachers: string;
   classNoun: string;
   classes: string;
+  classSingularLower: string;
+  classesLower: string;
   grade: string;
   grades: string;
   parent: string;
@@ -22,6 +24,25 @@ export type OrgTerms = {
   importClassHint: string;
   guardianNameLabel: string;
   mentorLabel: string;
+  setupTitle: string;
+  setupIntro: string;
+  classesToday: string;
+  pickAnotherYear: string;
+  allClasses: string;
+  calendarLabel: string;
+  classWideEntry: string;
+  planByGrade: string;
+  gradeTimetable: string;
+  studentEmailPlaceholder: string;
+  adminEmailPlaceholder: string;
+  websitePlaceholder: string;
+  staffEmailPlaceholder: string;
+  searchStudentsPlaceholder: string;
+  allClassesInYear: string;
+  loadFromClassConfig: string;
+  classTeachersHint: string;
+  /** e.g. "class(es)" / "section(s)" */
+  classOrClasses: string;
 };
 
 const SCHOOL_TERMS: OrgTerms = {
@@ -31,6 +52,8 @@ const SCHOOL_TERMS: OrgTerms = {
   teachers: "Teachers",
   classNoun: "Class",
   classes: "Classes",
+  classSingularLower: "class",
+  classesLower: "classes",
   grade: "Grade",
   grades: "Grades",
   parent: "Parent",
@@ -45,6 +68,24 @@ const SCHOOL_TERMS: OrgTerms = {
     "A class like 1-A must already exist. Use class and section columns as in the template.",
   guardianNameLabel: "Parent/Guardian Name",
   mentorLabel: "Teacher",
+  setupTitle: "School setup",
+  setupIntro: "Start with staff, then the lists, a room, and the first term. A class needs a room.",
+  classesToday: "Classes Today",
+  pickAnotherYear: "This year is used on every page. Pick another year to see older classes.",
+  allClasses: "All Classes",
+  calendarLabel: "School calendar",
+  classWideEntry: "Class-wide entry by subject session",
+  planByGrade: "plan by grade",
+  gradeTimetable: "Grade timetable",
+  studentEmailPlaceholder: "john.smith@school.com",
+  adminEmailPlaceholder: "admin@yourinstitution.edu",
+  websitePlaceholder: "https://www.yourinstitution.edu",
+  staffEmailPlaceholder: "sarah@school.edu",
+  searchStudentsPlaceholder: "Search students by name, ID, class, or year...",
+  allClassesInYear: "All classes in this year",
+  loadFromClassConfig: "Load from class config",
+  classTeachersHint: "class teachers and subject teachers on classes in this year",
+  classOrClasses: "class(es)",
 };
 
 const COLLEGE_TERMS: OrgTerms = {
@@ -54,6 +95,8 @@ const COLLEGE_TERMS: OrgTerms = {
   teachers: "Faculty",
   classNoun: "Section",
   classes: "Sections",
+  classSingularLower: "section",
+  classesLower: "sections",
   grade: "Semester",
   grades: "Semesters",
   parent: "Guardian",
@@ -68,6 +111,25 @@ const COLLEGE_TERMS: OrgTerms = {
     "Use the full section name (for example BSC-CS · 2026-29 · Sem 1 · A) or the programme, batch, semester, and section columns.",
   guardianNameLabel: "Guardian name",
   mentorLabel: "Faculty / Mentor",
+  setupTitle: "College setup",
+  setupIntro:
+    "Start with faculty, then the lists, a room, and the first term. A section needs a room.",
+  classesToday: "Sections Today",
+  pickAnotherYear: "This year is used on every page. Pick another year to see older sections.",
+  allClasses: "All Sections",
+  calendarLabel: "College calendar",
+  classWideEntry: "Section-wide entry by subject session",
+  planByGrade: "plan by section",
+  gradeTimetable: "Section timetable",
+  studentEmailPlaceholder: "student@college.edu",
+  adminEmailPlaceholder: "admin@yourinstitution.edu",
+  websitePlaceholder: "https://www.yourinstitution.edu",
+  staffEmailPlaceholder: "faculty@college.edu",
+  searchStudentsPlaceholder: "Search students by name, ID, section, or year...",
+  allClassesInYear: "All sections in this year",
+  loadFromClassConfig: "Load from section config",
+  classTeachersHint: "section mentors and subject faculty on sections in this year",
+  classOrClasses: "section(s)",
 };
 
 export function rememberInstitutionType(type: string | null | undefined): void {

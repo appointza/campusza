@@ -162,9 +162,11 @@ export function countByCategory(values: ReferenceValue[]): Record<string, number
 export function collegeOnboardingSpec(spec: OnboardingCategorySpec): OnboardingCategorySpec {
   switch (spec.category) {
     case ReferenceValueCategory.GRADE:
-      return { ...spec, label: "Year of study", required: false, why: "A college uses a programme and a batch. School grades are not used.", suggestions: [] };
+      return { ...spec, label: "Semester labels", required: false, why: "A college uses a programme and a batch. School grades are not used.", suggestions: [] };
     case ReferenceValueCategory.CLASS_SECTION:
-      return { ...spec, label: "Section", why: "A section is one group in a batch, such as A or B.", suggestions: spec.suggestions };
+      return { ...spec, label: "Section letter", why: "A section is one group in a batch, such as A or B.", suggestions: spec.suggestions };
+    case ReferenceValueCategory.ASSESSMENT_COMPONENT:
+      return { ...spec, label: "Mark columns", why: "Columns on the marks register, such as Internal and External.", suggestions: spec.suggestions };
     case ReferenceValueCategory.DEPARTMENT:
       return {
         ...spec,
@@ -195,11 +197,11 @@ export function collegeOnboardingSpec(spec: OnboardingCategorySpec): OnboardingC
       return {
         ...spec,
         label: "Faculty role",
-        why: "Faculty, the head of department, and the class advisor.",
+        why: "Faculty, the head of department, and the section advisor.",
         suggestions: [
           { code: "FACULTY", name: "Faculty" },
           { code: "HOD", name: "HOD" },
-          { code: "ADVISOR", name: "Class advisor" },
+          { code: "ADVISOR", name: "Section advisor" },
           { code: "PRINCIPAL", name: "Principal" },
         ],
       };

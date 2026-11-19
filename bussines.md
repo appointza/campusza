@@ -193,7 +193,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 ### `/signin`
 - **Who:** Public
 - **Purpose:** Login; session stored for API calls (`campusza_user` in localStorage).
-- **Rules:** A sign-in with no email or password returns "Email and password are required." A sign-in with no mobile or password returns "Mobile number and password are required." Staff tab: enter email — if the account still needs a password, the page shows **Set password** (emails a link on this screen; no separate forgot-password steps). After setting password via the email link, use **I set my password — sign in** to show the password field. Normal accounts see email + password and **Sign In**; **Forgot your password?** sends a reset link inline (same email API). Students: mobile + DOB tab. **`users.isfactory = true`** marks a **platform super admin**; login response includes **`isfactory`** and the session stores it for future cross-org tooling (same admin UI as org admin today).
+- **Rules:** A sign-in with no email or password returns "Email and password are required." A sign-in with no mobile or password returns "Mobile number and password are required." Staff tab: enter email — if the account still needs a password, the page shows **Set password** (emails a link on this screen; no separate forgot-password steps). After setting password via the email link, use **I set my password — sign in** to show the password field. Normal accounts see email + password and **Sign In**; **Forgot your password?** sends a reset link inline (same email API). Students: mobile + DOB tab. **Org wording:** college vs school copy comes from `campusza_institution_type` (set on `/register` and refreshed after staff login) so the first visit after college registration already says college, not school. **`users.isfactory = true`** marks a **platform super admin**; login response includes **`isfactory`** and the session stores it for future cross-org tooling (same admin UI as org admin today).
 
 ### `/auth/forgot-password`
 - **Who:** Public
@@ -213,7 +213,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 ### `/register`
 - **Who:** Public
 - **Purpose:** New organization signup.
-- **Rules:** Organization type has two choices: **School** and **College**. A new organization is saved as `school` or `college`.
+- **Rules:** Organization type has two choices: **School** and **College**. A new organization is saved as `school` or `college`. Choosing type (and finishing register) stores the type for `/signin` wording; placeholders use neutral institution emails/URLs (`admin@yourinstitution.edu`).
 
 ---
 
@@ -507,7 +507,8 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 - **Rules:**
   - Saving a series from `/admin/exams` always opens this page. A **school** picks **grade**, enters **exam date** per subject, and saves for all sections of that grade. A **college** picks a **Section** (e.g. BSC-CS · 2026-29 · Sem 1 · A); the grade dropdown is replaced with that section list and wording uses Section instead of Grade.
   - Default start/end at the top fill new rows; each subject row has its own **Start** and **End** for multiple papers on one day (e.g. morning 9–12, evening 4–6). Quick slot buttons set all rows; adjust individual subjects as needed.
-  - **All sessions** lists saved rows; **Edit in planner** selects that grade in the planner above.
+  - **All sessions** lists saved rows; **Edit in planner** selects that grade/section in the planner above. Session **Max** / **Pass** marks are editable per subject (defaults follow exam type, e.g. Internal = 25).
+  - Labels follow org type: Class→Section, Grade→Semester/Section, etc.
   - Combined exams: one save attaches every class section for the selected grade. No separate single-subject form.
   - **Seating** link opens room allocation for a session.
   - Session save/validate uses same calendar, overlap, and subject rules as series-level validation.
@@ -529,7 +530,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 
 ### `/admin/exam-marks`
 - **Who:** Admin / admin_staff
-- **Purpose:** Class-wide **exam marks register** (one row per student, column per subject session); approve registers and publish **Results Published** for the series.
+- **Purpose:** Class-/section-wide **exam marks register** (one row per student, column per subject session); approve registers and publish **Results Published** for the series. UI labels follow org terminology (Class vs Section).
 - **Rules:**
   - Registers are keyed by **exam series + class**; combined sessions (e.g. 10-A + 10-B Maths) use the **same** `exam_session_id` but **separate** registers per class roster.
   - **Access:** `GetRegister` treats `users.role` **admin** / **admin_staff** as full register access (no staff row required). Staff users need a matching **staff** profile (by `profile_id` or staff email).
@@ -784,6 +785,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 | 2026-11-19 | Import | College student template uses a full Section name (or programme/batch/semester/section columns). |
 | 2026-11-19 | Sign-in | Student mobile not found message; PIN step after DOB; dates as 18 Nov 2026; DOB dd/mm/yyyy. |
 | 2026-11-19 | College wording | Shared terminology map: Faculty, Section, Semester, Guardian; signup review shows College; fees/import/sign-in/sections use it. |
+| 2026-11-19 | College wording | Finish org-type term map on fees, exams, marks, attendance, dashboard, student app, import, onboarding, sign-in after register. |
 | 2026-11-19 | Admin exams | College series detail uses a Section picker and section wording instead of an empty Grade list. |
 | 2026-11-19 | Admin onboarding | College checklist uses programme/batch; reuse course code; Save programme spinner; stop grade-based redirect. |
 | 2026-11-19 | Admin students | Student save/import map semester check failures to a plain message; empty semester type is unset. |

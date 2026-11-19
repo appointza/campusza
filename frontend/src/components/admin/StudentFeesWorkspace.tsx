@@ -38,6 +38,8 @@ import type { Class } from "@/models/class.model";
 import { formatShortDate } from "@/utils/date";
 import { Plus, RefreshCw, Search } from "lucide-react";
 import { CreateStudentFeesDialog } from "@/components/admin/CreateStudentFeesDialog";
+import { collegeService, isCollegeInstitution } from "@/services/college.service";
+import { orgTerms } from "@/utils/org-terminology";
 import { FeeDesk } from "@/components/admin/FeeDesk";
 import { RecordFeePaymentDialog } from "@/components/admin/RecordFeePaymentDialog";
 import { useAdminAcademicYear } from "@/contexts/AdminAcademicYearContext";
@@ -63,6 +65,21 @@ export function StudentFeesWorkspace() {
   const [referenceValues, setReferenceValues] = useState<ReferenceValue[]>([]);
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [payFeeId, setPayFeeId] = useState("");
+  const [isCollege, setIsCollege] = useState(false);
+  const termsMap = orgTerms(isCollege);
+
+  useEffect(() => {
+    let cancelled = false;
+    collegeService
+      .institution()
+      .then((info) => {
+        if (!cancelled) setIsCollege(Boolean(info.iscollege) || isCollegeInstitution(info.institutiontype));
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const loadMeta = useCallback(async () => {
     const [refs, classes, termList] = await Promise.all([
@@ -223,7 +240,7 @@ export function StudentFeesWorkspace() {
               </Select>
             </div>
             <div className="space-y-2 md:col-span-4 lg:col-span-3">
-              <Label className="text-xs font-medium text-muted-foreground">Class</Label>
+              <Label className="text-xs font-medium text-muted-foreground">{termsMap.classNoun}</Label>
               <Select
                 value={filterClassId}
                 onValueChange={setFilterClassId}
@@ -234,10 +251,10 @@ export function StudentFeesWorkspace() {
                     placeholder={
                       yearSelected
                         ? !classesReady
-                          ? "Loading classes…"
+                          ? `Loading ${termsMap.classesLower}…`
                           : classesForScope.length
-                          ? "All classes"
-                          : "No classes for this year"
+                          ? termsMap.allClasses
+                          : `No ${termsMap.classesLower} for this year`
                         : "Select academic year"
                     }
                   />
@@ -245,8 +262,8 @@ export function StudentFeesWorkspace() {
                 <SelectContent>
                   <SelectItem value="all">
                     {filterTermId === "all"
-                      ? "All classes in this year"
-                      : "All classes in this term"}
+                      ? termsMap.allClassesInYear
+                      : `All ${termsMap.classesLower} in this term`}
                   </SelectItem>
                   {classesForScope.map((c) => (
                     <SelectItem key={c.id} value={c.id}>
@@ -258,11 +275,13 @@ export function StudentFeesWorkspace() {
               </Select>
               {yearSelected && classesReady ? (
                 <p className="text-[11px] text-muted-foreground">
-                  {classesForScope.length} class{classesForScope.length === 1 ? "" : "es"}
+                  {classesForScope.length} {classesForScope.length === 1 ? termsMap.classSingularLower : termsMap.classesLower}
                   {filterTermId !== "all" ? " for this term" : " in this academic year"}
                 </p>
               ) : (
-                <p className="text-[11px] text-muted-foreground">Pick an academic year to list classes</p>
+                <p className="text-[11px] text-muted-foreground">
+                  Pick an academic year to list {termsMap.classesLower}
+                </p>
               )}
             </div>
           </div>
@@ -280,7 +299,7 @@ export function StudentFeesWorkspace() {
             <TableHeader>
               <TableRow>
                 <TableHead>Student</TableHead>
-                <TableHead>Class</TableHead>
+                <TableHead>{termsMap.classNoun}</TableHead>
                 <TableHead>Year / Term</TableHead>
                 <TableHead>Title</TableHead>
                 <TableHead>Amount</TableHead>

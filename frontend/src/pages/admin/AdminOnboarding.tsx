@@ -27,6 +27,7 @@ import { collegeErrorMessage, collegeService, isCollegeInstitution } from "@/ser
 import { useAdminAcademicYear } from "@/contexts/AdminAcademicYearContext";
 import { shortYear } from "@/utils/class-label";
 import { formatShortDate } from "@/utils/date";
+import { orgTerms } from "@/utils/org-terminology";
 import { writeAcademicYearId } from "@/utils/academic-year-session";
 import type { SchoolRoom } from "@/models/school-room.model";
 import type { Staff } from "@/models/staff.model";
@@ -920,7 +921,7 @@ const AdminOnboarding = () => {
           <img src={logo} alt="Campusza" className="h-10 w-10 rounded-xl object-cover shadow" />
           <div>
             <p className="text-sm text-muted-foreground">Campusza</p>
-            <h1 className="text-xl font-display font-bold">School setup</h1>
+            <h1 className="text-xl font-display font-bold">{isCollege ? "College setup" : "School setup"}</h1>
           </div>
         </div>
 
@@ -931,7 +932,9 @@ const AdminOnboarding = () => {
             <CardHeader>
               <CardTitle className="font-display text-2xl">{isCollege ? "Set up your college" : "Welcome — let’s set up your school"}</CardTitle>
               <CardDescription>
-                Start with staff, then the lists, a room, and the first term. A class needs a room.
+                {isCollege
+                  ? "Start with faculty, then the lists, a room, and the first term. A section needs a room."
+                  : "Start with staff, then the lists, a room, and the first term. A class needs a room."}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -943,7 +946,7 @@ const AdminOnboarding = () => {
                     <Circle className="h-5 w-5 text-muted-foreground shrink-0" />
                   )}
                   <div>
-                    <span className="font-medium">Staff team</span>
+                    <span className="font-medium">{isCollege ? "Faculty team" : "Staff team"}</span>
                     <span className="text-xs text-muted-foreground"> · start here</span>
                     <p className="text-muted-foreground text-xs">
                       Add roles, departments, and your first teachers or admin users.
@@ -1098,7 +1101,7 @@ const AdminOnboarding = () => {
                     type="email"
                     value={staffForm.email}
                     onChange={(e) => setStaffForm({ ...staffForm, email: e.target.value })}
-                    placeholder="sarah@school.edu"
+                    placeholder={isCollege ? orgTerms(true).staffEmailPlaceholder : orgTerms(false).staffEmailPlaceholder}
                     disabled={busy || !staffStepReady()}
                   />
                 </div>
@@ -1214,7 +1217,9 @@ const AdminOnboarding = () => {
                 Add rooms
               </CardTitle>
               <CardDescription>
-                A room is where a class meets, like Room 101. Add at least one. You can add more later on Classes.
+                {isCollege
+                  ? "A room is where a section meets, like Room 101. Add at least one. You can add more later on Sections."
+                  : "A room is where a class meets, like Room 101. Add at least one. You can add more later on Classes."}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">

@@ -41,7 +41,8 @@ import {
   type GradePlannerRow,
 } from "@/utils/examGradePlanner";
 import { classService } from "@/services/class.service";
-import { formatDateRange } from "@/utils/date";
+import { formatDateRange, formatShortDate } from "@/utils/date";
+import { orgTerms } from "@/utils/org-terminology";
 import { ArrowLeft, CalendarDays } from "lucide-react";
 
 type ClassOption = {
@@ -144,6 +145,7 @@ const AdminExamSeriesDetail = () => {
   }, [classOptions, series?.termId]);
 
   const isCollegeExamMode = collegeSections.length > 0;
+  const examTerms = orgTerms(isCollegeExamMode);
 
   const classesForSelectedGrade = useMemo(() => {
     if (!series?.termId) return [];
@@ -383,7 +385,7 @@ const AdminExamSeriesDetail = () => {
       if (!dateWithinSeries(row.examDate, series.startDate, series.endDate)) {
         toast({
           title: "Date outside series",
-          description: `${row.subjectName}: choose a date between ${series.startDate} and ${series.endDate}.`,
+          description: `${row.subjectName}: choose a date between ${formatShortDate(series.startDate)} and ${formatShortDate(series.endDate)}.`,
           variant: "destructive",
         });
         return;
@@ -516,7 +518,7 @@ const AdminExamSeriesDetail = () => {
                 ? formatDateRange(series.startDate, series.endDate)
                 : ""}
               {series?.status ? ` · ${series.status}` : ""} ·{" "}
-              {isCollegeExamMode ? "plan by section" : "plan by grade"}
+              {examTerms.planByGrade}
             </p>
           </div>
         </div>
@@ -525,7 +527,7 @@ const AdminExamSeriesDetail = () => {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <CalendarDays className="h-5 w-5" aria-hidden />
-              {isCollegeExamMode ? "Section timetable" : "Grade timetable"}
+              {examTerms.gradeTimetable}
             </CardTitle>
             <CardDescription>
               Same day with morning and evening papers: give each subject its own start and end time (times must not
@@ -644,7 +646,8 @@ const AdminExamSeriesDetail = () => {
               </p>
             ) : selectedGrade ? (
               <p className="text-sm text-amber-700 dark:text-amber-400">
-                No classes for this grade in the exam series term. Check term on each class under Admin → Classes.
+                No {examTerms.classesLower} for this {examTerms.grade.toLowerCase()} in the exam series term. Check
+                term on each {examTerms.classSingularLower} under Admin → {examTerms.classes}.
               </p>
             ) : null}
 
@@ -743,7 +746,7 @@ const AdminExamSeriesDetail = () => {
                     ? `Defaults for ${seriesExamTypeName}: max ${defaultMarksForExamType(seriesExamTypeName).maxMarks}, pass ${defaultMarksForExamType(seriesExamTypeName).passingMarks}. `
                     : null}
                   Example: Maths and English both on 5 Dec — set Maths 09:00–11:00 and English 14:00–16:00. Overlapping
-                  times on the same date for the same grade will fail validation.
+                  times on the same date for the same {examTerms.grade.toLowerCase()} will fail validation.
                 </p>
                 <Button onClick={saveGradePlanner} disabled={!seriesEditable || gradeSaveBusy}>
                   {gradeSaveBusy ? "Saving…" : "Save timetable"}
@@ -757,7 +760,8 @@ const AdminExamSeriesDetail = () => {
           <CardHeader>
             <CardTitle>All sessions</CardTitle>
             <CardDescription>
-              Every grade you saved appears here. Use Edit to jump to that grade in the planner above.
+              Every {examTerms.grade.toLowerCase()} you saved appears here. Use Edit to jump to that{" "}
+              {examTerms.grade.toLowerCase()} in the planner above.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -767,7 +771,7 @@ const AdminExamSeriesDetail = () => {
               </p>
             ) : sessions.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                No sessions yet. Choose a grade above and save dates for each subject.
+                No sessions yet. Choose a {examTerms.grade.toLowerCase()} above and save dates for each subject.
               </p>
             ) : (
               <Table>
@@ -778,7 +782,7 @@ const AdminExamSeriesDetail = () => {
                     <TableHead>Time</TableHead>
                     <TableHead>Duration</TableHead>
                     <TableHead>Max / pass</TableHead>
-                    <TableHead>Classes</TableHead>
+                    <TableHead>{examTerms.classes}</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead />
                   </TableRow>

@@ -20,6 +20,8 @@ import {
 import { DashboardListCard } from "@/components/dashboard/widgets/DashboardListCard";
 import { StaffLeaveRequestsWidget } from "@/components/dashboard/widgets/StaffLeaveRequestsWidget";
 import { describeApiError } from "@/utils/api-error";
+import { collegeService, isCollegeInstitution } from "@/services/college.service";
+import { orgTerms, rememberInstitutionType } from "@/utils/org-terminology";
 
 const emptyPage = (): AdminDashboardPage => ({
   totalstudents: 0,
@@ -47,14 +49,22 @@ const AdminDashboard = () => {
   const [page, setPage] = useState<AdminDashboardPage>(emptyPage);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const [isCollege, setIsCollege] = useState(false);
+  const terms = orgTerms(isCollege);
 
   useEffect(() => {
     const load = async () => {
       setLoading(true);
       setError(false);
       try {
-        const data = await dashboardService.getAdminDashboardPage();
+        const [data, info] = await Promise.all([
+          dashboardService.getAdminDashboardPage(),
+          collegeService.institution().catch(() => ({ iscollege: false, institutiontype: "" })),
+        ]);
         setPage(data);
+        const college = Boolean(info.iscollege) || isCollegeInstitution(info.institutiontype);
+        setIsCollege(college);
+        rememberInstitutionType(info.institutiontype || (college ? "college" : "school"));
       } catch (err) {
         console.error("Failed to load admin dashboard data", err);
         setError(true);
@@ -77,7 +87,9 @@ const AdminDashboard = () => {
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
             <h1 className="text-3xl font-display font-bold text-foreground">Dashboard</h1>
-            <p className="text-muted-foreground mt-1">School overview and actions for today.</p>
+            <p className="text-muted-foreground mt-1">
+              Today at a glance. The year in the sidebar chooses which {terms.classesLower} you see.
+            </p>
           </div>
           <Button variant="hero" onClick={() => navigate("/admin/students")}>
             <UserPlus className="w-4 h-4 mr-2" />
@@ -103,7 +115,7 @@ const AdminDashboard = () => {
             color="secondary"
           />
           <StatCard
-            title="Classes Today"
+            title={terms.classesToday}
             value={loading ? "—" : String(page.classestoday)}
             icon={<Calendar className="w-6 h-6" />}
             color="accent"
