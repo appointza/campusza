@@ -10,11 +10,16 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { examService } from "@/services/exam.service";
 import { pageService } from "@/services/page.service";
+import { classService } from "@/services/class.service";
 import { collegeService, isCollegeInstitution } from "@/services/college.service";
 import { orgTerms } from "@/utils/org-terminology";
 import type { ExamMarkRegister, ExamSeries } from "@/models/exam.model";
 import type { ExamMarkAttendance } from "@/models/exam.model";
 import { Printer, Save } from "lucide-react";
+
+function looksLikeUuid(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value.trim());
+}
 
 type CellEdit = {
   marksObtained: string;
@@ -89,6 +94,28 @@ export function ExamMarksRegisterPage({ role }: Props) {
     setSaveState("");
     try {
       const data = await examService.getMarkRegister(seriesId, classId);
+      // College course_subjects ids can still arrive as UUID labels if the name lookup missed.
+      const needsNames = data.sessions.some((s) => !s.subjectname || looksLikeUuid(s.subjectname));
+      if (needsNames) {
+        try {
+          const cls = await classService.getById(classId);
+          const names: Record<string, string> = {};
+          for (const s of cls.subjects || []) {
+            const id = String(s.subjectId || "").trim();
+            const name = String(s.subjectName || "").trim();
+            if (id && name) names[id] = name;
+          }
+          data.sessions = data.sessions.map((s) => ({
+            ...s,
+            subjectname:
+              names[s.subjectid] ||
+              (!looksLikeUuid(s.subjectname) ? s.subjectname : "") ||
+              s.subjectname,
+          }));
+        } catch {
+          /* keep API names */
+        }
+      }
       setRegister(data);
       const next: Record<string, CellEdit> = {};
       data.students.forEach((st) => {
@@ -358,7 +385,20 @@ export function ExamMarksRegisterPage({ role }: Props) {
         <Card>
           <CardHeader>
             <CardTitle>
-              {register?.examseriesname || "Register"} — {register?.classname || termsMap.classNoun}
+              {(() => {
+                const classLabel =
+                  register?.classname ||
+                  classOptions.find((c) => c.id === classId)?.name ||
+                  termsMap.classNoun;
+                const subjects = (register?.sessions || [])
+                  .map((s) => s.subjectname)
+                  .filter((n) => n && !looksLikeUuid(n));
+                const subjectLabel =
+                  subjects.length > 0 ? subjects.join(" · ") : register?.examseriesname || "";
+                return subjectLabel
+                  ? `Register — ${subjectLabel}, ${classLabel}`
+                  : `Register — ${classLabel}`;
+              })()}
             </CardTitle>
           </CardHeader>
           <CardContent className="overflow-x-auto">

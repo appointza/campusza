@@ -535,6 +535,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 - **Who:** Admin / admin_staff
 - **Purpose:** Class-/section-wide **exam marks register** (one row per student, column per subject session); approve registers and publish **Results Published** for the series. UI labels follow org terminology (Class vs Section).
 - **Rules:**
+  - Header shows **Register — &lt;Subject&gt;, &lt;Class/Section&gt;** (subject names, not UUIDs; college resolves course subjects via class subject list when needed).
   - Registers are keyed by **exam series + class**; combined sessions (e.g. 10-A + 10-B Maths) use the **same** `exam_session_id` but **separate** registers per class roster.
   - **Access:** `GetRegister` treats `users.role` **admin** / **admin_staff** as full register access (no staff row required). Staff users need a matching **staff** profile (by `profile_id` or staff email).
   - Workflow on `exam_class_mark_registers`: **Draft → Submitted → Approved**; reopen requires reason and audit; approved registers block edits until reopen.
@@ -800,6 +801,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 | 2026-11-19 | Exam planner | Prefill dates from saved sessions including Published; explain lock when published. |
 | 2026-11-19 | Fees payment | Record payment defaults date to today; amount placeholder is pending balance. |
 | 2026-11-19 | College wording | Shared terminology map: Faculty, Section, Semester, Guardian; signup review shows College; fees/import/sign-in/sections use it. |
+| 2026-11-19 | Exam marks | Register header is Register — Subject, Class/Section; college columns resolve course subject names. |
 | 2026-11-19 | Attendance | Week bars use Mon–Sun per-day roster fetches so today's marks show after save/reload. |
 | 2026-11-19 | Exams / onboarding | Wizard first class copies subjects onto grade + class; eligibility accepts scoped grade subjects; timetable offers Add it now. |
 | 2026-11-19 | College wording | Finish org-type term map on fees, exams, marks, attendance, dashboard, student app, import, onboarding, sign-in after register. |
