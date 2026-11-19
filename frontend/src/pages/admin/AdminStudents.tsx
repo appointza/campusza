@@ -413,21 +413,25 @@ const AdminStudents = () => {
           joinedDate: payload.admissionDate,
         },
       });
-      await loadStudents();
-      setIsAddDialogOpen(false);
-      setAddAttempted(false);
-      resetAddForm();
-      admissionNumberService.getSettings().then(setAdmissionSettings).catch(() => undefined);
       toast({
         title: "Student added",
         description: created.loginMobile
           ? `Student and parents sign in with mobile ${created.loginMobile} and date of birth once, then choose a PIN.`
           : `${created.fullName || created.firstName} has been added.`,
       });
+      setIsAddDialogOpen(false);
+      setAddAttempted(false);
+      resetAddForm();
+      admissionNumberService.getSettings().then(setAdmissionSettings).catch(() => undefined);
+      try {
+        await loadStudents();
+      } catch {
+        /* list refresh is best-effort; create already succeeded */
+      }
     } catch (error) {
       toast({
         title: "Couldn't save this student",
-        description: describeApiError(error, "Check the section and semester."),
+        description: describeApiError(error, "Check the class or section and try again."),
         variant: "destructive",
       });
     } finally {
