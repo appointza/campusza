@@ -249,7 +249,7 @@ export function ExamMarksRegisterPage({ role }: Props) {
               <Label>{termsMap.classNoun}</Label>
               <Select value={classId} onValueChange={setClassId}>
                 <SelectTrigger>
-                  <SelectValue placeholder="Select class" />
+                  <SelectValue placeholder={termsMap.chooseClass} />
                 </SelectTrigger>
                 <SelectContent>
                   {classOptions.filter((c) => c.id).map((c) => (
@@ -365,7 +365,9 @@ export function ExamMarksRegisterPage({ role }: Props) {
             {loading ? (
               <p className="text-sm text-muted-foreground">Loading…</p>
             ) : !register || register.sessions.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Select a series and class with exam sessions.</p>
+              <p className="text-sm text-muted-foreground">
+                Select a series and {termsMap.classSingularLower} with exam sessions.
+              </p>
             ) : (
               <Table>
                 <TableHeader>

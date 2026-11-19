@@ -400,7 +400,7 @@ const AdminExams = () => {
       if ((isCreate || openTimetableAfter) && saved.id) {
         toast({
           title: isCreate ? "Series created" : "Series saved",
-          description: "Set exam dates per subject for each grade on the timetable.",
+          description: `Set exam dates per subject for each ${examTerms.grade.toLowerCase()} on the timetable.`,
         });
         navigate(`/admin/exams/${saved.id}`);
         return;
@@ -501,7 +501,7 @@ const AdminExams = () => {
           <div>
             <h1 className="text-3xl font-display font-bold">Exams</h1>
             <p className="text-muted-foreground mt-1">
-              Create a series, then set subject exam dates {examTerms.planByGrade} on the timetable page.
+              1. Create a series 2. Add dates for each subject 3. Publish so students see it.
             </p>
           </div>
           <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
@@ -515,62 +515,23 @@ const AdminExams = () => {
               <DialogHeader>
                 <DialogTitle>{editRow ? "Edit exam series" : "Create exam series"}</DialogTitle>
                 <DialogDescription>
-                  {editRow ? (
-                    <>
-                      Update name, term, dates, assessment type, and instructions here. Subject exam dates are edited
-                      on the {examTerms.gradeTimetable.toLowerCase()} (button below). While status is Draft or Scheduled you can change sessions;
-                      then use Schedule → Publish on the list.
-                    </>
-                  ) : (
-                    <>
-                      Set the exam period (name, term, dates). After save you will open the{" "}
-                      {examTerms.gradeTimetable.toLowerCase()} to assign dates per subject.
-                    </>
-                  )}
+                  1. Create a series 2. Add dates for each subject 3. Publish so students see it.
                 </DialogDescription>
               </DialogHeader>
               {editRow ? (
-                <>
-                  <p className="text-sm text-muted-foreground -mt-2">
-                    Status:{" "}
-                    <Badge
-                      variant={
-                        normalizeSeriesStatus(editRow.status) === "published" ? "default" : "secondary"
-                      }
-                    >
-                      {seriesStatusBadgeLabel(editRow.status)}
-                    </Badge>
-                    {editRow.sessionCount > 0
-                      ? ` · ${editRow.sessionCount} session(s)`
-                      : " · no sessions yet — open timetable"}
-                  </p>
-                  <div className="rounded-md border bg-muted/30 p-3 text-sm space-y-2">
-                    <p className="font-medium">Make exams active for students</p>
-                    {normalizeSeriesStatus(editRow.status) === "draft" && (
-                      <ol className="list-decimal list-inside text-muted-foreground space-y-1">
-                        <li>Save changes (details or {examTerms.gradeTimetable.toLowerCase()})</li>
-                        <li>
-                          <strong>Schedule</strong> — locks the plan for go-live
-                        </li>
-                        <li>
-                          <strong>Publish (active)</strong> — students see exams on their timetable
-                        </li>
-                      </ol>
-                    )}
-                    {normalizeSeriesStatus(editRow.status) === "scheduled" && (
-                      <p className="text-muted-foreground">
-                        Scheduled and ready. Click <strong>Publish (active)</strong> below (or on the list) so students
-                        can see it.
-                      </p>
-                    )}
-                    {normalizeSeriesStatus(editRow.status) === "published" && (
-                      <p className="text-muted-foreground">
-                        This series is published and active for students. To change sessions you must cancel or use
-                        correction flows on published sessions.
-                      </p>
-                    )}
-                  </div>
-                </>
+                <p className="text-sm text-muted-foreground -mt-2">
+                  Status:{" "}
+                  <Badge
+                    variant={
+                      normalizeSeriesStatus(editRow.status) === "published" ? "default" : "secondary"
+                    }
+                  >
+                    {seriesStatusBadgeLabel(editRow.status)}
+                  </Badge>
+                  {editRow.sessionCount > 0
+                    ? ` · ${editRow.sessionCount} session(s)`
+                    : " · no sessions yet — open timetable"}
+                </p>
               ) : null}
               <div className="grid gap-3 py-2">
                 <div>
@@ -694,7 +655,7 @@ const AdminExams = () => {
                   Exam series
                 </CardTitle>
                 <CardDescription className="mt-1.5">
-                  Edit series details with the pencil. Subject dates on Timetable. Draft → Schedule → Publish (active).
+                  1. Create a series 2. Add dates for each subject 3. Publish so students see it.
                 </CardDescription>
               </div>
               <div className="flex flex-wrap items-center gap-2 shrink-0">
