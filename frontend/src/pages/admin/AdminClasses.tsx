@@ -1166,6 +1166,7 @@ const AdminClasses = () => {
                           onCreate={(draft) => createTermForYear(String(form.academicYear), draft)}
                         />
                       </div>
+                      {isCollege ? (
                       <div className="space-y-1.5 min-w-0 sm:col-span-2 lg:col-span-1">
                         <Label htmlFor={`${cls.id}-subject`} className="text-xs">
                           Subject
@@ -1177,6 +1178,7 @@ const AdminClasses = () => {
                           onChange={(e) => setEditFormData({ ...form, subject: e.target.value })}
                         />
                       </div>
+                      ) : null}
                       <div className="space-y-1.5 min-w-0 sm:col-span-2 lg:col-span-1">
                         <Label htmlFor={`${cls.id}-teacher`} className="text-xs">
                           {isCollege ? "Faculty / Mentor" : "Teacher"}
@@ -1280,10 +1282,12 @@ const AdminClasses = () => {
                     </div>
                   ) : (
                     <dl className="mt-2 grid grid-cols-1 min-[360px]:grid-cols-2 gap-x-2 gap-y-1.5 text-xs border-t border-border/50 pt-2 min-w-0">
+                      {isCollege && cls.subject && cls.subject !== "All Subjects" ? (
                       <div className="min-w-0 col-span-2">
                         <dt className="text-muted-foreground">Subject</dt>
-                        <dd className="font-medium truncate">{cls.subject || "All Subjects"}</dd>
+                        <dd className="font-medium truncate">{cls.subject}</dd>
                       </div>
+                      ) : null}
                       <div className="min-w-0">
                         <dt className="text-muted-foreground">{isCollege ? "Faculty / Mentor" : "Teacher"}</dt>
                         <dd className="font-medium truncate" title={displayPersonName(cls.teacher, "—")}>
@@ -1412,10 +1416,12 @@ const AdminClasses = () => {
                             <p className="text-sm text-muted-foreground">Term</p>
                             <p className="font-semibold">{getTermName(selectedClass.termId)}</p>
                           </div>
+                          {isCollege && selectedClass.subject && selectedClass.subject !== "All Subjects" ? (
                           <div>
                             <p className="text-sm text-muted-foreground">Subject</p>
-                            <p className="font-semibold">{selectedClass.subject || "All Subjects"}</p>
+                            <p className="font-semibold">{selectedClass.subject}</p>
                           </div>
+                          ) : null}
                           <div>
                             <p className="text-sm text-muted-foreground">{isCollege ? "Faculty / Mentor" : "Teacher"}</p>
                             <p className="font-semibold">{displayPersonName(selectedClass.teacher, "—")}</p>
