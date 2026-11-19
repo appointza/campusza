@@ -89,8 +89,18 @@ export function AdminStudentDetailPanel({ studentId, onBack, onEdit, className }
 
   if (loading) {
     return (
-      <div className={cn("rounded-xl border border-zinc-400 bg-card p-8 text-center text-sm text-muted-foreground", className)}>
-        Loading student…
+      <div className={cn("space-y-3", className)}>
+        <div className="rounded-xl border bg-card p-6 space-y-3">
+          <div className="h-6 w-40 animate-pulse rounded bg-muted" />
+          <div className="h-4 w-64 animate-pulse rounded bg-muted" />
+          <div className="grid gap-2 sm:grid-cols-2">
+            <div className="h-16 animate-pulse rounded bg-muted" />
+            <div className="h-16 animate-pulse rounded bg-muted" />
+            <div className="h-16 animate-pulse rounded bg-muted" />
+            <div className="h-16 animate-pulse rounded bg-muted" />
+          </div>
+          <p className="text-sm text-muted-foreground text-center pt-2">Loading student…</p>
+        </div>
       </div>
     );
   }

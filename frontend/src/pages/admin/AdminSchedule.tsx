@@ -338,7 +338,7 @@ const AdminSchedule = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [classSearchTerm, setClassSearchTerm] = useState("");
   const [selectedClassView, setSelectedClassView] = useState<string>("");
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [autoGenerateOpen, setAutoGenerateOpen] = useState(false);
 
   const [newSchedule, setNewSchedule] = useState({
@@ -1247,8 +1247,8 @@ const AdminSchedule = () => {
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-display font-bold text-foreground">Staff Schedule Management</h1>
-            <p className="text-muted-foreground">Manage timetables, leaves, and replacements</p>
+            <h1 className="text-2xl font-display font-bold text-foreground">Class timetable</h1>
+            <p className="text-muted-foreground">See each class for the year in the sidebar. Record leave when a teacher is away.</p>
           </div>
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" onClick={() => setAutoGenerateOpen(true)}>
@@ -1349,7 +1349,13 @@ const AdminSchedule = () => {
 
           {/* Timetable Tab — one compact grid per class */}
           <TabsContent value="timetable" className="space-y-4">
-            {classOptionsDisplay.length === 0 ? (
+            {loading ? (
+              <Card>
+                <CardContent className="py-10 text-center text-sm text-muted-foreground" aria-live="polite">
+                  Loading…
+                </CardContent>
+              </Card>
+            ) : classOptionsDisplay.length === 0 ? (
               <Card>
                 <CardContent className="py-10 text-center text-sm text-muted-foreground">
                   No classes yet. Create classes first, then build timetables here.
@@ -1375,9 +1381,9 @@ const AdminSchedule = () => {
                           </CardTitle>
                           {ctx.orderedGradePeriods.length === 0 ? (
                             <CardDescription className="text-xs text-amber-800">
-                              No bell schedule for this grade —{" "}
+                              No period times for this grade —{" "}
                               <a href="/admin/bell-schedule" className="underline font-medium">
-                                set up bells
+                                set period times
                               </a>
                             </CardDescription>
                           ) : (
@@ -1502,7 +1508,11 @@ const AdminSchedule = () => {
                   </Select>
                 </div>
 
-                {filteredClasses.length === 0 ? (
+                {loading ? (
+                  <p className="text-sm text-muted-foreground text-center py-8" aria-live="polite">
+                    Loading…
+                  </p>
+                ) : filteredClasses.length === 0 ? (
                   <p className="text-sm text-muted-foreground text-center py-8">
                     {classOptionsDisplay.length === 0
                       ? "No classes yet. Create classes first."
@@ -2412,7 +2422,7 @@ const AdminSchedule = () => {
           <Card>
             <CardContent className="pt-6">
               <div className="text-center">
-                <div className="text-3xl font-bold text-primary">{staffMembers.length}</div>
+                <div className="text-3xl font-bold text-primary">{loading ? "—" : staffMembers.length}</div>
                 <p className="text-sm text-muted-foreground">Total Staff</p>
               </div>
             </CardContent>
@@ -2420,7 +2430,9 @@ const AdminSchedule = () => {
           <Card>
             <CardContent className="pt-6">
               <div className="text-center">
-                <div className="text-3xl font-bold text-green-600">{staffMembers.filter(s => s.status === "active").length}</div>
+                <div className="text-3xl font-bold text-green-600">
+                  {loading ? "—" : staffMembers.filter((s) => s.status === "active").length}
+                </div>
                 <p className="text-sm text-muted-foreground">Active Staff</p>
               </div>
             </CardContent>
@@ -2428,7 +2440,7 @@ const AdminSchedule = () => {
           <Card>
             <CardContent className="pt-6">
               <div className="text-center">
-                <div className="text-3xl font-bold text-yellow-600">{staffOnLeave.length}</div>
+                <div className="text-3xl font-bold text-yellow-600">{loading ? "—" : staffOnLeave.length}</div>
                 <p className="text-sm text-muted-foreground">On Leave</p>
               </div>
             </CardContent>
@@ -2436,7 +2448,7 @@ const AdminSchedule = () => {
           <Card>
             <CardContent className="pt-6">
               <div className="text-center">
-                <div className="text-3xl font-bold text-blue-600">{schedule.length}</div>
+                <div className="text-3xl font-bold text-blue-600">{loading ? "—" : schedule.length}</div>
                 <p className="text-sm text-muted-foreground">Scheduled Classes</p>
               </div>
             </CardContent>

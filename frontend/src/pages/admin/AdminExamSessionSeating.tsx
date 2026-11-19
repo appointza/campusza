@@ -217,7 +217,18 @@ const AdminExamSessionSeating = () => {
           </div>
         </div>
 
-        <Card>
+        {loading ? (
+          <Card>
+            <CardContent className="py-10 space-y-3">
+              <div className="h-8 animate-pulse rounded bg-muted" />
+              <div className="h-8 animate-pulse rounded bg-muted" />
+              <div className="h-24 animate-pulse rounded bg-muted" />
+              <p className="text-sm text-muted-foreground text-center">Loading seat plan…</p>
+            </CardContent>
+          </Card>
+        ) : null}
+
+        <Card className={loading ? "hidden" : undefined}>
           <CardHeader>
             <CardTitle>Room allocation</CardTitle>
           </CardHeader>
@@ -271,7 +282,7 @@ const AdminExamSessionSeating = () => {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className={loading ? "hidden" : undefined}>
           <CardHeader>
             <CardTitle>Auto seating</CardTitle>
           </CardHeader>
@@ -297,7 +308,7 @@ const AdminExamSessionSeating = () => {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className={loading ? "hidden" : undefined}>
           <CardHeader>
             <CardTitle>Manual seat assignment</CardTitle>
           </CardHeader>
@@ -349,7 +360,7 @@ const AdminExamSessionSeating = () => {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className={loading ? "hidden" : undefined}>
           <CardHeader>
             <CardTitle>Invigilators</CardTitle>
           </CardHeader>
@@ -422,14 +433,12 @@ const AdminExamSessionSeating = () => {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className={loading ? "hidden" : undefined}>
           <CardHeader>
             <CardTitle>Seat plan</CardTitle>
           </CardHeader>
           <CardContent>
-            {loading ? (
-              <p className="text-sm text-muted-foreground">Loading…</p>
-            ) : seats.length === 0 ? (
+            {seats.length === 0 ? (
               <p className="text-sm text-muted-foreground">No seats allocated yet.</p>
             ) : (
               <Table>

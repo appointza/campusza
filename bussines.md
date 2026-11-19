@@ -793,6 +793,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 | 2026-11-19 | Students | Add Student always shows Student added toast before list refresh (school and college). |
 | 2026-11-19 | Exam seating | Header shows subject · date · time instead of a truncated session id. |
 | 2026-11-19 | Classes | School class cards hide the All Subjects field. |
+| 2026-11-19 | Loading | Timetable/fees/seating/student detail show Loading or skeletons until fetch finishes. |
 | 2026-11-19 | College wording | Shared terminology map: Faculty, Section, Semester, Guardian; signup review shows College; fees/import/sign-in/sections use it. |
 | 2026-11-19 | College wording | Finish org-type term map on fees, exams, marks, attendance, dashboard, student app, import, onboarding, sign-in after register. |
 | 2026-11-19 | Dates | Exam All sessions and other list dates use shared short formatter (21 Nov 2026). |

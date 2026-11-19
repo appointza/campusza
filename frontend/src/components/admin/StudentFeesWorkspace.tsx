@@ -289,8 +289,14 @@ export function StudentFeesWorkspace() {
       </Card>
 
       <p className="text-xs text-muted-foreground">
-        {totals.count} record{totals.count === 1 ? "" : "s"} · pending total approx.{" "}
-        <strong className="text-foreground">{totals.pending.toFixed(2)}</strong> (mixed currencies not split)
+        {loading || !classesReady ? (
+          "Loading fees…"
+        ) : (
+          <>
+            {totals.count} record{totals.count === 1 ? "" : "s"} · pending total approx.{" "}
+            <strong className="text-foreground">{totals.pending.toFixed(2)}</strong> (mixed currencies not split)
+          </>
+        )}
       </p>
 
       <Card className="border-border/50 shadow-lg overflow-hidden">
