@@ -1,6 +1,8 @@
 import { referenceValueService } from "@/services/reference-value.service";
 import { termService } from "@/services/term.service";
 import { staffService } from "@/services/staff.service";
+import { collegeService, isCollegeInstitution } from "@/services/college.service";
+import { classService } from "@/services/class.service";
 import {
   getOnboardingStatus,
   onboardingDoneStorageKey,
@@ -25,6 +27,7 @@ class OnboardingService {
     const orgId = this.getOrganizationId();
     try {
       sessionStorage.setItem(onboardingDoneStorageKey(orgId), "1");
+      localStorage.setItem(onboardingDoneStorageKey(orgId), "1");
     } catch {
       /* ignore */
     }
@@ -33,7 +36,10 @@ class OnboardingService {
   public isMarkedCompleteLocally(): boolean {
     const orgId = this.getOrganizationId();
     try {
-      return sessionStorage.getItem(onboardingDoneStorageKey(orgId)) === "1";
+      return (
+        sessionStorage.getItem(onboardingDoneStorageKey(orgId)) === "1" ||
+        localStorage.getItem(onboardingDoneStorageKey(orgId)) === "1"
+      );
     } catch {
       return false;
     }
@@ -43,19 +49,32 @@ class OnboardingService {
     const orgId = this.getOrganizationId();
     try {
       sessionStorage.removeItem(onboardingDoneStorageKey(orgId));
+      localStorage.removeItem(onboardingDoneStorageKey(orgId));
     } catch {
       /* ignore */
     }
   }
 
   public async getStatus(): Promise<OnboardingStatus> {
-    const [refs, terms] = await Promise.all([
+    const [refs, terms, institution, classes] = await Promise.all([
       referenceValueService.getAll(),
       termService.getAll(),
+      collegeService.institution().catch(() => ({ iscollege: false, institutiontype: "" })),
+      classService.getAll().catch(() => []),
     ]);
-    const status = getOnboardingStatus(refs, terms.length);
-    if (status.complete) this.markCompleteLocally();
-    else this.clearLocalMark();
+    const college = Boolean(institution.iscollege) || isCollegeInstitution(institution.institutiontype);
+    const hasProgrammeSection = college
+      ? classes.some((c) => String(c.admissionBatchId || "").trim().length > 0)
+      : true;
+    const status = getOnboardingStatus(refs, terms.length, college, hasProgrammeSection);
+    if (status.complete) {
+      this.markCompleteLocally();
+      return status;
+    }
+    if (this.isMarkedCompleteLocally()) {
+      return { ...status, complete: true };
+    }
+    this.clearLocalMark();
     return status;
   }
 }

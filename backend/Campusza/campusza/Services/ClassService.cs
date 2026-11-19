@@ -33,46 +33,53 @@ namespace Campusza.Services.Campusza
         public async Task<List<Class>> SelectTransaction(IDb db, ClassSelectReq req)
         {
             List<Class> result = new List<Class>();
-            var queryBuilder = querybuilderprovider.GetQueryBuilder(ClassSelectQuery(includeSchoolRoomId: true));
-            ApplyClassSelectFilters(queryBuilder, req);
-            queryBuilder.AddOrderBy(QueryBuilder.Order.ASC, "id");
-
-            var command = queryBuilder.GetCommand(db);
-            try
+            var attempts = new[]
             {
-                using (DbDataReader reader = await db.Execute(command))
-                {
-                    while (await reader.ReadAsync())
-                        result.Add(MapClassFromReader(reader));
-                }
-            }
-            catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UndefinedColumn
-                && (ex.MessageText.Contains("school_room_id", StringComparison.OrdinalIgnoreCase)
-                    || ex.MessageText.Contains("admission_batch_id", StringComparison.OrdinalIgnoreCase)))
+                ClassSelectQuery(includeSchoolRoomId: true, includeAdmissionBatchId: true),
+                ClassSelectQuery(includeSchoolRoomId: false, includeAdmissionBatchId: true),
+                ClassSelectQuery(includeSchoolRoomId: true, includeAdmissionBatchId: false),
+                ClassSelectQuery(includeSchoolRoomId: false, includeAdmissionBatchId: false),
+            };
+            PostgresException lastMissing = null;
+            foreach (var sql in attempts)
             {
-                queryBuilder = querybuilderprovider.GetQueryBuilder(ClassSelectQuery(includeSchoolRoomId: false));
+                var queryBuilder = querybuilderprovider.GetQueryBuilder(sql);
                 ApplyClassSelectFilters(queryBuilder, req);
                 queryBuilder.AddOrderBy(QueryBuilder.Order.ASC, "id");
-                command = queryBuilder.GetCommand(db);
-                using DbDataReader reader = await db.Execute(command);
-                while (await reader.ReadAsync())
-                    result.Add(MapClassFromReader(reader, includeSchoolRoomId: false));
+                var command = queryBuilder.GetCommand(db);
+                try
+                {
+                    result.Clear();
+                    using DbDataReader reader = await db.Execute(command);
+                    while (await reader.ReadAsync())
+                        result.Add(MapClassFromReader(reader, includeSchoolRoomId: sql.Contains("school_room_id", StringComparison.Ordinal)));
+                    return result;
+                }
+                catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UndefinedColumn)
+                {
+                    lastMissing = ex;
+                }
             }
+            if (lastMissing != null) throw lastMissing;
             return result;
         }
 
-        private const string ClassSelectCore = @"
+        private static string ClassSelectQuery(bool includeSchoolRoomId, bool includeAdmissionBatchId)
+        {
+            var room = includeSchoolRoomId ? "school_room_id," : "";
+            var batch = includeAdmissionBatchId
+                ? "COALESCE(admission_batch_id, '') AS admission_batch_id,"
+                : "'' AS admission_batch_id,";
+            return $@"
                 SELECT 
                     id, name, grade, section, academic_year, term_id, capacity, current_enrollment,
-                    room, {0} class_teacher_id, class_teacher_name, assistant_mentor_id, assistant_mentor_name,
-                    COALESCE(admission_batch_id, '') AS admission_batch_id,
+                    room, {room} class_teacher_id, class_teacher_name, assistant_mentor_id, assistant_mentor_name,
+                    {batch}
                     subjects, schedule, status,
                     organization_id, is_active, created_at, updated_at, created_by, updated_by
                 FROM classes
             ";
-
-        private static string ClassSelectQuery(bool includeSchoolRoomId) =>
-            string.Format(ClassSelectCore, includeSchoolRoomId ? "school_room_id," : "");
+        }
 
         private void ApplyClassSelectFilters(IQueryBuilder queryBuilder, ClassSelectReq req)
         {

@@ -119,13 +119,16 @@ export const DashboardLayout = ({
   useEffect(() => {
     if (role !== "admin" && role !== "admin_staff") return;
     if (isSuperAdminFromStorage()) return;
+    if (location.pathname.startsWith("/admin/onboarding")) return;
     if (onboardingService.isMarkedCompleteLocally()) return;
     let cancelled = false;
     onboardingService
       .getStatus()
       .then((status) => {
         if (cancelled) return;
-        if (!status.complete) navigate("/admin/onboarding", { replace: true });
+        if (!status.complete && !onboardingService.isMarkedCompleteLocally()) {
+          navigate("/admin/onboarding", { replace: true });
+        }
       })
       .catch(() => {
         /* stay on page if check fails */

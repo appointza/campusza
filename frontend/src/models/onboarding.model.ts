@@ -219,7 +219,12 @@ export function collegeOnboardingSpec(spec: OnboardingCategorySpec): OnboardingC
   }
 }
 
-export function getOnboardingStatus(values: ReferenceValue[], termCount: number, college = false): OnboardingStatus {
+export function getOnboardingStatus(
+  values: ReferenceValue[],
+  termCount: number,
+  college = false,
+  hasProgrammeSection = true,
+): OnboardingStatus {
   const counts = countByCategory(values);
   const specs = college ? ONBOARDING_CATEGORIES.map(collegeOnboardingSpec) : ONBOARDING_CATEGORIES;
   const missingCategories = specs.filter((c) => {
@@ -228,8 +233,9 @@ export function getOnboardingStatus(values: ReferenceValue[], termCount: number,
   }).map((c) => c.category);
 
   const hasTerm = termCount > 0;
+  const programmeOk = !college || hasProgrammeSection;
   return {
-    complete: missingCategories.length === 0 && hasTerm,
+    complete: missingCategories.length === 0 && hasTerm && programmeOk,
     missingCategories,
     hasTerm,
     counts,

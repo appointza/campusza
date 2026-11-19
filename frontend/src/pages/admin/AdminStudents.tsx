@@ -295,10 +295,10 @@ const AdminStudents = () => {
     [referenceValues]
   );
 
-  const institutionClasses = useMemo(
-    () => classesForInstitution(classOptions, isCollege),
-    [classOptions, isCollege],
-  );
+  const institutionClasses = useMemo(() => {
+    const withIds = classOptions.filter((c) => String(c.id || "").trim().length > 0);
+    return classesForInstitution(withIds, isCollege);
+  }, [classOptions, isCollege]);
 
   const classesForFilterYear = useMemo(() => {
     if (!selectedYearId) return institutionClasses;
@@ -643,7 +643,9 @@ const AdminStudents = () => {
                           {isCollege ? "Create a programme and section first" : "No classes for this academic year"}
                         </SelectItem>
                       ) : (
-                        addFormClassOptions.map((cls) => {
+                        addFormClassOptions
+                          .filter((cls) => String(cls.id || "").trim())
+                          .map((cls) => {
                           const yearLabel = formatAcademicYearLabel(cls.academicYear, referenceValues);
                           return (
                             <SelectItem key={cls.id} value={cls.id}>
@@ -741,7 +743,9 @@ const AdminStudents = () => {
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">{isCollege ? "All sections" : "All classes"}</SelectItem>
-                      {classesForFilterYear.map((cls) => (
+                      {classesForFilterYear
+                        .filter((cls) => String(cls.id || "").trim())
+                        .map((cls) => (
                         <SelectItem key={cls.id} value={cls.id}>
                           {cls.name}
                         </SelectItem>
