@@ -217,7 +217,7 @@ export function StudentFeesWorkspace() {
                 <Input
                   id="fees-search"
                   className="h-9 pl-10"
-                  placeholder="Student, title, or class…"
+                  placeholder={`Student, title, or ${termsMap.classSingularLower}…`}
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                 />

@@ -368,8 +368,8 @@ export function CreateStudentFeesDialog({
         <DialogHeader>
           <DialogTitle className="font-display">Create student fees</DialogTitle>
           <DialogDescription>
-            Academic year is required. Term and class are optional — leave blank to include all classes in the
-            year (or all classes in the term if you pick one).
+            Academic year is required. Term and {feeTerms.classSingularLower} are optional — leave blank to include
+            all {feeTerms.classesLower} in the year (or all {feeTerms.classesLower} in the term if you pick one).
           </DialogDescription>
         </DialogHeader>
 

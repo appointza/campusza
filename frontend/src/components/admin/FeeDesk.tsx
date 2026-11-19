@@ -190,7 +190,9 @@ export function FeeDesk({ classes, yearId }: { classes: Class[]; yearId: string 
       <Card>
         <CardHeader>
           <CardTitle>Who still has to pay</CardTitle>
-          <CardDescription>Filter by class, fee, and how many days late. Reminders are not texted or emailed.</CardDescription>
+          <CardDescription>
+            Filter by {terms.classSingularLower}, fee, and how many days late. Reminders are not texted or emailed.
+          </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
           <div className="flex flex-wrap items-end gap-2">
@@ -211,7 +213,7 @@ export function FeeDesk({ classes, yearId }: { classes: Class[]; yearId: string 
           </div>
           {dues.length > 0 ? (
             <table className="w-full text-sm">
-              <thead><tr className="border-b text-left"><th className="p-2">Student</th><th className="p-2">Class</th><th className="p-2">Fee</th><th className="p-2">Due</th><th className="p-2">Days</th><th className="p-2">Balance</th><th /></tr></thead>
+              <thead><tr className="border-b text-left"><th className="p-2">Student</th><th className="p-2">{terms.classNoun}</th><th className="p-2">Fee</th><th className="p-2">Due</th><th className="p-2">Days</th><th className="p-2">Balance</th><th /></tr></thead>
               <tbody>
                 {dues.map((row) => (
                   <tr key={row.studentfeeid} className="border-b">
