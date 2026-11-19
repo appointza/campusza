@@ -780,6 +780,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 | 2026-11-13 | School calendar | Term list shows every term and opens the term that contains today. |
 | 2026-11-13 | Settings references | Lookup lists stay on the organization even when the organization id is not a number. |
 | 2026-11-13 | College | Courses, admission batches, and batch promotion for college and university. School screens stay on year, grade, and class. |
+| 2026-11-19 | Admin exams | College series detail uses a Section picker and section wording instead of an empty Grade list. |
 | 2026-11-19 | Admin onboarding | College checklist uses programme/batch; reuse course code; Save programme spinner; stop grade-based redirect. |
 | 2026-11-19 | Admin students | Student save/import map semester check failures to a plain message; empty semester type is unset. |
 | 2026-11-19 | Admin students | College roster always opens; Add Student uses programme/batch/section; onboarding no longer requires school grades for college orgs. |

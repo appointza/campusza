@@ -33,11 +33,13 @@ import {
 } from "@/models/referencevalue.model";
 import {
   buildGradePlannerRows,
+  buildPlannerRowsForSubjects,
   classMatchesGrade,
   dateWithinSeries,
   toApiTime,
   type GradePlannerRow,
 } from "@/utils/examGradePlanner";
+import { classService } from "@/services/class.service";
 import { ArrowLeft, CalendarDays } from "lucide-react";
 
 type ClassOption = {
@@ -64,6 +66,9 @@ const AdminExamSeriesDetail = () => {
   const [referenceValues, setReferenceValues] = useState<ReferenceValue[]>([]);
   const [gradeRefs, setGradeRefs] = useState<ReferenceValue[]>([]);
   const [selectedGradeId, setSelectedGradeId] = useState("");
+  const [selectedSectionId, setSelectedSectionId] = useState("");
+  const [sectionSubjectIds, setSectionSubjectIds] = useState<string[]>([]);
+  const [sectionSubjectNames, setSectionSubjectNames] = useState<Record<string, string>>({});
   const [gradePlannerRows, setGradePlannerRows] = useState<GradePlannerRow[]>([]);
   const [gradeStartTime, setGradeStartTime] = useState("09:00");
   const [gradeEndTime, setGradeEndTime] = useState("10:00");
@@ -127,17 +132,28 @@ const AdminExamSeriesDetail = () => {
     [gradeOptions, selectedGradeId]
   );
 
+  const collegeSections = useMemo(() => {
+    const withBatch = classOptions.filter((c) => String(c.admissionBatchId || "").trim());
+    if (withBatch.length === 0) return [];
+    if (!series?.termId) return withBatch;
+    const forTerm = withBatch.filter((c) => !c.termId || c.termId === series.termId);
+    return forTerm.length > 0 ? forTerm : withBatch;
+  }, [classOptions, series?.termId]);
+
+  const isCollegeExamMode = collegeSections.length > 0;
+
   const classesForSelectedGrade = useMemo(() => {
     if (!series?.termId) return [];
-    const sections = classOptions.filter((c) => c.termId === series.termId && c.admissionBatchId);
-    if (sections.length > 0) return sections;
+    if (isCollegeExamMode) {
+      return collegeSections.filter((c) => c.id === selectedSectionId);
+    }
     if (!selectedGrade) return [];
     return classOptions.filter(
       (c) =>
         c.termId === series.termId &&
         classMatchesGrade(c.gradeRefId, c.grade, selectedGrade)
     );
-  }, [classOptions, selectedGrade, series?.termId]);
+  }, [classOptions, collegeSections, isCollegeExamMode, selectedGrade, selectedSectionId, series?.termId]);
 
   const gradeClassIds = useMemo(
     () => classesForSelectedGrade.map((c) => c.id),
@@ -145,7 +161,7 @@ const AdminExamSeriesDetail = () => {
   );
 
   const defaultGradeId = useMemo(() => {
-    if (!series?.termId || gradeOptions.length === 0) return "";
+    if (isCollegeExamMode || !series?.termId || gradeOptions.length === 0) return "";
     const stored = sessionStorage.getItem(gradeStorageKey(seriesId));
     if (stored && gradeOptions.some((g) => g.id === stored)) {
       const g = gradeOptions.find((x) => x.id === stored)!;
@@ -160,20 +176,83 @@ const AdminExamSeriesDetail = () => {
       )
     );
     return withClasses?.id ?? gradeOptions[0]?.id ?? "";
-  }, [gradeOptions, classOptions, series?.termId, seriesId]);
+  }, [gradeOptions, classOptions, isCollegeExamMode, series?.termId, seriesId]);
 
   useEffect(() => {
+    if (isCollegeExamMode) return;
     if (selectedGradeId || !defaultGradeId) return;
     setSelectedGradeId(defaultGradeId);
-  }, [defaultGradeId, selectedGradeId]);
+  }, [defaultGradeId, isCollegeExamMode, selectedGradeId]);
 
   useEffect(() => {
+    if (isCollegeExamMode) return;
     if (selectedGradeId && seriesId) {
       sessionStorage.setItem(gradeStorageKey(seriesId), selectedGradeId);
     }
-  }, [selectedGradeId, seriesId]);
+  }, [isCollegeExamMode, selectedGradeId, seriesId]);
 
   useEffect(() => {
+    if (!isCollegeExamMode || selectedSectionId || collegeSections.length === 0) return;
+    const stored = sessionStorage.getItem(gradeStorageKey(seriesId));
+    const match = collegeSections.find((c) => c.id === stored);
+    setSelectedSectionId(match?.id ?? collegeSections[0].id);
+  }, [collegeSections, isCollegeExamMode, selectedSectionId, seriesId]);
+
+  useEffect(() => {
+    if (!isCollegeExamMode || !selectedSectionId || !seriesId) return;
+    sessionStorage.setItem(gradeStorageKey(seriesId), selectedSectionId);
+  }, [isCollegeExamMode, selectedSectionId, seriesId]);
+
+  useEffect(() => {
+    if (!isCollegeExamMode || !selectedSectionId) {
+      setSectionSubjectIds([]);
+      setSectionSubjectNames({});
+      return;
+    }
+    let cancelled = false;
+    classService
+      .getById(selectedSectionId)
+      .then((cls) => {
+        if (cancelled) return;
+        const names: Record<string, string> = {};
+        const ids = (cls.subjects || [])
+          .map((s) => {
+            const id = String(s.subjectId || s.id || "").trim();
+            if (id) names[id] = s.subjectName || id;
+            return id;
+          })
+          .filter(Boolean);
+        setSectionSubjectIds(ids);
+        setSectionSubjectNames(names);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setSectionSubjectIds([]);
+          setSectionSubjectNames({});
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isCollegeExamMode, selectedSectionId]);
+
+  useEffect(() => {
+    if (isCollegeExamMode) {
+      if (!selectedSectionId || gradeClassIds.length === 0) {
+        setGradePlannerRows([]);
+        return;
+      }
+      setGradePlannerRows(
+        buildPlannerRowsForSubjects(
+          sectionSubjectIds,
+          referenceValues,
+          gradeClassIds,
+          sessions,
+          sectionSubjectNames,
+        )
+      );
+      return;
+    }
     if (!selectedGrade || gradeClassIds.length === 0) {
       setGradePlannerRows([]);
       return;
@@ -181,7 +260,16 @@ const AdminExamSeriesDetail = () => {
     setGradePlannerRows(
       buildGradePlannerRows(selectedGrade, referenceValues, gradeClassIds, sessions)
     );
-  }, [selectedGrade, gradeClassIds, referenceValues, sessions]);
+  }, [
+    isCollegeExamMode,
+    selectedSectionId,
+    sectionSubjectIds,
+    sectionSubjectNames,
+    selectedGrade,
+    gradeClassIds,
+    referenceValues,
+    sessions,
+  ]);
 
   const seriesEditable =
     series?.status !== "Published" && series?.status !== "Cancelled";
@@ -220,11 +308,14 @@ const AdminExamSeriesDetail = () => {
   };
 
   const saveGradePlanner = async () => {
-    if (!seriesId || !series || !selectedGrade) return;
+    if (!seriesId || !series) return;
+    if (isCollegeExamMode ? !selectedSectionId : !selectedGrade) return;
     if (gradeClassIds.length === 0) {
       toast({
-        title: "No classes for this grade",
-        description: "Add classes for the series term with this grade on Admin → Classes.",
+        title: isCollegeExamMode ? "No section selected" : "No classes for this grade",
+        description: isCollegeExamMode
+          ? "Choose a section such as BSC-CS · 2026-29 · Sem 1 · A."
+          : "Add classes for the series term with this grade on Admin → Classes.",
         variant: "destructive",
       });
       return;
@@ -285,9 +376,14 @@ const AdminExamSeriesDetail = () => {
       }
       await load();
       if (errors.length === 0) {
+        const targetName = isCollegeExamMode
+          ? collegeSections.find((c) => c.id === selectedSectionId)?.name || "section"
+          : selectedGrade?.name || "grade";
         toast({
           title: "Timetable saved",
-          description: `${savedCount} exam session(s) for ${selectedGrade.name}. Plan other grades from the dropdown if needed.`,
+          description: isCollegeExamMode
+            ? `${savedCount} exam session(s) for ${targetName}.`
+            : `${savedCount} exam session(s) for ${targetName}. Plan other grades from the dropdown if needed.`,
         });
       } else {
         toast({
@@ -305,8 +401,12 @@ const AdminExamSeriesDetail = () => {
     const firstClassId = session.classIds?.[0];
     const cls = classOptions.find((c) => c.id === firstClassId);
     if (cls) {
-      const grade = gradeOptions.find((g) => classMatchesGrade(cls.gradeRefId, cls.grade, g));
-      if (grade) setSelectedGradeId(grade.id);
+      if (isCollegeExamMode && cls.admissionBatchId) {
+        setSelectedSectionId(cls.id);
+      } else {
+        const grade = gradeOptions.find((g) => classMatchesGrade(cls.gradeRefId, cls.grade, g));
+        if (grade) setSelectedGradeId(grade.id);
+      }
     }
     requestAnimationFrame(() => {
       document.getElementById("grade-planner")?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -331,7 +431,8 @@ const AdminExamSeriesDetail = () => {
           <div>
             <h1 className="text-2xl font-display font-bold">{series?.name || "Exam series"}</h1>
             <p className="text-muted-foreground text-sm">
-              {series?.startDate} – {series?.endDate} · {series?.status} · plan by grade
+              {series?.startDate} – {series?.endDate} · {series?.status} ·{" "}
+              {isCollegeExamMode ? "plan by section" : "plan by grade"}
             </p>
           </div>
         </div>
@@ -340,17 +441,36 @@ const AdminExamSeriesDetail = () => {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <CalendarDays className="h-5 w-5" aria-hidden />
-              Grade timetable
+              {isCollegeExamMode ? "Section timetable" : "Grade timetable"}
             </CardTitle>
             <CardDescription>
               Same day with morning and evening papers: give each subject its own start and end time (times must not
-              overlap for the same students). Subjects come from Admin → Schedule.
+              overlap for the same students). Subjects come from{" "}
+              {isCollegeExamMode ? "the section" : "Admin → Schedule"}.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid gap-4 md:grid-cols-3">
               <div>
-                <Label>Grade</Label>
+                <Label>{isCollegeExamMode ? "Section" : "Grade"}</Label>
+                {isCollegeExamMode ? (
+                  <Select
+                    value={selectedSectionId}
+                    onValueChange={setSelectedSectionId}
+                    disabled={!seriesEditable}
+                  >
+                    <SelectTrigger aria-label="Section">
+                      <SelectValue placeholder="Select section" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {collegeSections.map((c) => (
+                        <SelectItem key={c.id} value={c.id}>
+                          {c.name || [c.grade, c.section].filter(Boolean).join(" · ") || c.id}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                ) : (
                 <Select
                   value={selectedGradeId}
                   onValueChange={setSelectedGradeId}
@@ -367,6 +487,7 @@ const AdminExamSeriesDetail = () => {
                     ))}
                   </SelectContent>
                 </Select>
+                )}
               </div>
               <div>
                 <Label>Default start time</Label>
@@ -428,10 +549,14 @@ const AdminExamSeriesDetail = () => {
               </Button>
             </div>
 
-            {selectedGrade && classesForSelectedGrade.length > 0 ? (
+            {(isCollegeExamMode ? selectedSectionId : selectedGrade) && classesForSelectedGrade.length > 0 ? (
               <p className="text-sm text-muted-foreground">
-                Applies to {classesForSelectedGrade.length} class(es):{" "}
+                Applies to {isCollegeExamMode ? "section" : `${classesForSelectedGrade.length} class(es)`}:{" "}
                 {classesForSelectedGrade.map(classLabel).join("; ")}
+              </p>
+            ) : isCollegeExamMode && !selectedSectionId ? (
+              <p className="text-sm text-amber-700 dark:text-amber-400">
+                Choose a section to plan exams and marks.
               </p>
             ) : selectedGrade ? (
               <p className="text-sm text-amber-700 dark:text-amber-400">
@@ -439,9 +564,13 @@ const AdminExamSeriesDetail = () => {
               </p>
             ) : null}
 
-            {selectedGrade && gradePlannerRows.length === 0 && classesForSelectedGrade.length > 0 ? (
+            {(isCollegeExamMode ? selectedSectionId : selectedGrade) &&
+            gradePlannerRows.length === 0 &&
+            classesForSelectedGrade.length > 0 ? (
               <p className="text-sm text-muted-foreground">
-                No subjects on this grade. Open Admin → Schedule, select this grade, and save grade subjects first.
+                {isCollegeExamMode
+                  ? "No subjects on this section yet. Add semester subjects on the programme, then open Courses → Sections."
+                  : "No subjects on this grade. Open Admin → Schedule, select this grade, and save grade subjects first."}
               </p>
             ) : null}
 

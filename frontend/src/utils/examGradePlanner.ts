@@ -74,24 +74,24 @@ export function findSessionForGradeSubject(
   );
 }
 
-export function buildGradePlannerRows(
-  grade: ReferenceValue,
+export function buildPlannerRowsForSubjects(
+  subjectIds: string[],
   referenceValues: ReferenceValue[],
   classIds: string[],
-  sessions: ExamSession[]
+  sessions: ExamSession[],
+  subjectNames?: Record<string, string>,
 ): GradePlannerRow[] {
   const subjects = getReferenceValuesByCategory(referenceValues, ReferenceValueCategory.SUBJECT);
-  const subjectIds = getGradeSubjectIds(grade);
+  const byId = new Map(subjects.map((s) => [s.id, s]));
   const orderedIds =
     subjectIds.length > 0
       ? subjectIds
       : subjects.map((s) => s.id);
 
-  const byId = new Map(subjects.map((s) => [s.id, s]));
-
   return orderedIds.map((subjectId) => {
     const ref = byId.get(subjectId);
     const subjectName =
+      subjectNames?.[subjectId] ??
       ref?.name ??
       resolveReferenceValueName(referenceValues, ReferenceValueCategory.SUBJECT, subjectId) ??
       subjectId;
@@ -105,6 +105,15 @@ export function buildGradePlannerRows(
       sessionId: existing?.id,
     };
   });
+}
+
+export function buildGradePlannerRows(
+  grade: ReferenceValue,
+  referenceValues: ReferenceValue[],
+  classIds: string[],
+  sessions: ExamSession[]
+): GradePlannerRow[] {
+  return buildPlannerRowsForSubjects(getGradeSubjectIds(grade), referenceValues, classIds, sessions);
 }
 
 export function dateWithinSeries(dateYmd: string, startDate: string, endDate: string): boolean {
