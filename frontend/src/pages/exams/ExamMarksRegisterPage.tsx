@@ -468,16 +468,40 @@ export function ExamMarksRegisterPage({ role }: Props) {
                                 min={0}
                                 max={sess.maxmarks}
                                 step="any"
-                                disabled={readOnly || edit.attendanceStatus !== "Present"}
+                                disabled={
+                                  readOnly ||
+                                  edit.attendanceStatus === "Absent" ||
+                                  edit.attendanceStatus === "Excused" ||
+                                  edit.attendanceStatus === "Exempt"
+                                }
                                 placeholder={`0–${sess.maxmarks}`}
                                 value={edit.marksObtained}
-                                onChange={(e) =>
+                                onChange={(e) => {
+                                  const value = e.target.value;
+                                  const typedScore = value.trim() !== "";
                                   setEdits((prev) => ({
                                     ...prev,
-                                    [key]: { ...edit, marksObtained: e.target.value },
-                                  }))
-                                }
+                                    [key]: {
+                                      ...edit,
+                                      marksObtained: value,
+                                      // Typing a score marks the student Present (Pending no longer blocks entry).
+                                      attendanceStatus:
+                                        typedScore &&
+                                        (edit.attendanceStatus === "Pending" ||
+                                          edit.attendanceStatus === "Present")
+                                          ? "Present"
+                                          : edit.attendanceStatus,
+                                    },
+                                  }));
+                                }}
                               />
+                              {!readOnly &&
+                              (edit.attendanceStatus === "Pending" ||
+                                edit.attendanceStatus === "Present") ? (
+                                <p className="text-[11px] text-muted-foreground leading-tight">
+                                  Enter a score to mark Present
+                                </p>
+                              ) : null}
                             </div>
                             <div className="hidden print:block">{displayMarks(sess.sessionid, st.enrollmentid, sess.maxmarks)}</div>
                           </TableCell>

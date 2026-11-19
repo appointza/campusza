@@ -541,6 +541,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
   - **Access:** `GetRegister` treats `users.role` **admin** / **admin_staff** as full register access (no staff row required). Staff users need a matching **staff** profile (by `profile_id` or staff email).
   - Workflow on `exam_class_mark_registers`: **Draft → Submitted → Approved**; reopen requires reason and audit; approved registers block edits until reopen.
   - Marks: `Present` within `max_marks`; **Absent / Excused / Exempt ⇒ NULL marks**; **Pending + NULL** = not entered (distinct from zero).
+  - Score box stays enabled while status is Pending or Present; typing a score sets status to **Present** (hint: “Enter a score to mark Present”). Absent / Excused / Exempt still clear and block the score.
   - Staff submit drafts; **admin** approves and publishes results after all class registers are approved and complete.
   - **Staff save:** class mentor / assistant mentor may edit **any subject column** on that class register; timetable teachers may edit columns for subjects they teach on `staff_schedules`; others may edit if the subject is on their staff profile. (Exam sessions are already limited to the selected class.)
   - `exam_marks` is separate from legacy **`/staff/grades`** (`student_grades`); no sync between them.
@@ -802,6 +803,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 | 2026-11-19 | Exam planner | Prefill dates from saved sessions including Published; explain lock when published. |
 | 2026-11-19 | Fees payment | Record payment defaults date to today; amount placeholder is pending balance. |
 | 2026-11-19 | College wording | Shared terminology map: Faculty, Section, Semester, Guardian; signup review shows College; fees/import/sign-in/sections use it. |
+| 2026-11-19 | Exam marks | Score entry enabled from Pending; typing a score sets Present with an inline hint. |
 | 2026-11-19 | Exam seating | College seating header resolves course subject names from class subjects (same as marks). |
 | 2026-11-19 | Exam marks | Register header is Register — Subject, Class/Section; college columns resolve course subject names. |
 | 2026-11-19 | Attendance | Week bars use Mon–Sun per-day roster fetches so today's marks show after save/reload. |
