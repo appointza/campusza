@@ -61,7 +61,7 @@ import type { Class } from "@/models/class.model";
 import { referenceValueService } from "@/services/reference-value.service";
 import { ReferenceValueCategory, getReferenceValuesByCategory, type ReferenceValue } from "@/models/referencevalue.model";
 import { AttendanceSchoolCalendarDialog } from "@/components/attendance/AttendanceSchoolCalendarDialog";
-import { formatShortDate, isPastDateYmd, localDateYmd, shiftYmd } from "@/utils/date";
+import { formatShortDate, isPastDateYmd, localDateYmd, shiftYmd, toDateInputValue } from "@/utils/date";
 import { describeApiError } from "@/utils/api-error";
 import { useAdminAcademicYear } from "@/contexts/AdminAcademicYearContext";
 
@@ -71,18 +71,27 @@ function isStudentVisibleForAttendance(status: string | undefined): boolean {
   return st !== "inactive" && st !== "transferred" && st !== "graduated";
 }
 
-function thisWeekDays(): { label: string; ymd: string }[] {
-  const today = new Date();
-  const weekday = today.getDay();
-  const monday = new Date(today);
-  monday.setDate(today.getDate() - (weekday === 0 ? 6 : weekday - 1));
-  return ["Mon", "Tue", "Wed", "Thu", "Fri"].map((label, index) => {
-    const date = new Date(monday);
-    date.setDate(monday.getDate() + index);
-    const month = String(date.getMonth() + 1).padStart(2, "0");
-    const day = String(date.getDate()).padStart(2, "0");
-    return { label, ymd: `${date.getFullYear()}-${month}-${day}` };
-  });
+/** Mon–Fri of the week containing `anchorYmd` (calendar date, not browser TZ midnight). */
+function thisWeekDays(anchorYmd = localDateYmd()): { label: string; ymd: string }[] {
+  const anchor = toDateInputValue(anchorYmd) || localDateYmd();
+  const [y, m, d] = anchor.split("-").map(Number);
+  // Noon UTC keeps the weekday stable for Asia/Kolkata calendar dates.
+  const utcDay = new Date(Date.UTC(y, m - 1, d, 12, 0, 0)).getUTCDay(); // 0=Sun
+  const mondayOffset = utcDay === 0 ? -6 : 1 - utcDay;
+  const monday = shiftYmd(anchor, mondayOffset);
+  return ["Mon", "Tue", "Wed", "Thu", "Fri"].map((label, index) => ({
+    label,
+    ymd: shiftYmd(monday, index),
+  }));
+}
+
+function attendanceDayYmd(value: string | undefined): string {
+  return toDateInputValue(value || "") || String(value || "").slice(0, 10);
+}
+
+function isPresentLikeStatus(status: string | undefined): boolean {
+  const s = (status || "").trim().toLowerCase();
+  return s === "present" || s === "late" || s === "p" || s === "l";
 }
 
 type StaffSummary = {
@@ -137,6 +146,7 @@ const AdminAttendance = () => {
   const [loading, setLoading] = useState(false);
   const [weekBars, setWeekBars] = useState<{ label: string; rate: number | null }[]>([]);
   const [weekReady, setWeekReady] = useState(false);
+  const [weekTick, setWeekTick] = useState(0);
   
   // Staff attendance state - Initialize with existing data
   const staffAttendance = useMemo(() => {
@@ -254,18 +264,24 @@ const AdminAttendance = () => {
       setWeekReady(false);
       return;
     }
-    const days = thisWeekDays();
+    const days = thisWeekDays(selectedDate || localDateYmd());
+    const classFilter = selectedClass !== "all" ? selectedClass : "";
     let cancelled = false;
     setWeekReady(false);
     void attendanceService
       .getByTypeBetween("student", days[0].ymd, days[4].ymd, selectedYearId)
       .then((rows) => {
         if (cancelled) return;
+        const scoped = classFilter
+          ? rows.filter((row) => String(row.classId || "") === classFilter)
+          : rows;
         setWeekBars(
           days.map((day) => {
-            const marked = rows.filter((row) => String(row.date).slice(0, 10) === day.ymd && row.status);
+            const marked = scoped.filter(
+              (row) => attendanceDayYmd(row.date) === day.ymd && Boolean(row.status),
+            );
             if (marked.length === 0) return { label: day.label, rate: null };
-            const present = marked.filter((row) => row.status === "present" || row.status === "late").length;
+            const present = marked.filter((row) => isPresentLikeStatus(row.status)).length;
             return { label: day.label, rate: Math.round((present / marked.length) * 100) };
           }),
         );
@@ -279,7 +295,7 @@ const AdminAttendance = () => {
     return () => {
       cancelled = true;
     };
-  }, [selectedYearId, yearScopeReady]);
+  }, [selectedYearId, yearScopeReady, selectedDate, selectedClass, weekTick]);
 
   const classesForYear = useMemo(
     () => classes.filter((c) => matchesSelectedYear(c.academicYear)),
@@ -523,6 +539,7 @@ const AdminAttendance = () => {
         const updated = prev.filter(a => !(a.studentId === saved.studentId && a.date === saved.date));
         return [...updated, saved];
       });
+      setWeekTick((tick) => tick + 1);
 
       toast({
         title: "Attendance Marked",
@@ -570,6 +587,7 @@ const AdminAttendance = () => {
         const updated = prev.filter(a => !(a.studentId === saved.studentId && a.date === saved.date));
         return [...updated, saved];
       });
+      setWeekTick((tick) => tick + 1);
 
       toast({
         title: "Attendance Updated",
@@ -866,6 +884,7 @@ const AdminAttendance = () => {
                     const without = prev.filter(a => a.date !== selectedDate || a.type !== "student");
                     return [...without, ...saved];
                   });
+                  setWeekTick((tick) => tick + 1);
                   toast({
                     title: "Attendance Marked",
                     description: "All students marked as present.",

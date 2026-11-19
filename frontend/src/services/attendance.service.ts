@@ -123,10 +123,12 @@ class AttendanceService {
     }
 
     private mapFromServer(data: Record<string, unknown>): Attendance {
+        const rawDate = String(data?.date ?? '');
+        const dateMatch = rawDate.match(/^(\d{4}-\d{2}-\d{2})/);
         return {
             id: String(data?.id ?? ''),
             type: data?.type as Attendance['type'],
-            date: String(data?.date ?? '').slice(0, 10),
+            date: dateMatch ? dateMatch[1] : rawDate.slice(0, 10),
             classId: data?.classid ? String(data.classid) : undefined,
             className: data?.classname ? String(data.classname) : undefined,
             studentId: data?.studentid ? String(data.studentid) : undefined,
