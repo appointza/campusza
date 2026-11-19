@@ -120,6 +120,7 @@ const StaffStudents = () => {
 
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [addAttempted, setAddAttempted] = useState(false);
+  const [savingStudent, setSavingStudent] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [editContext, setEditContext] = useState<{
     studentInternalId: string;
@@ -365,6 +366,7 @@ const StaffStudents = () => {
     );
     const statusId = resolveReferenceValueId(referenceValues, ReferenceValueCategory.STUDENT_STATUS, addForm.status);
 
+    setSavingStudent(true);
     try {
       const created = await studentEnrollmentService.createStudentWithEnrollment({
         student: {
@@ -410,6 +412,8 @@ const StaffStudents = () => {
         message = String((data as { message?: string }).message || message);
       }
       toast({ title: "Failed", description: message, variant: "destructive" });
+    } finally {
+      setSavingStudent(false);
     }
   };
 
@@ -1063,8 +1067,19 @@ const StaffStudents = () => {
               </div>
             </div>
             <DialogFooter>
-              <Button variant="outline" onClick={() => { setAddAttempted(false); setIsAddOpen(false); }}>Cancel</Button>
-              <Button onClick={handleAddStudent}>Add Student</Button>
+              <Button
+                variant="outline"
+                disabled={savingStudent}
+                onClick={() => {
+                  setAddAttempted(false);
+                  setIsAddOpen(false);
+                }}
+              >
+                Cancel
+              </Button>
+              <Button onClick={() => void handleAddStudent()} disabled={savingStudent}>
+                {savingStudent ? "Saving…" : "Add Student"}
+              </Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
