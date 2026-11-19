@@ -12,8 +12,28 @@ export type GradePlannerRow = {
   examDate: string;
   startTime: string;
   endTime: string;
+  maxMarks: number;
+  passingMarks: number;
   sessionId?: string;
 };
+
+/** Defaults by exam-type label (e.g. Internal = 25). Pass ≈ 35% of max. */
+export function defaultMarksForExamType(examTypeName: string | null | undefined): {
+  maxMarks: number;
+  passingMarks: number;
+} {
+  const n = (examTypeName || "").toLowerCase();
+  let maxMarks = 100;
+  if (n.includes("internal") || n.includes("cia") || /\bc\.?i\.?a\b/.test(n)) {
+    maxMarks = 25;
+  } else if (n.includes("practical") || n.includes("lab")) {
+    maxMarks = 50;
+  } else if (n.includes("mid") || n.includes("unit")) {
+    maxMarks = 50;
+  }
+  const passingMarks = Math.max(1, Math.round(maxMarks * 0.35));
+  return { maxMarks, passingMarks };
+}
 
 /** Normalize HTML time input (HH:MM) to API time (HH:MM:SS). */
 export function toApiTime(t: string, fallback = "09:00:00"): string {
@@ -80,6 +100,7 @@ export function buildPlannerRowsForSubjects(
   classIds: string[],
   sessions: ExamSession[],
   subjectNames?: Record<string, string>,
+  examTypeName?: string | null,
 ): GradePlannerRow[] {
   const subjects = getReferenceValuesByCategory(referenceValues, ReferenceValueCategory.SUBJECT);
   const byId = new Map(subjects.map((s) => [s.id, s]));
@@ -87,6 +108,7 @@ export function buildPlannerRowsForSubjects(
     subjectIds.length > 0
       ? subjectIds
       : subjects.map((s) => s.id);
+  const defaults = defaultMarksForExamType(examTypeName);
 
   return orderedIds.map((subjectId) => {
     const ref = byId.get(subjectId);
@@ -96,12 +118,22 @@ export function buildPlannerRowsForSubjects(
       resolveReferenceValueName(referenceValues, ReferenceValueCategory.SUBJECT, subjectId) ??
       subjectId;
     const existing = findSessionForGradeSubject(sessions, subjectId, classIds);
+    const maxMarks =
+      existing?.maxMarks != null && Number(existing.maxMarks) > 0
+        ? Number(existing.maxMarks)
+        : defaults.maxMarks;
+    const passingMarks =
+      existing?.passingMarks != null && Number(existing.passingMarks) >= 0
+        ? Number(existing.passingMarks)
+        : defaults.passingMarks;
     return {
       subjectId,
       subjectName,
       examDate: existing?.examDate?.slice(0, 10) ?? "",
       startTime: timeInputValue(existing?.startTime, "09:00"),
       endTime: timeInputValue(existing?.endTime, "10:00"),
+      maxMarks,
+      passingMarks: Math.min(passingMarks, maxMarks),
       sessionId: existing?.id,
     };
   });
@@ -111,9 +143,17 @@ export function buildGradePlannerRows(
   grade: ReferenceValue,
   referenceValues: ReferenceValue[],
   classIds: string[],
-  sessions: ExamSession[]
+  sessions: ExamSession[],
+  examTypeName?: string | null,
 ): GradePlannerRow[] {
-  return buildPlannerRowsForSubjects(getGradeSubjectIds(grade), referenceValues, classIds, sessions);
+  return buildPlannerRowsForSubjects(
+    getGradeSubjectIds(grade),
+    referenceValues,
+    classIds,
+    sessions,
+    undefined,
+    examTypeName,
+  );
 }
 
 export function dateWithinSeries(dateYmd: string, startDate: string, endDate: string): boolean {

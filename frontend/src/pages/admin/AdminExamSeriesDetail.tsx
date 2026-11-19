@@ -36,6 +36,7 @@ import {
   buildPlannerRowsForSubjects,
   classMatchesGrade,
   dateWithinSeries,
+  defaultMarksForExamType,
   toApiTime,
   type GradePlannerRow,
 } from "@/utils/examGradePlanner";
@@ -266,6 +267,17 @@ const AdminExamSeriesDetail = () => {
     };
   }, [isCollegeExamMode, selectedSectionId]);
 
+  const seriesExamTypeName = useMemo(() => {
+    if (!series?.examTypeRefId) return "";
+    return (
+      resolveReferenceValueName(
+        referenceValues,
+        ReferenceValueCategory.ASSESSMENT,
+        series.examTypeRefId
+      ) || ""
+    );
+  }, [referenceValues, series?.examTypeRefId]);
+
   useEffect(() => {
     if (isCollegeExamMode) {
       if (!selectedSectionId || gradeClassIds.length === 0) {
@@ -279,6 +291,7 @@ const AdminExamSeriesDetail = () => {
           gradeClassIds,
           sessions,
           sectionSubjectNames,
+          seriesExamTypeName,
         )
       );
       return;
@@ -288,7 +301,13 @@ const AdminExamSeriesDetail = () => {
       return;
     }
     setGradePlannerRows(
-      buildGradePlannerRows(selectedGrade, referenceValues, gradeClassIds, sessions)
+      buildGradePlannerRows(
+        selectedGrade,
+        referenceValues,
+        gradeClassIds,
+        sessions,
+        seriesExamTypeName,
+      )
     );
   }, [
     isCollegeExamMode,
@@ -299,6 +318,7 @@ const AdminExamSeriesDetail = () => {
     gradeClassIds,
     referenceValues,
     sessions,
+    seriesExamTypeName,
   ]);
 
   const seriesEditable =
@@ -368,6 +388,24 @@ const AdminExamSeriesDetail = () => {
         });
         return;
       }
+      const max = Number(row.maxMarks);
+      const pass = Number(row.passingMarks);
+      if (!Number.isFinite(max) || max <= 0) {
+        toast({
+          title: "Max marks required",
+          description: `${row.subjectName}: enter max marks greater than 0.`,
+          variant: "destructive",
+        });
+        return;
+      }
+      if (!Number.isFinite(pass) || pass < 0 || pass > max) {
+        toast({
+          title: "Pass marks invalid",
+          description: `${row.subjectName}: pass marks must be between 0 and max (${max}).`,
+          variant: "destructive",
+        });
+        return;
+      }
     }
 
     setGradeSaveBusy(true);
@@ -387,8 +425,8 @@ const AdminExamSeriesDetail = () => {
             startTime: rowStart,
             endTime: rowEnd,
             durationMinutes,
-            maxMarks: 100,
-            passingMarks: 35,
+            maxMarks: Number(row.maxMarks),
+            passingMarks: Number(row.passingMarks),
             classIds: gradeClassIds,
           });
           savedCount += 1;
@@ -629,6 +667,8 @@ const AdminExamSeriesDetail = () => {
                       <TableHead>Exam date</TableHead>
                       <TableHead>Start</TableHead>
                       <TableHead>End</TableHead>
+                      <TableHead>Max</TableHead>
+                      <TableHead>Pass</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -661,11 +701,47 @@ const AdminExamSeriesDetail = () => {
                             onChange={(e) => updatePlannerRow(row.subjectId, { endTime: e.target.value })}
                           />
                         </TableCell>
+                        <TableCell>
+                          <Input
+                            type="number"
+                            min={1}
+                            step={1}
+                            className="w-20"
+                            value={row.maxMarks}
+                            disabled={!seriesEditable}
+                            aria-label={`${row.subjectName} max marks`}
+                            onChange={(e) => {
+                              const maxMarks = Number(e.target.value);
+                              updatePlannerRow(row.subjectId, {
+                                maxMarks,
+                                passingMarks:
+                                  Number(row.passingMarks) > maxMarks ? maxMarks : row.passingMarks,
+                              });
+                            }}
+                          />
+                        </TableCell>
+                        <TableCell>
+                          <Input
+                            type="number"
+                            min={0}
+                            step={1}
+                            className="w-20"
+                            value={row.passingMarks}
+                            disabled={!seriesEditable}
+                            aria-label={`${row.subjectName} pass marks`}
+                            onChange={(e) =>
+                              updatePlannerRow(row.subjectId, { passingMarks: Number(e.target.value) })
+                            }
+                          />
+                        </TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
                 </Table>
                 <p className="text-xs text-muted-foreground">
+                  {seriesExamTypeName
+                    ? `Defaults for ${seriesExamTypeName}: max ${defaultMarksForExamType(seriesExamTypeName).maxMarks}, pass ${defaultMarksForExamType(seriesExamTypeName).passingMarks}. `
+                    : null}
                   Example: Maths and English both on 5 Dec — set Maths 09:00–11:00 and English 14:00–16:00. Overlapping
                   times on the same date for the same grade will fail validation.
                 </p>
