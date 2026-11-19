@@ -10,8 +10,8 @@ import { ArrowLeft, Eye, EyeOff } from "lucide-react";
 import logo from "@/assets/logo.jpg";
 import { userService } from "@/services/user.service";
 import { onboardingService } from "@/services/onboarding.service";
-import { collegeService, isCollegeInstitution } from "@/services/college.service";
-import { orgTerms, orgTermsFromStorage, rememberInstitutionType } from "@/utils/org-terminology";
+import { collegeService } from "@/services/college.service";
+import { rememberInstitutionType } from "@/utils/org-terminology";
 import { parseIndiaDob } from "@/utils/date";
 import { clearMustChooseSecret } from "@/utils/auth-session";
 import { describeApiError } from "@/utils/api-error";
@@ -26,6 +26,14 @@ import {
   clearAuthSession,
   normalizeSessionRole,
 } from "@/utils/auth-session";
+
+/** Public sign-in copy — never tied to the last org in localStorage. */
+const SIGNIN_COPY = {
+  subtitle: "Sign in to your Campusza dashboard",
+  emailPlaceholder: "you@example.com",
+  inviteHint: "Teachers and faculty: use the invite email you received",
+  familyTab: "Student & guardian",
+} as const;
 
 type StaffEmailStatus = "none" | "ready" | "setup_required";
 
@@ -77,20 +85,6 @@ const SignIn = () => {
   }, [email, loginMode]);
 
   const needsPasswordSetup = emailStatus === "setup_required";
-  const [terms, setTerms] = useState(orgTermsFromStorage);
-
-  useEffect(() => {
-    const fromNav = (location.state as { institutionType?: string } | null)?.institutionType;
-    if (fromNav) rememberInstitutionType(fromNav);
-    const refresh = () => setTerms(orgTermsFromStorage());
-    refresh();
-    window.addEventListener("storage", refresh);
-    window.addEventListener("focus", refresh);
-    return () => {
-      window.removeEventListener("storage", refresh);
-      window.removeEventListener("focus", refresh);
-    };
-  }, [location.key, location.state]);
 
   const returnTo = getSignInReturnPath(
     (location.state as { from?: string } | null)?.from,
@@ -184,9 +178,8 @@ const SignIn = () => {
       try {
         const info = await collegeService.institution();
         rememberInstitutionType(info.institutiontype || (info.iscollege ? "college" : "school"));
-        setTerms(orgTerms(Boolean(info.iscollege) || isCollegeInstitution(info.institutiontype)));
       } catch {
-        /* keep stored terms */
+        /* org type is only used after login on other screens */
       }
 
       try {
@@ -349,9 +342,7 @@ const SignIn = () => {
             <CardTitle className="text-2xl font-display font-bold">
               Welcome to <span className="text-primary">Campusza</span>
             </CardTitle>
-            <CardDescription className="text-base">
-              {terms.managementDashboard}
-            </CardDescription>
+            <CardDescription className="text-base">{SIGNIN_COPY.subtitle}</CardDescription>
           </CardHeader>
 
           <CardContent className="pt-6">
@@ -365,17 +356,17 @@ const SignIn = () => {
             >
               <TabsList className="grid w-full grid-cols-2 mb-4">
                 <TabsTrigger value="staff">Staff</TabsTrigger>
-                <TabsTrigger value="family">{terms.studentAndParent}</TabsTrigger>
+                <TabsTrigger value="family">{SIGNIN_COPY.familyTab}</TabsTrigger>
               </TabsList>
 
               <TabsContent value="staff" className="mt-0 space-y-4">
-                <p className="text-sm text-muted-foreground">{terms.inviteHint}</p>
+                <p className="text-sm text-muted-foreground">{SIGNIN_COPY.inviteHint}</p>
                 <div className="space-y-2">
                   <Label htmlFor="signin-email">Email</Label>
                   <Input
                     id="signin-email"
                     type="email"
-                    placeholder={terms.emailPlaceholder}
+                    placeholder={SIGNIN_COPY.emailPlaceholder}
                     className="h-12"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}

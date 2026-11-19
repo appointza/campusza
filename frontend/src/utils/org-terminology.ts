@@ -142,6 +142,14 @@ export function rememberInstitutionType(type: string | null | undefined): void {
   }
 }
 
+export function clearStoredInstitutionType(): void {
+  try {
+    localStorage.removeItem(INSTITUTION_TYPE_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
 export function readStoredInstitutionType(): string {
   try {
     return localStorage.getItem(INSTITUTION_TYPE_KEY) || "";
