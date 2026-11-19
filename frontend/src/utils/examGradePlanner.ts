@@ -86,11 +86,13 @@ export function findSessionForGradeSubject(
   subjectId: string,
   classIds: string[]
 ): ExamSession | undefined {
-  return sessions.find(
+  const active = sessions.filter(
     (s) =>
-      s.subjectId === subjectId &&
-      sameClassIdSet(s.classIds || [], classIds) &&
-      (s.status === "Draft" || s.status === "Scheduled" || !s.status)
+      s.subjectId === subjectId && String(s.status || "").toLowerCase() !== "cancelled"
+  );
+  return (
+    active.find((s) => sameClassIdSet(s.classIds || [], classIds)) ??
+    active[0]
   );
 }
 

@@ -536,6 +536,13 @@ const AdminExamSeriesDetail = () => {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
+            {!seriesEditable ? (
+              <p className="text-sm rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-amber-900 dark:text-amber-100">
+                {series?.status === "Cancelled"
+                  ? "This series is cancelled and can't be edited."
+                  : "Published series can't be edited. Unpublish to change it."}
+              </p>
+            ) : null}
             <div className="grid gap-4 md:grid-cols-3">
               <div>
                 <Label>{isCollegeExamMode ? "Section" : "Grade"}</Label>
