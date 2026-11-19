@@ -13,6 +13,8 @@ import { onboardingService } from "@/services/onboarding.service";
 import { collegeService, isCollegeInstitution } from "@/services/college.service";
 import { orgTerms, orgTermsFromStorage, rememberInstitutionType } from "@/utils/org-terminology";
 import { parseIndiaDob } from "@/utils/date";
+import { clearMustChooseSecret } from "@/utils/auth-session";
+import { describeApiError } from "@/utils/api-error";
 import { authenticationService } from "@/services/authentication.service";
 import {
   getSignInReturnPath,
@@ -40,6 +42,9 @@ const SignIn = () => {
   const [password, setPassword] = useState("");
   const [mobile, setMobile] = useState("");
   const [studentDob, setStudentDob] = useState("");
+  const [familyPinStep, setFamilyPinStep] = useState(false);
+  const [familyPin, setFamilyPin] = useState("");
+  const [familyUserId, setFamilyUserId] = useState("");
   const [emailStatus, setEmailStatus] = useState<StaffEmailStatus>("none");
   const [setupEmailSent, setSetupEmailSent] = useState(false);
 
@@ -260,8 +265,9 @@ const SignIn = () => {
         return;
       }
       if (result.mustChooseSecret) {
+        setFamilyUserId(session.userId || "");
+        setFamilyPinStep(true);
         toast({ title: "Choose a PIN", description: "The date of birth works only this once." });
-        navigate("/auth/choose-secret");
         return;
       }
       if (returnTo && (returnTo.startsWith("/student") || returnTo.startsWith("/parent"))) {
@@ -275,20 +281,36 @@ const SignIn = () => {
         description: "Choose student view or parent (guardian) view.",
       });
     } catch (error: unknown) {
-      let message = "Sign in failed. Please try again.";
-      const responseData = (error as { response?: { data?: unknown } })?.response?.data;
-      if (typeof responseData === "string") {
-        try {
-          const parsed = JSON.parse(responseData) as { message?: string; key?: string };
-          message = parsed?.message || parsed?.key || message;
-        } catch {
-          message = responseData || message;
-        }
-      } else if (responseData && typeof responseData === "object") {
-        const data = responseData as { message?: string; key?: string };
-        message = data?.message || data?.key || message;
-      }
+      const message = describeApiError(error, "We couldn't find a student with this mobile number.");
       toast({ title: "Sign in failed", description: message, variant: "destructive" });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSaveFamilyPin = async () => {
+    const pin = familyPin.trim();
+    if (pin.length < 4 || pin.length > 6) {
+      toast({ title: "Choose a PIN", description: "Use 4 to 6 digits.", variant: "destructive" });
+      return;
+    }
+    if (!familyUserId) {
+      navigate("/signin");
+      return;
+    }
+    setLoading(true);
+    try {
+      await userService.setFamilySecret(familyUserId, pin, "");
+      clearMustChooseSecret();
+      setFamilyPinStep(false);
+      setFamilyPortalPick(true);
+      toast({ title: "PIN saved", description: "Use this PIN next time with the same mobile number." });
+    } catch (error) {
+      toast({
+        title: "Could not save PIN",
+        description: describeApiError(error, "Try a PIN of 4 to 6 digits."),
+        variant: "destructive",
+      });
     } finally {
       setLoading(false);
     }
@@ -442,6 +464,33 @@ const SignIn = () => {
                       Parent (guardian) view
                     </Button>
                   </div>
+                ) : familyPinStep ? (
+                  <>
+                    <p className="text-sm text-muted-foreground">
+                      Date of birth verified. Choose a PIN to use with this mobile next time.
+                    </p>
+                    <div className="space-y-2">
+                      <Label htmlFor="signin-family-pin">PIN (4 to 6 digits)</Label>
+                      <Input
+                        id="signin-family-pin"
+                        type="password"
+                        inputMode="numeric"
+                        placeholder="••••"
+                        className="h-12"
+                        value={familyPin}
+                        onChange={(e) => setFamilyPin(e.target.value)}
+                        autoComplete="new-password"
+                      />
+                    </div>
+                    <Button
+                      variant="hero"
+                      className="w-full h-12 mt-2"
+                      onClick={() => void handleSaveFamilyPin()}
+                      disabled={loading}
+                    >
+                      {loading ? "Saving…" : "Save PIN"}
+                    </Button>
+                  </>
                 ) : (
                   <>
                     <p className="text-sm text-muted-foreground">

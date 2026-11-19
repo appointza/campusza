@@ -73,7 +73,7 @@ namespace Campusza.Services.Campusza
 
             var user = await GetStudentUserByMobile(db, mobile, req.organizationid?.Trim());
             if (user == null)
-                throw new AppException(AppException.ErrorCodes.InvalidCredential, "Invalid mobile number or password.");
+                throw new AppException(AppException.ErrorCodes.InvalidCredential, "We couldn't find a student with this mobile number.");
 
             string rawHash = cryptography.CalculateSHA256Hash(req.password.Trim());
             bool dobShaped = StudentUserService.TryNormalizeDobPassword(req.password, out string dobPassword);
@@ -81,7 +81,10 @@ namespace Campusza.Services.Campusza
             bool matchedSecret = string.Equals(user.passwordHash, rawHash, StringComparison.OrdinalIgnoreCase);
             bool matchedDob = !string.IsNullOrEmpty(dobHash) && string.Equals(user.passwordHash, dobHash, StringComparison.OrdinalIgnoreCase);
             if (!matchedSecret && !matchedDob)
-                throw new AppException(AppException.ErrorCodes.InvalidCredential, "Invalid mobile number or password.");
+                throw new AppException(AppException.ErrorCodes.InvalidCredential,
+                    dobShaped
+                        ? "That date of birth does not match this mobile number."
+                        : "That PIN or password does not match this mobile number.");
 
             if (!string.Equals(user.status, "active", StringComparison.OrdinalIgnoreCase))
                 throw new AppException(AppException.ErrorCodes.InvalidCredential, "User is not active.");
