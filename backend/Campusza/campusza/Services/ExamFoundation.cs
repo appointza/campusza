@@ -351,17 +351,44 @@ namespace Campusza.Services.Campusza
             try
             {
                 using var doc = JsonDocument.Parse(metadataJson);
-                if (!doc.RootElement.TryGetProperty("subjectIds", out var arr))
-                    return false;
-                foreach (var el in arr.EnumerateArray())
+                if (SubjectIdArrayContains(doc.RootElement, "subjectIds", subjectId)
+                    || SubjectIdArrayContains(doc.RootElement, "subjectids", subjectId))
+                    return true;
+
+                // Period times / wizard also store per year+term under subjectIdsByScope.
+                if (doc.RootElement.TryGetProperty("subjectIdsByScope", out var byScope)
+                    || doc.RootElement.TryGetProperty("subjectidsbyscope", out byScope))
                 {
-                    if (string.Equals(el.GetString(), subjectId, StringComparison.OrdinalIgnoreCase))
-                        return true;
+                    if (byScope.ValueKind == JsonValueKind.Object)
+                    {
+                        foreach (var prop in byScope.EnumerateObject())
+                        {
+                            if (prop.Value.ValueKind != JsonValueKind.Array)
+                                continue;
+                            foreach (var el in prop.Value.EnumerateArray())
+                            {
+                                if (string.Equals(el.GetString(), subjectId, StringComparison.OrdinalIgnoreCase))
+                                    return true;
+                            }
+                        }
+                    }
                 }
             }
             catch
             {
                 return false;
+            }
+            return false;
+        }
+
+        private static bool SubjectIdArrayContains(JsonElement root, string propertyName, string subjectId)
+        {
+            if (!root.TryGetProperty(propertyName, out var arr) || arr.ValueKind != JsonValueKind.Array)
+                return false;
+            foreach (var el in arr.EnumerateArray())
+            {
+                if (string.Equals(el.GetString(), subjectId, StringComparison.OrdinalIgnoreCase))
+                    return true;
             }
             return false;
         }

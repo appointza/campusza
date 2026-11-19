@@ -255,6 +255,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 - **Purpose:** First-time school setup (reference values, terms, optional staff).
 - **Rules:**
   - Flow order: welcome → **staff** (roles, departments, leave types + optional add staff) → academic structure → teaching setup → grading → **rooms** (at least one room, such as Room 101) → terms → **first class** (grade, section, and room, such as 1-A) → finish. A class cannot be saved without a room. The Add Class form can also create a room in the room list.
+  - Creating the first **school** class also saves every active subject from Teaching setup onto that grade (same data as Period times → **Save grade subjects**) and onto the class, so exam timetables can use those subjects immediately.
   - Finishing setup reloads the academic year list and selects the year used for the term, shown as 2026-27. Classes does not ask you to choose a year again.
   - Reference chips can be added; suggested/added chips are not shown as removable clutter on wrong steps.
   - Staff roles/departments belong on the staff step, not the grading step.
@@ -304,7 +305,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 - **Rules:**
   - Admin picks **academic year** and **term** first. Every bell period row is stored for **organization + academic year + term + grade** (not shared across years or terms).
   - A **school** class of the selected year is listed for every term of that year, so Term 2 and Term 3 can have their own bell times without a second copy of the class. A **college** section stays on its own term.
-  - Grade subjects in step 1 are saved per year/term on grade metadata (`subjectIdsByScope`); legacy global `subjectIds` is still read as fallback.
+  - Grade subjects in step 1 are saved per year/term on grade metadata (`subjectIdsByScope`) and mirrored to top-level `subjectIds` so exam eligibility sees them. Scoped and top-level lists are both accepted when checking if a subject is allowed for a grade.
   - **Step 1:** Select subjects for the grade and **Save grade subjects** (stored on grade metadata; synced to all classes in that grade).
   - **Step 2:** After subjects are saved, **Staff by class** shows one card per class; each saved subject has a **Select staff** dropdown (same layout as before). Empty selections are filled automatically from staff who teach that subject (class homeroom preferred when they match); admins can change any dropdown before **Save all classes** or per-class **Save**. Classes are matched to the grade by reference id or name (e.g. UKG stored as id or label on `/admin/classes`).
   - Staff dropdown prefers teachers who have that subject on their staff profile; falls back to all active staff if none match.
@@ -512,6 +513,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
   - Combined exams: one save attaches every class section for the selected grade. No separate single-subject form.
   - **Seating** link opens room allocation for a session.
   - Session save/validate uses same calendar, overlap, and subject rules as series-level validation.
+  - If a subject is missing from the grade, the timetable shows an inline note such as **English isn't added to Grade 1 yet — Add it now** (saves that subject onto the grade and its classes) instead of only a red error.
 
 ### `/admin/rooms` (redirect)
 - **URL:** `/admin/rooms` and `/admin/exam-rooms` redirect to **`/admin/settings?tab=references&ref=rooms`**.
@@ -797,6 +799,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 | 2026-11-19 | Exam planner | Prefill dates from saved sessions including Published; explain lock when published. |
 | 2026-11-19 | Fees payment | Record payment defaults date to today; amount placeholder is pending balance. |
 | 2026-11-19 | College wording | Shared terminology map: Faculty, Section, Semester, Guardian; signup review shows College; fees/import/sign-in/sections use it. |
+| 2026-11-19 | Exams / onboarding | Wizard first class copies subjects onto grade + class; eligibility accepts scoped grade subjects; timetable offers Add it now. |
 | 2026-11-19 | College wording | Finish org-type term map on fees, exams, marks, attendance, dashboard, student app, import, onboarding, sign-in after register. |
 | 2026-11-19 | Dates | Exam All sessions and other list dates use shared short formatter (21 Nov 2026). |
 | 2026-11-19 | Sign-in | After PIN: Student app vs Guardian view explained with short subtitles. |

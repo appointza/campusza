@@ -29,8 +29,10 @@ import { shortYear } from "@/utils/class-label";
 import { formatShortDate } from "@/utils/date";
 import { orgTerms } from "@/utils/org-terminology";
 import { writeAcademicYearId } from "@/utils/academic-year-session";
+import { withGradeSubjectIdsForScope } from "@/utils/grade-period-scope";
 import type { SchoolRoom } from "@/models/school-room.model";
 import type { Staff } from "@/models/staff.model";
+import type { ClassSubject } from "@/models/class.model";
 import type { ReferenceValue } from "@/models/referencevalue.model";
 import {
   ReferenceValueCategory,
@@ -814,8 +816,9 @@ const AdminOnboarding = () => {
     const grade = getReferenceValuesByCategory(refs, ReferenceValueCategory.GRADE).find((item) => item.id === classForm.grade);
     const section = getReferenceValuesByCategory(refs, ReferenceValueCategory.CLASS_SECTION).find((item) => item.id === classForm.section);
     const room = rooms.find((item) => item.id === classForm.roomId);
-    const yearName = academicYears.find((item) => item.id === termForm.academicYear)?.name || "";
-    const term = terms.find((item) => termMatchesAcademicYear(item, termForm.academicYear, refs));
+    const yearId = termForm.academicYear || academicYears[0]?.id || "";
+    const yearName = academicYears.find((item) => item.id === yearId)?.name || "";
+    const term = terms.find((item) => termMatchesAcademicYear(item, yearId, refs));
     if (!grade || !section || !room || !yearName || !term) {
       toast({
         title: "Class needs a grade, section, and room",
@@ -826,6 +829,36 @@ const AdminOnboarding = () => {
     }
     setBusy(true);
     try {
+      const subjectRefs = getReferenceValuesByCategory(refs, ReferenceValueCategory.SUBJECT).filter(
+        (s) => s.isActive !== false
+      );
+      const subjectIds = subjectRefs.map((s) => s.id);
+      // Same data Period times → Save grade subjects writes, so exams can use these subjects immediately.
+      if (subjectIds.length > 0) {
+        const updatedGrade = await referenceValueService.update({
+          ...grade,
+          metadata: withGradeSubjectIdsForScope(
+            grade.metadata as Record<string, unknown> | undefined,
+            yearId,
+            term.id,
+            subjectIds
+          ),
+        });
+        setRefs((prev) => prev.map((r) => (r.id === updatedGrade.id ? updatedGrade : r)));
+      }
+
+      const classSubjects: ClassSubject[] = subjectRefs.map((s) => ({
+        id: crypto.randomUUID(),
+        subjectId: s.id,
+        subjectName: s.name,
+        teacherId: "",
+        teacherName: "",
+        weeklyHours: 0,
+        isOptional: false,
+        organizationId: "",
+        isActive: true,
+      }));
+
       const created = await classService.create({
         name: `${grade.name}-${section.name}`,
         grade: grade.id,
@@ -835,10 +868,17 @@ const AdminOnboarding = () => {
         academicYear: yearName,
         termId: term.id,
         status: "active",
+        subjects: classSubjects,
       });
       setSetupClasses((current) => [{ id: created.id, name: created.name || `${grade.name}-${section.name}` }, ...current]);
       setClassForm({ grade: "", section: "", roomId: "" });
-      toast({ title: "Class created", description: `${grade.name}-${section.name} is ready.` });
+      toast({
+        title: "Class created",
+        description:
+          subjectIds.length > 0
+            ? `${grade.name}-${section.name} is ready with ${subjectIds.length} subject(s) for exams.`
+            : `${grade.name}-${section.name} is ready.`,
+      });
     } catch {
       toast({ title: "Could not create the class", description: "Check the room and term, then try again.", variant: "destructive" });
     } finally {

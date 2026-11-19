@@ -37,13 +37,19 @@ import {
   classMatchesGrade,
   dateWithinSeries,
   defaultMarksForExamType,
+  getGradeSubjectIds,
   toApiTime,
   type GradePlannerRow,
 } from "@/utils/examGradePlanner";
+import { withGradeSubjectIdsForScope } from "@/utils/grade-period-scope";
 import { classService } from "@/services/class.service";
 import { formatDateRange, formatShortDate } from "@/utils/date";
 import { orgTerms } from "@/utils/org-terminology";
 import { ArrowLeft, CalendarDays } from "lucide-react";
+
+function isSubjectNotConfiguredMessage(msg: string): boolean {
+  return /not configured for this class or grade/i.test(msg);
+}
 
 type ClassOption = {
   id: string;
@@ -77,6 +83,10 @@ const AdminExamSeriesDetail = () => {
   const [gradeStartTime, setGradeStartTime] = useState("09:00");
   const [gradeEndTime, setGradeEndTime] = useState("10:00");
   const [gradeSaveBusy, setGradeSaveBusy] = useState(false);
+  const [eligibilityGaps, setEligibilityGaps] = useState<
+    { subjectId: string; subjectName: string }[]
+  >([]);
+  const [addingSubjectId, setAddingSubjectId] = useState("");
 
   const load = useCallback(async () => {
     if (!seriesId) return;
@@ -359,9 +369,69 @@ const AdminExamSeriesDetail = () => {
     return diff || 30;
   };
 
+  const addSubjectToGradeNow = async (subjectId: string, subjectName: string) => {
+    if (!selectedGrade || isCollegeExamMode) return;
+    const yearId = String(series?.academicYear || "").trim();
+    const termId = String(series?.termId || "").trim();
+    setAddingSubjectId(subjectId);
+    try {
+      const existingIds = getGradeSubjectIds(selectedGrade);
+      const nextIds = existingIds.includes(subjectId) ? existingIds : [...existingIds, subjectId];
+      const updatedGrade = await referenceValueService.update({
+        ...selectedGrade,
+        metadata: withGradeSubjectIdsForScope(
+          selectedGrade.metadata as Record<string, unknown> | undefined,
+          yearId,
+          termId,
+          nextIds
+        ),
+      });
+      setGradeRefs((prev) => prev.map((g) => (g.id === updatedGrade.id ? updatedGrade : g)));
+      setReferenceValues((prev) => prev.map((g) => (g.id === updatedGrade.id ? updatedGrade : g)));
+
+      for (const opt of classesForSelectedGrade) {
+        const cls = await classService.getById(opt.id);
+        const already = (cls.subjects || []).some((s) => s.subjectId === subjectId);
+        if (already) continue;
+        await classService.update({
+          ...cls,
+          subjects: [
+            ...(cls.subjects || []),
+            {
+              id: crypto.randomUUID(),
+              subjectId,
+              subjectName,
+              teacherId: "",
+              teacherName: "",
+              weeklyHours: 0,
+              isOptional: false,
+              organizationId: cls.organizationId || "",
+              isActive: true,
+            },
+          ],
+        });
+      }
+
+      setEligibilityGaps((prev) => prev.filter((g) => g.subjectId !== subjectId));
+      toast({
+        title: "Subject added",
+        description: `${subjectName} is on ${selectedGrade.name}. Save the timetable again.`,
+      });
+    } catch {
+      toast({
+        title: "Could not add subject",
+        description: `Try Admin → Schedule → Save grade subjects for ${selectedGrade.name}.`,
+        variant: "destructive",
+      });
+    } finally {
+      setAddingSubjectId("");
+    }
+  };
+
   const saveGradePlanner = async () => {
     if (!seriesId || !series) return;
     if (isCollegeExamMode ? !selectedSectionId : !selectedGrade) return;
+    setEligibilityGaps([]);
     if (gradeClassIds.length === 0) {
       toast({
         title: isCollegeExamMode ? "No section selected" : "No classes for this grade",
@@ -412,6 +482,7 @@ const AdminExamSeriesDetail = () => {
 
     setGradeSaveBusy(true);
     const errors: string[] = [];
+    const gaps: { subjectId: string; subjectName: string }[] = [];
     let savedCount = 0;
     try {
       for (const row of toSave) {
@@ -441,11 +512,16 @@ const AdminExamSeriesDetail = () => {
               : error instanceof Error
                 ? error.message
                 : "Save failed";
-          errors.push(`${row.subjectName}: ${msg || "Could not save"}`);
+          if (!isCollegeExamMode && isSubjectNotConfiguredMessage(msg)) {
+            gaps.push({ subjectId: row.subjectId, subjectName: row.subjectName });
+          } else {
+            errors.push(`${row.subjectName}: ${msg || "Could not save"}`);
+          }
         }
       }
       await load();
-      if (errors.length === 0) {
+      if (gaps.length > 0) setEligibilityGaps(gaps);
+      if (errors.length === 0 && gaps.length === 0) {
         const targetName = isCollegeExamMode
           ? collegeSections.find((c) => c.id === selectedSectionId)?.name || "section"
           : selectedGrade?.name || "grade";
@@ -455,7 +531,7 @@ const AdminExamSeriesDetail = () => {
             ? `${savedCount} exam session(s) for ${targetName}.`
             : `${savedCount} exam session(s) for ${targetName}. Plan other grades from the dropdown if needed.`,
         });
-      } else {
+      } else if (errors.length > 0) {
         toast({
           title: "Some sessions could not be saved",
           description: errors.slice(0, 3).join(" · "),
@@ -755,6 +831,23 @@ const AdminExamSeriesDetail = () => {
                   Example: Maths and English both on 5 Dec — set Maths 09:00–11:00 and English 14:00–16:00. Overlapping
                   times on the same date for the same {examTerms.grade.toLowerCase()} will fail validation.
                 </p>
+                {eligibilityGaps.length > 0 && selectedGrade ? (
+                  <div className="space-y-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
+                    {eligibilityGaps.map((gap) => (
+                      <p key={gap.subjectId}>
+                        {gap.subjectName} isn&apos;t added to {selectedGrade.name} yet —{" "}
+                        <button
+                          type="button"
+                          className="font-medium underline underline-offset-2 disabled:opacity-60"
+                          disabled={addingSubjectId === gap.subjectId}
+                          onClick={() => void addSubjectToGradeNow(gap.subjectId, gap.subjectName)}
+                        >
+                          {addingSubjectId === gap.subjectId ? "Adding…" : "Add it now"}
+                        </button>
+                      </p>
+                    ))}
+                  </div>
+                ) : null}
                 <Button onClick={saveGradePlanner} disabled={!seriesEditable || gradeSaveBusy}>
                   {gradeSaveBusy ? "Saving…" : "Save timetable"}
                 </Button>

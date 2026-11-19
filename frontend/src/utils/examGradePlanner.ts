@@ -53,9 +53,25 @@ export function timeInputValue(t: string | undefined, fallback = "09:00"): strin
 
 export function getGradeSubjectIds(grade: ReferenceValue | undefined): string[] {
   if (!grade?.metadata) return [];
-  const raw = grade.metadata.subjectIds ?? grade.metadata.subjectids;
-  if (!Array.isArray(raw)) return [];
-  return raw.map((id) => String(id)).filter(Boolean);
+  const meta = grade.metadata as {
+    subjectIds?: unknown;
+    subjectids?: unknown;
+    subjectIdsByScope?: Record<string, unknown>;
+  };
+  const ids = new Set<string>();
+  const push = (raw: unknown) => {
+    if (!Array.isArray(raw)) return;
+    for (const id of raw) {
+      const s = String(id || "").trim();
+      if (s) ids.add(s);
+    }
+  };
+  push(meta.subjectIds ?? meta.subjectids);
+  const byScope = meta.subjectIdsByScope;
+  if (byScope && typeof byScope === "object") {
+    for (const list of Object.values(byScope)) push(list);
+  }
+  return [...ids];
 }
 
 export function classMatchesGrade(

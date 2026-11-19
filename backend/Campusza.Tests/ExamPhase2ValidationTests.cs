@@ -98,6 +98,13 @@ public class ExamSubjectEligibilityRulesTests
         var classJson = """[{"subjectId":"sub-english"}]""";
         Assert.True(ExamSubjectEligibilityRules.IsSubjectAllowed(classJson, null, "sub-english"));
     }
+
+    [Fact]
+    public void Subject_eligibility_accepts_scoped_grade_subject()
+    {
+        var gradeJson = """{"subjectIdsByScope":{"year-1::term-1":["sub-english"]}}""";
+        Assert.True(ExamSubjectEligibilityRules.IsSubjectAllowed("[]", gradeJson, "sub-english"));
+    }
 }
 
 public class ExamPhase2TenantIsolationTests

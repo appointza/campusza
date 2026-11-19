@@ -87,5 +87,6 @@ export function withGradeSubjectIdsForScope(
   const key = gradeSubjectScopeKey(academicYearId, termId);
   const byScope = { ...(base.subjectIdsByScope || {}) };
   byScope[key] = subjectIds;
-  return { ...base, subjectIdsByScope: byScope };
+  // Keep top-level subjectIds in sync so exam eligibility (and older readers) see the same list.
+  return { ...base, subjectIds, subjectIdsByScope: byScope };
 }
