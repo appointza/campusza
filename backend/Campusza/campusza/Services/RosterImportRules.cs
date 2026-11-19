@@ -57,6 +57,13 @@ namespace Campusza.Services.Campusza
             "Admission no", "Parent name", "Sign-in mobile", "Parent email", "Address",
         };
 
+        /** College template: one Section column with the full section name. */
+        public static readonly string[] CollegeStudentHeaders =
+        {
+            "Name", "Gender", "Date of birth", "Section", "Programme", "Batch", "Semester", "Section letter",
+            "Roll no", "Admission no", "Guardian name", "Sign-in mobile", "Guardian email", "Address",
+        };
+
         public static readonly string[] StaffHeaders =
         {
             "Name", "Role", "Subjects", "Phone", "Email", "Joining date",
@@ -202,19 +209,36 @@ namespace Campusza.Services.Campusza
             HashSet<string> seenIdentity,
             HashSet<string> seenRolls)
         {
+            var classLabel = FirstFilled(raw, "Class", "Section (full name)");
+            var section = FirstFilled(raw, "Section letter", "Section");
+            var programme = Cell(raw, "Programme");
+            var batch = Cell(raw, "Batch");
+            var semester = Cell(raw, "Semester");
+            // College: prefer the full section name in Section when Class is empty.
+            if (string.IsNullOrWhiteSpace(classLabel) && !string.IsNullOrWhiteSpace(section) && section.Contains('·'))
+            {
+                classLabel = section;
+                section = "";
+            }
+            if (string.IsNullOrWhiteSpace(classLabel) && !string.IsNullOrWhiteSpace(programme))
+            {
+                classLabel = string.Join(" · ", new[] { programme, batch, semester, FirstFilled(raw, "Section letter", "Section") }
+                    .Where(part => !string.IsNullOrWhiteSpace(part)));
+                section = "";
+            }
             var row = new RosterImportRow
             {
                 RowNumber = rowNumber,
                 Name = Cell(raw, "Name"),
                 Gender = Cell(raw, "Gender"),
                 DateOfBirth = Cell(raw, "Date of birth"),
-                ClassLabel = Cell(raw, "Class"),
-                Section = Cell(raw, "Section"),
+                ClassLabel = classLabel,
+                Section = section,
                 RollNo = Cell(raw, "Roll no"),
                 AdmissionNo = Cell(raw, "Admission no"),
-                ParentName = Cell(raw, "Parent name"),
+                ParentName = FirstFilled(raw, "Guardian name", "Parent name"),
                 ParentPhone = FirstFilled(raw, "Sign-in mobile", "Parent phone"),
-                ParentEmail = Cell(raw, "Parent email"),
+                ParentEmail = FirstFilled(raw, "Guardian email", "Parent email"),
                 Address = Cell(raw, "Address"),
             };
 
@@ -242,7 +266,7 @@ namespace Campusza.Services.Campusza
             if (match == null)
             {
                 var label = string.IsNullOrWhiteSpace(row.Section) ? row.ClassLabel : $"{row.ClassLabel}-{row.Section}";
-                return Fail(row, $"No class named {label.Trim()}. Create the class first.");
+                return Fail(row, $"No section named {label.Trim()}. Create the programme section first.");
             }
             row.ClassId = match.Id;
             row.ClassDisplay = match.Display;
@@ -300,6 +324,15 @@ namespace Campusza.Services.Campusza
 
         public static ImportClassOption? FindClass(IReadOnlyList<ImportClassOption> classes, string? classLabel, string? section)
         {
+            var label = (classLabel ?? "").Trim();
+            var sectionPart = (section ?? "").Trim();
+            // Full college section name in one column (ignore a trailing letter-only Section).
+            if (!string.IsNullOrWhiteSpace(label) && (string.IsNullOrWhiteSpace(sectionPart) || sectionPart.Length <= 2))
+            {
+                var fullKey = NormalizeKey(label);
+                var byFull = classes.FirstOrDefault(c => c.Keys.Contains(fullKey));
+                if (byFull != null) return byFull;
+            }
             var key = ClassKey(classLabel, section);
             if (string.IsNullOrWhiteSpace(key))
                 return null;

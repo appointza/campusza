@@ -140,14 +140,49 @@ namespace Campusza.Services.Campusza
             return result;
         }
 
-        public (byte[] Bytes, string FileName) Template(string kind)
+        public async Task<(byte[] Bytes, string FileName)> Template(RosterImportReq req)
         {
-            var staff = string.Equals(kind, "staff", StringComparison.OrdinalIgnoreCase);
-            var headers = staff ? RosterImportRules.StaffHeaders : RosterImportRules.StudentHeaders;
-            var sample = staff
-                ? new[] { "Ravi Kumar", "Teacher", "Mathematics, Science", "9876543210", "ravi@school.edu", "01-06-2026" }
-                : new[] { "Ananya Rao", "female", "12-04-2010", "1", "A", "1", "A1001", "Meera Rao", "+91 9876543210", "meera@email.com", "12 Lake Road" };
-            return Workbook(headers, new[] { sample }, staff ? "Staff-template.xlsx" : "Student-template.xlsx");
+            var kind = Kind(req?.kind ?? "");
+            var staff = kind == "staff";
+            var college = false;
+            try
+            {
+                var org = await organizationIdResolver.RequireTrustedAsync(req?.organizationid, req?.email ?? "");
+                using IDb db = await dbprovider.GetDb();
+                await db.Connect();
+                var cmd = db.GetCommand(@"SELECT COALESCE(type, '') FROM organizations WHERE id::text = @organization_id LIMIT 1");
+                db.AddParameter(cmd, "organization_id", DbTypes.Types.String).Value = org;
+                using var reader = await db.Execute(cmd);
+                if (await reader.ReadAsync())
+                {
+                    var type = (reader[0]?.ToString() ?? "").Trim().ToLowerInvariant();
+                    college = type is "college" or "university";
+                }
+            }
+            catch
+            {
+                college = false;
+            }
+
+            if (staff)
+            {
+                var staffSample = new[] { "Ravi Kumar", college ? "Faculty" : "Teacher", "Mathematics, Science", "9876543210", college ? "ravi@college.edu" : "ravi@school.edu", "01-06-2026" };
+                return Workbook(RosterImportRules.StaffHeaders, new[] { staffSample }, "Staff-template.xlsx");
+            }
+
+            if (college)
+            {
+                var collegeSample = new[]
+                {
+                    "Ananya Rao", "female", "12-04-2010",
+                    "BSC-CS · 2026-29 · Sem 1 · A", "BSC-CS", "2026-29", "Sem 1", "A",
+                    "1", "A1001", "Meera Rao", "9876543210", "meera@email.com", "12 Lake Road",
+                };
+                return Workbook(RosterImportRules.CollegeStudentHeaders, new[] { collegeSample }, "Student-template.xlsx");
+            }
+
+            var sample = new[] { "Ananya Rao", "female", "12-04-2010", "1", "A", "1", "A1001", "Meera Rao", "+91 9876543210", "meera@email.com", "12 Lake Road" };
+            return Workbook(RosterImportRules.StudentHeaders, new[] { sample }, "Student-template.xlsx");
         }
 
         public async Task<(byte[] Bytes, string FileName)> Export(RosterImportReq req)

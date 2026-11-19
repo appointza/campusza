@@ -30,9 +30,9 @@ namespace Campusza.Controllers.Campusza
         }
 
         [HttpPost("Template")]
-        public IActionResult Template(ActionReq<RosterImportReq> req)
+        public async Task<IActionResult> Template(ActionReq<RosterImportReq> req)
         {
-            var file = rosterImportService.Template(req.item?.kind ?? "");
+            var file = await rosterImportService.Template(req.item ?? new RosterImportReq());
             return Excel(file.Bytes, file.FileName);
         }
 
