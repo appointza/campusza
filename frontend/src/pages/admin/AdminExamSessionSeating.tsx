@@ -10,17 +10,35 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useToast } from "@/hooks/use-toast";
 import { examService } from "@/services/exam.service";
 import { examRoomApi } from "@/services/exam-room.service";
-import { pageService } from "@/services/page.service";
+import { pageService, mapReferenceValuesFromPage } from "@/services/page.service";
 import { studentEnrollmentService } from "@/services/student-enrollment.service";
-import type { ExamGenerateSeatsResult, ExamRoom } from "@/models/exam.model";
+import type { ExamGenerateSeatsResult, ExamRoom, ExamSession } from "@/models/exam.model";
 import type { StudentEnrollmentWithProfile } from "@/models/student-enrollment.model";
+import {
+  ReferenceValueCategory,
+  resolveReferenceValueName,
+  type ReferenceValue,
+} from "@/models/referencevalue.model";
+import { formatShortDate } from "@/utils/date";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ArrowLeft, Trash2 } from "lucide-react";
+
+function sessionHeading(session: ExamSession | undefined, refs: ReferenceValue[]): string {
+  if (!session) return "";
+  const subject =
+    resolveReferenceValueName(refs, ReferenceValueCategory.SUBJECT, session.subjectId || "") ||
+    session.subjectId ||
+    "Exam";
+  const date = session.examDate ? formatShortDate(session.examDate) : "";
+  const time = session.startTime ? String(session.startTime).slice(0, 5) : "";
+  return [subject, date, time].filter(Boolean).join(" · ");
+}
 
 const AdminExamSessionSeating = () => {
   const { seriesId = "", sessionId = "" } = useParams();
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
+  const [sessionLabel, setSessionLabel] = useState("");
   const [rooms, setRooms] = useState<ExamRoom[]>([]);
   const [sessionRooms, setSessionRooms] = useState<{ examroomid: string; allocatedcapacity: number; roomname?: string }[]>([]);
   const [seats, setSeats] = useState<Record<string, unknown>[]>([]);
@@ -43,13 +61,14 @@ const AdminExamSessionSeating = () => {
     if (!sessionId) return;
     setLoading(true);
     try {
-      const [masterRooms, assigned, seatRows, staffPage, invRows, sessions] = await Promise.all([
+      const [masterRooms, assigned, seatRows, staffPage, invRows, sessions, examsPage] = await Promise.all([
         examRoomApi.select(false),
         examService.selectSessionRooms(sessionId),
         examService.selectSeats(sessionId),
         pageService.getAdminStaffPage(),
         examService.selectInvigilators(sessionId),
         seriesId ? examService.selectSessions(seriesId) : Promise.resolve([]),
+        pageService.getAdminExamsPage().catch(() => ({ referencevalues: [] })),
       ]);
       setRooms(masterRooms.filter((r) => r.isActive !== false));
       setSessionRooms(
@@ -61,7 +80,11 @@ const AdminExamSessionSeating = () => {
       );
       setSeats(seatRows as Record<string, unknown>[]);
       setInvigilators(invRows as Record<string, unknown>[]);
+      const refs = mapReferenceValuesFromPage(
+        Array.isArray(examsPage.referencevalues) ? examsPage.referencevalues : []
+      ) as ReferenceValue[];
       const session = sessions.find((s) => s.id === sessionId);
+      setSessionLabel(sessionHeading(session, refs));
       const classIds = session?.classIds?.filter(Boolean) ?? [];
       const enrollmentLists = await Promise.all(
         classIds.map((classId) => studentEnrollmentService.selectWithProfile({ classId, isCurrent: true }))
@@ -188,7 +211,9 @@ const AdminExamSessionSeating = () => {
           </Button>
           <div>
             <h1 className="text-2xl font-bold">Seating & invigilation</h1>
-            <p className="text-sm text-muted-foreground">Session {sessionId.slice(0, 8)}…</p>
+            <p className="text-sm text-muted-foreground">
+              {loading ? "Loading…" : sessionLabel || "Exam session"}
+            </p>
           </div>
         </div>
 
