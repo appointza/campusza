@@ -71,7 +71,7 @@ const STAFF_STEP_CATEGORIES: ReferenceValueCategory[] = [
   ReferenceValueCategory.LEAVE_TYPE,
 ];
 
-const GROUPS: { title: string; description: string; categories: ReferenceValueCategory[] }[] = [
+const SCHOOL_GROUPS: { title: string; description: string; categories: ReferenceValueCategory[] }[] = [
   {
     title: "Academic structure",
     description: "Years, grades, and sections used everywhere else.",
@@ -96,7 +96,25 @@ const GROUPS: { title: string; description: string; categories: ReferenceValueCa
   },
 ];
 
-const STEP_COUNT = GROUPS.length + 6; // welcome + staff + groups + rooms + term + class + done
+const COLLEGE_GROUPS: { title: string; description: string; categories: ReferenceValueCategory[] }[] = [
+  {
+    title: "Academic structure",
+    description: "Years and section letters used with programmes and batches.",
+    categories: [ReferenceValueCategory.ACADEMIC_YEAR, ReferenceValueCategory.CLASS_SECTION],
+  },
+  {
+    title: "Teaching setup",
+    description: "Subjects and departments for faculty and the timetable.",
+    categories: [ReferenceValueCategory.SUBJECT, ReferenceValueCategory.DEPARTMENT],
+  },
+  {
+    title: "Exams and marks",
+    description: "Exam types and mark-sheet columns for mark entry.",
+    categories: [ReferenceValueCategory.ASSESSMENT, ReferenceValueCategory.ASSESSMENT_COMPONENT],
+  },
+];
+
+const STEP_COUNT = SCHOOL_GROUPS.length + 6; // welcome + staff + groups + rooms + term + class + done
 
 function suggestTermNameForYear(terms: Term[], yearRefId: string, refs: ReferenceValue[]): string {
   const forYear = terms.filter((t) => termMatchesAcademicYear(t, yearRefId, refs));
@@ -170,7 +188,7 @@ function CategoryBlock({
       <div className="flex items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <h3 className="font-semibold text-foreground">{onboardingCategoryLabel(spec.category)}</h3>
+            <h3 className="font-semibold text-foreground">{spec.label}</h3>
             {spec.required ? (
               <Badge variant="secondary" className="text-[10px]">Required</Badge>
             ) : (
@@ -216,7 +234,7 @@ function CategoryBlock({
 
       <div className="flex gap-2">
         <Input
-          placeholder={`Add ${onboardingCategoryLabel(spec.category).toLowerCase()}…`}
+          placeholder={`Add ${spec.label.toLowerCase()}…`}
           value={name}
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => {
@@ -396,8 +414,12 @@ const AdminOnboarding = () => {
   }, [navigate, reload, toast]);
 
   const counts = useMemo(() => countByCategory(refs), [refs]);
+  const GROUPS = isCollege ? COLLEGE_GROUPS : SCHOOL_GROUPS;
   const categories = useMemo(
-    () => (isCollege ? ONBOARDING_CATEGORIES.map(collegeOnboardingSpec) : ONBOARDING_CATEGORIES),
+    () =>
+      (isCollege ? ONBOARDING_CATEGORIES.map(collegeOnboardingSpec) : ONBOARDING_CATEGORIES).filter(
+        (c) => !(isCollege && c.category === ReferenceValueCategory.GRADE)
+      ),
     [isCollege],
   );
   const hasProgrammeSection = setupClasses.length > 0;
@@ -963,7 +985,7 @@ const AdminOnboarding = () => {
                         <Circle className="h-5 w-5 text-muted-foreground shrink-0" />
                       )}
                       <div>
-                        <span className="font-medium">{onboardingCategoryLabel(c.category)}</span>
+                        <span className="font-medium">{c.label}</span>
                         {c.required ? (
                           <span className="text-xs text-muted-foreground"> · required</span>
                         ) : (
@@ -1545,7 +1567,9 @@ const AdminOnboarding = () => {
               </div>
               <CardTitle className="font-display text-center">You’re ready to use Campusza</CardTitle>
               <CardDescription className="text-center">
-                Reference lists and a term are in place. Next, add classes, staff, and students.
+                {isCollege
+                  ? "Reference lists and a term are in place. Next, add sections, faculty, and students."
+                  : "Reference lists and a term are in place. Next, add classes, staff, and students."}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
@@ -1555,10 +1579,10 @@ const AdminOnboarding = () => {
               </Button>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <Button variant="outline" asChild>
-                  <Link to="/admin/staff">Add staff</Link>
+                  <Link to="/admin/staff">{isCollege ? "Add faculty" : "Add staff"}</Link>
                 </Button>
                 <Button variant="outline" asChild>
-                  <Link to="/admin/classes">Add classes</Link>
+                  <Link to="/admin/classes">{isCollege ? "Add sections" : "Add classes"}</Link>
                 </Button>
                 <Button variant="outline" asChild>
                   <Link to="/admin/students">Add students</Link>

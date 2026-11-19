@@ -29,6 +29,7 @@ import {
 } from "@/models/referencevalue.model";
 import { getTermStatusColor, getTermStatusLabel, type Term } from "@/models/term.model";
 import { classService } from "@/services/class.service";
+import { collegeService, isCollegeInstitution } from "@/services/college.service";
 import { termService } from "@/services/term.service";
 import {
   academicYearsMatch,
@@ -61,11 +62,28 @@ export function SettingsAcademicYearStructurePanel({
   const [terms, setTerms] = useState<Term[]>([]);
   const [classes, setClasses] = useState<Class[]>([]);
   const [loading, setLoading] = useState(true);
+  const [isCollege, setIsCollege] = useState(false);
 
   const academicYearOptions = useMemo(
     () => getReferenceValuesByCategory(referenceValues, ReferenceValueCategory.ACADEMIC_YEAR),
     [referenceValues]
   );
+
+  useEffect(() => {
+    if (!active) return;
+    let cancelled = false;
+    collegeService
+      .institution()
+      .then((info) => {
+        if (!cancelled) setIsCollege(info.iscollege || isCollegeInstitution(info.institutiontype));
+      })
+      .catch(() => {
+        if (!cancelled) setIsCollege(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [active]);
 
   useEffect(() => {
     if (!active) {
@@ -116,7 +134,10 @@ export function SettingsAcademicYearStructurePanel({
     if (!active) return;
     setLoading(true);
     try {
-      const [termList, classList] = await Promise.all([termService.getAll(), classService.getAll()]);
+      const [termList, classList] = await Promise.all([
+        termService.getAll({ allYears: true }),
+        classService.getAll(),
+      ]);
       setTerms(termList.filter((t) => t.isActive !== false));
       setClasses(classList.filter((c) => c.isActive !== false));
     } catch {
@@ -184,7 +205,9 @@ export function SettingsAcademicYearStructurePanel({
             Academic structure
           </CardTitle>
           <CardDescription>
-            Pick an academic year to see its terms and the classes linked to each term.
+            {isCollege
+              ? "Pick an academic year to see its terms and the sections linked to each term."
+              : "One academic year holds every term. Classes stay for the year. Calendar, exams, fees, and bell times are saved per term."}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -266,7 +289,7 @@ export function SettingsAcademicYearStructurePanel({
                 and set its academic year to match.
               </CardContent>
             </Card>
-          ) : (
+          ) : isCollege ? (
             termsForYear.map((term) => {
               const termClasses = classesByTermId.get(term.id) ?? [];
               return (
@@ -290,9 +313,9 @@ export function SettingsAcademicYearStructurePanel({
                   <CardContent className="p-0">
                     {termClasses.length === 0 ? (
                       <p className="px-4 py-6 text-sm text-muted-foreground">
-                        No classes assigned to this term yet.{" "}
+                        No {isCollege ? "sections" : "classes"} assigned to this term yet.{" "}
                         <Link to="/admin/classes" className="text-primary underline-offset-4 hover:underline">
-                          Create a class
+                          {isCollege ? "Create a section" : "Create a class"}
                         </Link>{" "}
                         with this term and {yearLabel}.
                       </p>
@@ -300,10 +323,10 @@ export function SettingsAcademicYearStructurePanel({
                       <Table>
                         <TableHeader>
                           <TableRow>
-                            <TableHead>Class</TableHead>
-                            <TableHead>Grade</TableHead>
-                            <TableHead>Section</TableHead>
-                            <TableHead>Teacher</TableHead>
+                            <TableHead>{isCollege ? "Section" : "Class"}</TableHead>
+                            {isCollege ? null : <TableHead>Grade</TableHead>}
+                            {isCollege ? null : <TableHead>Section</TableHead>}
+                            <TableHead>{isCollege ? "Faculty" : "Teacher"}</TableHead>
                             <TableHead className="text-right">Students</TableHead>
                           </TableRow>
                         </TableHeader>
@@ -311,8 +334,8 @@ export function SettingsAcademicYearStructurePanel({
                           {termClasses.map((cls) => (
                             <TableRow key={cls.id}>
                               <TableCell className="font-medium">{cls.name}</TableCell>
-                              <TableCell>{gradeLabel(cls.grade)}</TableCell>
-                              <TableCell>{sectionLabel(cls.section)}</TableCell>
+                              {isCollege ? null : <TableCell>{gradeLabel(cls.grade)}</TableCell>}
+                              {isCollege ? null : <TableCell>{sectionLabel(cls.section)}</TableCell>}
                               <TableCell>{cls.classTeacherName || "—"}</TableCell>
                               <TableCell className="text-right tabular-nums">
                                 {cls.currentEnrollment ?? 0}
@@ -327,33 +350,119 @@ export function SettingsAcademicYearStructurePanel({
                 </Card>
               );
             })
+          ) : (
+            <div className="space-y-6">
+              <Card className="border-border/60 shadow-sm overflow-hidden">
+                <CardHeader className="border-b border-border/50 bg-muted/20 pb-4">
+                  <CardTitle className="text-lg font-display">Terms in {yearLabel}</CardTitle>
+                  <CardDescription>
+                    Add Term 1, Term 2, and Term 3 under the same year. Dates should cover the year and not overlap.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="p-0">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Term</TableHead>
+                        <TableHead>Dates</TableHead>
+                        <TableHead>Status</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {termsForYear.map((term) => (
+                        <TableRow key={term.id}>
+                          <TableCell className="font-medium">{term.name}</TableCell>
+                          <TableCell>
+                            {formatDisplayDate(term.startDate)} – {formatDisplayDate(term.endDate)}
+                          </TableCell>
+                          <TableCell>
+                            <Badge className={cn(getTermStatusColor(term.status))}>
+                              {getTermStatusLabel(term.status)}
+                            </Badge>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </CardContent>
+              </Card>
+              <Card className="border-border/60 shadow-sm overflow-hidden">
+                <CardHeader className="border-b border-border/50 bg-muted/20 pb-4">
+                  <CardTitle className="text-lg font-display">
+                    {isCollege ? "Sections" : "Classes"} for {yearLabel}
+                  </CardTitle>
+                  <CardDescription>
+                    {isCollege
+                      ? "Each section belongs to a programme and batch. Calendar, exams, fees, and bell times are saved for the term you pick."
+                      : "Create each class once. The same classes are used in every term. Calendar, exams, fees, and bell times are saved for the term you pick."}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="p-0">
+                  {classesForYear.length === 0 ? (
+                    <p className="px-4 py-6 text-sm text-muted-foreground">
+                      No {isCollege ? "sections" : "classes"} for {yearLabel}.{" "}
+                      <Link to="/admin/classes" className="text-primary underline-offset-4 hover:underline">
+                        {isCollege ? "Create a section" : "Create a class"}
+                      </Link>
+                      .
+                    </p>
+                  ) : (
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>{isCollege ? "Section" : "Class"}</TableHead>
+                          {isCollege ? null : <TableHead>Grade</TableHead>}
+                          {isCollege ? null : <TableHead>Section</TableHead>}
+                          <TableHead>{isCollege ? "Faculty" : "Teacher"}</TableHead>
+                          <TableHead className="text-right">Students</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {classesForYear.map((cls) => (
+                          <TableRow key={cls.id}>
+                            <TableCell className="font-medium">{cls.name}</TableCell>
+                            {isCollege ? null : <TableCell>{gradeLabel(cls.grade)}</TableCell>}
+                            {isCollege ? null : <TableCell>{sectionLabel(cls.section)}</TableCell>}
+                            <TableCell>{cls.classTeacherName || "—"}</TableCell>
+                            <TableCell className="text-right tabular-nums">
+                              {cls.currentEnrollment ?? 0}
+                              {cls.capacity ? ` / ${cls.capacity}` : ""}
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
           )}
 
-          {unassignedClasses.length > 0 && (
+          {isCollege && unassignedClasses.length > 0 && (
             <Card className="border-amber-200/80 bg-amber-50/30 dark:border-amber-900/40 dark:bg-amber-950/20">
               <CardHeader>
                 <CardTitle className="text-base flex items-center gap-2">
                   <BookOpen className="h-4 w-4" />
-                  Classes in {yearLabel} without a term
+                  {isCollege ? "Sections" : "Classes"} in {yearLabel} without a term
                 </CardTitle>
                 <CardDescription>
-                  Assign a term on each class so they appear under the right term above.
+                  Assign a term on each {isCollege ? "section" : "class"} so they appear under the right term above.
                 </CardDescription>
               </CardHeader>
               <CardContent className="p-0">
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Class</TableHead>
-                      <TableHead>Grade</TableHead>
-                      <TableHead>Teacher</TableHead>
+                      <TableHead>{isCollege ? "Section" : "Class"}</TableHead>
+                      {isCollege ? null : <TableHead>Grade</TableHead>}
+                      <TableHead>{isCollege ? "Faculty" : "Teacher"}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {unassignedClasses.map((cls) => (
                       <TableRow key={cls.id}>
                         <TableCell className="font-medium">{cls.name}</TableCell>
-                        <TableCell>{gradeLabel(cls.grade)}</TableCell>
+                        {isCollege ? null : <TableCell>{gradeLabel(cls.grade)}</TableCell>}
                         <TableCell>{cls.classTeacherName || "—"}</TableCell>
                       </TableRow>
                     ))}

@@ -787,6 +787,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 | 2026-11-19 | Sign-in | Public page uses neutral Campusza wording; does not read school/college from localStorage. |
 | 2026-11-19 | Register | Clears any existing session on open/after save so /signin cannot reopen the old org. |
 | 2026-11-19 | Register | Org name placeholder: Enter your school or college name. |
+| 2026-11-19 | Onboarding | College wizard hides Grade; uses Section/Semester wording and Add sections. |
 | 2026-11-19 | College wording | Shared terminology map: Faculty, Section, Semester, Guardian; signup review shows College; fees/import/sign-in/sections use it. |
 | 2026-11-19 | College wording | Finish org-type term map on fees, exams, marks, attendance, dashboard, student app, import, onboarding, sign-in after register. |
 | 2026-11-19 | Dates | Exam All sessions and other list dates use shared short formatter (21 Nov 2026). |
