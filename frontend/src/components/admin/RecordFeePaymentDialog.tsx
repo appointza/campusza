@@ -57,7 +57,7 @@ export function RecordFeePaymentDialog({
 
   const save = async () => {
     if (!/^\d{2}\/\d{2}\/\d{4}$/.test(date.trim())) {
-      toast({ title: "Enter the date as 18/11/2026", variant: "destructive" });
+      toast({ title: "Enter the date as dd/mm/yyyy", variant: "destructive" });
       return;
     }
     setBusy(true);
@@ -122,8 +122,12 @@ export function RecordFeePaymentDialog({
             </div>
             <div className="space-y-1">
               <Label>Date</Label>
-              <Input value={date} onChange={(event) => setDate(event.target.value)} placeholder="18/11/2026" />
-              <p className="text-xs text-muted-foreground">Example: 18/11/2026</p>
+              <Input
+                value={date}
+                onChange={(event) => setDate(event.target.value)}
+                placeholder={todayDisplay()}
+              />
+              <p className="text-xs text-muted-foreground">Example: {todayDisplay()}</p>
             </div>
             <div className="space-y-1"><Label>Reference</Label><Input value={reference} onChange={(event) => setReference(event.target.value)} placeholder="UPI or cheque number" /></div>
           </div>
