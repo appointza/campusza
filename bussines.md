@@ -507,7 +507,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 - **Rules:**
   - Saving a series from `/admin/exams` always opens this page. A **school** picks **grade**, enters **exam date** per subject, and saves for all sections of that grade. A **college** picks a **Section** (e.g. BSC-CS · 2026-29 · Sem 1 · A); the grade dropdown is replaced with that section list and wording uses Section instead of Grade.
   - Default start/end at the top fill new rows; each subject row has its own **Start** and **End** for multiple papers on one day (e.g. morning 9–12, evening 4–6). Quick slot buttons set all rows; adjust individual subjects as needed.
-  - **All sessions** lists saved rows; **Edit in planner** selects that grade/section in the planner above. Session **Max** / **Pass** marks are editable per subject (defaults follow exam type, e.g. Internal = 25).
+  - **All sessions** lists saved rows with display dates (e.g. 21 Nov 2026); **Edit in planner** selects that grade/section in the planner above. Session **Max** / **Pass** marks are editable per subject (defaults follow exam type, e.g. Internal = 25).
   - Labels follow org type: Class→Section, Grade→Semester/Section, etc.
   - Combined exams: one save attaches every class section for the selected grade. No separate single-subject form.
   - **Seating** link opens room allocation for a session.
@@ -786,6 +786,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 | 2026-11-19 | Sign-in | Student mobile not found message; PIN step after DOB; dates as 18 Nov 2026; DOB dd/mm/yyyy. |
 | 2026-11-19 | College wording | Shared terminology map: Faculty, Section, Semester, Guardian; signup review shows College; fees/import/sign-in/sections use it. |
 | 2026-11-19 | College wording | Finish org-type term map on fees, exams, marks, attendance, dashboard, student app, import, onboarding, sign-in after register. |
+| 2026-11-19 | Dates | Exam All sessions and other list dates use shared short formatter (21 Nov 2026). |
 | 2026-11-19 | Admin exams | College series detail uses a Section picker and section wording instead of an empty Grade list. |
 | 2026-11-19 | Admin onboarding | College checklist uses programme/batch; reuse course code; Save programme spinner; stop grade-based redirect. |
 | 2026-11-19 | Admin students | Student save/import map semester check failures to a plain message; empty semester type is unset. |

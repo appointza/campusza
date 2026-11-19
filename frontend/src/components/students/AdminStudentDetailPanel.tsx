@@ -329,7 +329,7 @@ export function AdminStudentDetailPanel({ studentId, onBack, onEdit, className }
                           {t.toClassName} - {t.toSection}
                         </TableCell>
                         <TableCell>{t.reason || "—"}</TableCell>
-                        <TableCell>{t.effectiveDate ? new Date(t.effectiveDate).toLocaleDateString() : "—"}</TableCell>
+                        <TableCell>{t.effectiveDate ? formatShortDate(t.effectiveDate) : "—"}</TableCell>
                       </TableRow>
                     ))
                   )}
@@ -375,7 +375,7 @@ export function AdminStudentDetailPanel({ studentId, onBack, onEdit, className }
                         <TableCell>
                           {p.academicYearFrom} → {p.academicYearTo}
                         </TableCell>
-                        <TableCell>{p.promotionDate ? new Date(p.promotionDate).toLocaleDateString() : "—"}</TableCell>
+                        <TableCell>{p.promotionDate ? formatShortDate(p.promotionDate) : "—"}</TableCell>
                       </TableRow>
                     ))
                   )}

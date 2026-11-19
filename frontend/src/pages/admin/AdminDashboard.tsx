@@ -22,6 +22,7 @@ import { StaffLeaveRequestsWidget } from "@/components/dashboard/widgets/StaffLe
 import { describeApiError } from "@/utils/api-error";
 import { collegeService, isCollegeInstitution } from "@/services/college.service";
 import { orgTerms, rememberInstitutionType } from "@/utils/org-terminology";
+import { formatDateRange } from "@/utils/date";
 
 const emptyPage = (): AdminDashboardPage => ({
   totalstudents: 0,
@@ -175,7 +176,7 @@ const AdminDashboard = () => {
                     <span className="font-medium">{row.staffname}</span>
                     <span className="text-muted-foreground">
                       {" "}
-                      · {row.leavetype} ({row.startdate} – {row.enddate})
+                      · {row.leavetype} ({formatDateRange(row.startdate, row.enddate)})
                     </span>
                   </li>
                 ))}

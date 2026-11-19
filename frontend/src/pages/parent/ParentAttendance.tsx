@@ -4,7 +4,7 @@ import { ParentChildSelector } from "@/components/parent/ParentChildSelector";
 import { useParentStudent } from "@/hooks/useParentStudent";
 import { parentService } from "@/services/parent.service";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { localDateYmd } from "@/utils/date";
+import { formatShortDate, localDateYmd } from "@/utils/date";
 
 export default function ParentAttendance() {
   const { children, studentId, loading: childLoading, selectStudent } = useParentStudent();
@@ -52,7 +52,7 @@ export default function ParentAttendance() {
         <ul className="space-y-2">
           {rows.map((r) => (
             <li key={r.date} className="flex justify-between text-sm border-b border-border/50 py-2">
-              <span>{r.date}</span>
+              <span>{formatShortDate(r.date)}</span>
               <span className="font-medium">{r.label}</span>
             </li>
           ))}

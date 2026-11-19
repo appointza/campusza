@@ -6,6 +6,7 @@ import { ParentChildSelector } from "@/components/parent/ParentChildSelector";
 import { useParentStudent } from "@/hooks/useParentStudent";
 import { parentService, type ParentDashboardPage } from "@/services/parent.service";
 import { BookOpen, CalendarCheck, TrendingUp, Wallet } from "lucide-react";
+import { formatShortDate } from "@/utils/date";
 
 const emptyDashboard = (): ParentDashboardPage => ({
   children: [],
@@ -144,7 +145,7 @@ export default function ParentDashboard() {
                   <p className="font-medium">{item.title}</p>
                   <p className="text-muted-foreground text-xs">
                     {item.subtitle}
-                    {item.date ? ` · ${item.date}` : ""}
+                    {item.date ? ` · ${formatShortDate(item.date)}` : ""}
                   </p>
                 </div>
               ))

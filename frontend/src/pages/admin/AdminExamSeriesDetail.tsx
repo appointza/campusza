@@ -791,7 +791,7 @@ const AdminExamSeriesDetail = () => {
                   {sessions.map((s) => (
                     <TableRow key={s.id}>
                       <TableCell>{subjectLabel(s.subjectId || "")}</TableCell>
-                      <TableCell>{s.examDate}</TableCell>
+                      <TableCell>{formatShortDate(s.examDate)}</TableCell>
                       <TableCell>
                         {s.startTime?.slice(0, 5)} – {s.endTime?.slice(0, 5)}
                       </TableCell>

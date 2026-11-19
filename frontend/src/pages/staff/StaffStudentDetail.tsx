@@ -231,7 +231,7 @@ const StaffStudentDetail = () => {
                           <TableCell>{t.fromClassName} - {t.fromSection}</TableCell>
                           <TableCell>{t.toClassName} - {t.toSection}</TableCell>
                           <TableCell>{t.reason || "—"}</TableCell>
-                          <TableCell>{t.effectiveDate ? new Date(t.effectiveDate).toLocaleDateString() : "—"}</TableCell>
+                          <TableCell>{t.effectiveDate ? formatShortDate(t.effectiveDate) : "—"}</TableCell>
                         </TableRow>
                       ))
                     )}
@@ -265,7 +265,7 @@ const StaffStudentDetail = () => {
                           <TableCell>Grade {p.fromGrade} · {p.fromClassName}</TableCell>
                           <TableCell>Grade {p.toGrade} · {p.toClassName}</TableCell>
                           <TableCell>{p.academicYearFrom} → {p.academicYearTo}</TableCell>
-                          <TableCell>{p.promotionDate ? new Date(p.promotionDate).toLocaleDateString() : "—"}</TableCell>
+                          <TableCell>{p.promotionDate ? formatShortDate(p.promotionDate) : "—"}</TableCell>
                         </TableRow>
                       ))
                     )}
