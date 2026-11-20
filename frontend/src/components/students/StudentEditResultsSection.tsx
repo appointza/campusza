@@ -13,13 +13,16 @@ import { ReferenceValueCategory, getReferenceValuesByCategory } from "@/models/r
 import { examService } from "@/services/exam.service";
 import { referenceValueService } from "@/services/reference-value.service";
 import { academicYearLabel, yearNameMap } from "@/utils/student-history";
+import { orgTerms } from "@/utils/org-terminology";
 
 type Props = {
   studentId: string;
   enabled: boolean;
+  isCollege?: boolean;
 };
 
-export function StudentEditResultsSection({ studentId, enabled }: Props) {
+export function StudentEditResultsSection({ studentId, enabled, isCollege = false }: Props) {
+  const termsMap = orgTerms(isCollege);
   const [loading, setLoading] = useState(false);
   const [rows, setRows] = useState<ExamStudentHistoryRow[]>([]);
   const [yearNames, setYearNames] = useState<Record<string, string>>({});
@@ -65,7 +68,7 @@ export function StudentEditResultsSection({ studentId, enabled }: Props) {
             <TableRow>
               <TableHead>Year</TableHead>
               <TableHead>Series</TableHead>
-              <TableHead>Class</TableHead>
+              <TableHead>{termsMap.classNoun}</TableHead>
               <TableHead>Subject</TableHead>
               <TableHead>Marks</TableHead>
               <TableHead>Result</TableHead>

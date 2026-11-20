@@ -14,13 +14,16 @@ import { attendanceService } from "@/services/attendance.service";
 import { referenceValueService } from "@/services/reference-value.service";
 import { academicYearLabel, yearNameMap } from "@/utils/student-history";
 import { formatShortDate } from "@/utils/date";
+import { orgTerms } from "@/utils/org-terminology";
 
 type Props = {
   studentId: string;
   enabled: boolean;
+  isCollege?: boolean;
 };
 
-export function StudentEditAttendanceSection({ studentId, enabled }: Props) {
+export function StudentEditAttendanceSection({ studentId, enabled, isCollege = false }: Props) {
+  const termsMap = orgTerms(isCollege);
   const [loading, setLoading] = useState(false);
   const [rows, setRows] = useState<Attendance[]>([]);
   const [yearNames, setYearNames] = useState<Record<string, string>>({});
@@ -89,7 +92,7 @@ export function StudentEditAttendanceSection({ studentId, enabled }: Props) {
             <TableRow>
               <TableHead>Date</TableHead>
               <TableHead>Year</TableHead>
-              <TableHead>Class</TableHead>
+              <TableHead>{termsMap.classNoun}</TableHead>
               <TableHead>Status</TableHead>
             </TableRow>
           </TableHeader>
