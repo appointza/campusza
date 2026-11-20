@@ -237,7 +237,7 @@ export function SettingsAcademicYearStructurePanel({
           </CardTitle>
           <CardDescription>
             {isCollege
-              ? "Pick an academic year to see its terms and the sections linked to each term."
+              ? "One academic year holds every term. Sections stay for the year. Calendar, exams, fees, and bell times are saved per term."
               : "One academic year holds every term. Classes stay for the year. Calendar, exams, fees, and bell times are saved per term."}
           </CardDescription>
         </CardHeader>
@@ -276,7 +276,7 @@ export function SettingsAcademicYearStructurePanel({
                 </Link>
               </Button>
               <Button variant="outline" size="sm" asChild>
-                <Link to="/admin/classes">Manage classes</Link>
+                <Link to="/admin/classes">{isCollege ? "Manage sections" : "Manage classes"}</Link>
               </Button>
             </div>
           </div>

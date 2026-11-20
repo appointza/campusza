@@ -15,7 +15,14 @@ import { CalendarRange } from "lucide-react";
 export function AdminSidebarAcademicYearSelect() {
   const { academicYears, selectedYearId, setSelectedYearId, ready, selectedYearName } =
     useAdminAcademicYear();
-  const [isCollege, setIsCollege] = useState(false);
+  const [isCollege, setIsCollege] = useState(() => {
+    try {
+      const stored = localStorage.getItem("campusza_institution_type");
+      return stored ? isCollegeInstitution(stored) : false;
+    } catch {
+      return false;
+    }
+  });
   const terms = orgTerms(isCollege);
 
   useEffect(() => {

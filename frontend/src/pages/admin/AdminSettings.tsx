@@ -53,6 +53,8 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
+import { collegeService, isCollegeInstitution } from "@/services/college.service";
+import { orgTerms } from "@/utils/org-terminology";
 import type { ReferenceValue, ReferenceValueStatus } from "@/models/referencevalue.model";
 import { 
   ReferenceValueCategory,
@@ -136,6 +138,30 @@ const AdminSettings = () => {
   const logoInputRef = useRef<HTMLInputElement>(null);
   const [managedRecordCounts, setManagedRecordCounts] = useState({ rooms: 0, terms: 0 });
   const [managedCountsLoading, setManagedCountsLoading] = useState(false);
+  const [isCollege, setIsCollege] = useState(() => {
+    try {
+      const stored = localStorage.getItem("campusza_institution_type");
+      return stored ? isCollegeInstitution(stored) : false;
+    } catch {
+      return false;
+    }
+  });
+  const termsMap = orgTerms(isCollege);
+
+  useEffect(() => {
+    let cancelled = false;
+    collegeService
+      .institution()
+      .then((info) => {
+        if (!cancelled) {
+          setIsCollege(Boolean(info.iscollege) || isCollegeInstitution(info.institutiontype));
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const selectedManagedEntry = useMemo(
     () => getManagedSidebarReferenceEntry(selectedRefCategory),
@@ -229,13 +255,13 @@ const AdminSettings = () => {
   const handleSaveOrganizationBranding = () => {
     if (!orgBranding.name.trim()) {
       toast({
-        title: "School name required",
-        description: "Enter the school name before saving.",
+        title: `${termsMap.institution} name required`,
+        description: `Enter the ${termsMap.institutionLower} name before saving.`,
         variant: "destructive",
       });
       return;
     }
-    void persistOrganizationBranding(orgBranding, "School information saved");
+    void persistOrganizationBranding(orgBranding, `${termsMap.institution} information saved`);
   };
 
   const handleLogoFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -256,7 +282,7 @@ const AdminSettings = () => {
       const next = { ...orgBranding, logoAssetId: asset.id };
       setOrgBranding(next);
       setLogoCacheKey(Date.now());
-      await persistOrganizationBranding(next, "School logo updated");
+      await persistOrganizationBranding(next, `${termsMap.institution} logo updated`);
     } catch {
       toast({
         title: "Upload failed",
@@ -272,7 +298,7 @@ const AdminSettings = () => {
     const next = { ...orgBranding, logoAssetId: "" };
     setOrgBranding(next);
     setLogoCacheKey(Date.now());
-    void persistOrganizationBranding(next, "School logo removed");
+    void persistOrganizationBranding(next, `${termsMap.institution} logo removed`);
   };
 
   useEffect(() => {
@@ -589,14 +615,14 @@ const AdminSettings = () => {
           </TabsList>
 
           <TabsContent value="general" className="min-h-0 flex-1 overflow-y-auto overscroll-contain space-y-6 data-[state=inactive]:hidden">
-            {/* School Information */}
+            {/* Organization Information */}
             <Card className="shadow-lg border-border/50">
               <CardHeader>
                 <CardTitle className="font-display flex items-center gap-2">
                   <School className="w-5 h-5 text-primary" />
-                  School Information
+                  {termsMap.institution} Information
                 </CardTitle>
-                <CardDescription>Basic information about your school</CardDescription>
+                <CardDescription>Basic information about your {termsMap.institutionLower}</CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
@@ -604,7 +630,7 @@ const AdminSettings = () => {
                     {logoPreviewSrc ? (
                       <img
                         src={logoPreviewSrc}
-                        alt="School logo"
+                        alt={`${termsMap.institution} logo`}
                         className="h-full w-full object-contain"
                       />
                     ) : (
@@ -612,7 +638,7 @@ const AdminSettings = () => {
                     )}
                   </div>
                   <div className="flex flex-1 flex-col gap-2">
-                    <Label>School logo</Label>
+                    <Label>{termsMap.institution} logo</Label>
                     <p className="text-xs text-muted-foreground">
                       PNG or JPG, up to 25 MB. Shown on reports and branding where configured.
                     </p>
@@ -658,7 +684,7 @@ const AdminSettings = () => {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label htmlFor="schoolName">School name</Label>
+                    <Label htmlFor="schoolName">{termsMap.institution} name</Label>
                     <Input
                       id="schoolName"
                       value={orgBranding.name}
@@ -739,7 +765,7 @@ const AdminSettings = () => {
                   onClick={handleSaveOrganizationBranding}
                   disabled={orgSaving || logoUploading}
                 >
-                  {orgSaving ? "Saving…" : "Save school information"}
+                  {orgSaving ? "Saving…" : `Save ${termsMap.institutionLower} information`}
                 </Button>
                 <Button
                   type="button"

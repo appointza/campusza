@@ -495,6 +495,7 @@ const AdminAttendance = () => {
         checkInTime: attendanceStatus === "absent" ? "" : checkInTime,
         checkOutTime: attendanceStatus === "absent" ? "" : checkOutTime,
         remarks: remarks,
+        academicYear: selectedYearId,
       });
 
       setAttendanceRecords(prev => {
@@ -551,6 +552,7 @@ const AdminAttendance = () => {
         studentName: selectedStudent.name,
         status: studentAttendanceStatus,
         remarks: studentRemarks || "",
+        academicYear: selectedYearId,
       });
 
       setStudentAttendanceRecords(prev => {
@@ -599,6 +601,7 @@ const AdminAttendance = () => {
         studentName: student.name,
         status,
         remarks: status === "absent" ? "Marked absent by admin" : "",
+        academicYear: selectedYearId,
       });
 
       setStudentAttendanceRecords(prev => {
@@ -640,6 +643,7 @@ const AdminAttendance = () => {
         checkInTime: status === "absent" ? "" : existingRecord?.checkInTime || "",
         checkOutTime: status === "absent" ? "" : existingRecord?.checkOutTime || "",
         remarks: existingRecord?.remarks || "",
+        academicYear: selectedYearId,
       });
 
       setAttendanceRecords(prev => {
@@ -895,6 +899,7 @@ const AdminAttendance = () => {
                       studentId: s.id,
                       studentName: s.name,
                       status: "present",
+                      academicYear: selectedYearId,
                     })
                   )
                 ).then(saved => {
@@ -1090,6 +1095,7 @@ const AdminAttendance = () => {
                           staffId: s.id,
                           staffName: s.name,
                           status: "present",
+                          academicYear: selectedYearId,
                         })
                       )
                     ).then(saved => {

@@ -45,7 +45,15 @@ export function ExamMarksRegisterPage({ role }: Props) {
   const [loading, setLoading] = useState(false);
   const [saveState, setSaveState] = useState("");
   const [reopenReason, setReopenReason] = useState("");
-  const [isCollege, setIsCollege] = useState(false);
+  const [isCollege, setIsCollege] = useState(() => {
+    try {
+      const stored = localStorage.getItem("campusza_institution_type");
+      return stored ? isCollegeInstitution(stored) : false;
+    } catch {
+      return false;
+    }
+  });
+  const [orgReady, setOrgReady] = useState(false);
   const termsMap = orgTerms(isCollege);
 
   const cellKey = (sessionId: string, enrollmentId: string) => `${sessionId}:${enrollmentId}`;
@@ -59,7 +67,9 @@ export function ExamMarksRegisterPage({ role }: Props) {
           const info = await collegeService.institution();
           setIsCollege(Boolean(info.iscollege) || isCollegeInstitution(info.institutiontype));
         } catch {
-          /* keep school terms */
+          /* keep stored institution type */
+        } finally {
+          setOrgReady(true);
         }
         if (isAdmin) {
           const page = await pageService.getAdminExamsPage();
@@ -83,6 +93,8 @@ export function ExamMarksRegisterPage({ role }: Props) {
         }
       } catch {
         toast({ title: "Failed to load exam marks page", variant: "destructive" });
+      } finally {
+        setOrgReady(true);
       }
     };
     load();
@@ -230,6 +242,14 @@ export function ExamMarksRegisterPage({ role }: Props) {
   const readOnly =
     register?.marksstatus === "Approved" ||
     (!isAdmin && register?.marksstatus === "Submitted");
+
+  if (!orgReady) {
+    return (
+      <DashboardLayout role={role}>
+        <div className="py-16 text-center text-sm text-muted-foreground">Loading marks…</div>
+      </DashboardLayout>
+    );
+  }
 
   return (
     <DashboardLayout role={role}>
