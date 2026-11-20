@@ -45,7 +45,7 @@ import { Copy, Pencil, Plus, Save, Trash2 } from "lucide-react";
 import { referenceValueService } from "@/services/reference-value.service";
 import { gradePeriodService } from "@/services/grade-period.service";
 import { classService } from "@/services/class.service";
-import { collegeService, isCollegeInstitution } from "@/services/college.service";
+import { useOrgType } from "@/hooks/use-org-type";
 import { staffService } from "@/services/staff.service";
 import { termService } from "@/services/term.service";
 import type { Term } from "@/models/term.model";
@@ -89,7 +89,7 @@ const AdminGradePeriods = () => {
   const [periods, setPeriods] = useState<GradePeriod[]>([]);
   const [allPeriods, setAllPeriods] = useState<GradePeriod[]>([]);
   const [loading, setLoading] = useState(false);
-  const [isCollege, setIsCollege] = useState(false);
+  const { isCollege } = useOrgType();
   const [loadError, setLoadError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -289,21 +289,6 @@ const AdminGradePeriods = () => {
       setLoading(false);
     }
   };
-
-  useEffect(() => {
-    let cancelled = false;
-    collegeService
-      .institution()
-      .then((info) => {
-        if (!cancelled) setIsCollege(info.iscollege || isCollegeInstitution(info.institutiontype));
-      })
-      .catch(() => {
-        if (!cancelled) setIsCollege(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   useEffect(() => {
     const loadMeta = async () => {

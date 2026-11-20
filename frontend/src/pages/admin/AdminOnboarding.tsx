@@ -23,7 +23,9 @@ import { onboardingService } from "@/services/onboarding.service";
 import { staffService } from "@/services/staff.service";
 import { schoolRoomApi } from "@/services/school-room.service";
 import { classService } from "@/services/class.service";
+import { useOrgType } from "@/hooks/use-org-type";
 import { collegeErrorMessage, collegeService, isCollegeInstitution } from "@/services/college.service";
+import { rememberInstitutionType } from "@/utils/org-terminology";
 import { useAdminAcademicYear } from "@/contexts/AdminAcademicYearContext";
 import { shortYear } from "@/utils/class-label";
 import { formatShortDate } from "@/utils/date";
@@ -314,7 +316,9 @@ const AdminOnboarding = () => {
   const [dismissedSuggestions, setDismissedSuggestions] = useState<Record<string, string[]>>({});
   const [rooms, setRooms] = useState<SchoolRoom[]>([]);
   const [roomForm, setRoomForm] = useState({ name: "", capacity: "40" });
-  const [isCollege, setIsCollege] = useState(false);
+  const { isCollege: hookIsCollege, ready: orgReady } = useOrgType();
+  const [resolvedCollege, setResolvedCollege] = useState<boolean | null>(null);
+  const isCollege = resolvedCollege ?? hookIsCollege;
   const [setupClasses, setSetupClasses] = useState<{ id: string; name: string }[]>([]);
   const [programmeForm, setProgrammeForm] = useState({
     department: "Computer Science",
@@ -367,10 +371,11 @@ const AdminOnboarding = () => {
     let college = false;
     try {
       const info = await collegeService.institution();
+      rememberInstitutionType(info.institutiontype);
       college = Boolean(info.iscollege) || isCollegeInstitution(info.institutiontype);
-      setIsCollege(college);
+      setResolvedCollege(college);
     } catch {
-      setIsCollege(false);
+      setResolvedCollege(false);
     }
     let programmeSections: { id: string; name: string }[] = [];
     try {
@@ -975,7 +980,7 @@ const AdminOnboarding = () => {
     }
   };
 
-  if (loading) {
+  if (loading || !orgReady) {
     return (
       <div className="min-h-screen flex items-center justify-center text-muted-foreground">
         Checking setup…

@@ -53,8 +53,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
-import { collegeService, isCollegeInstitution } from "@/services/college.service";
-import { orgTerms } from "@/utils/org-terminology";
+import { useOrgType } from "@/hooks/use-org-type";
 import type { ReferenceValue, ReferenceValueStatus } from "@/models/referencevalue.model";
 import { 
   ReferenceValueCategory,
@@ -138,30 +137,7 @@ const AdminSettings = () => {
   const logoInputRef = useRef<HTMLInputElement>(null);
   const [managedRecordCounts, setManagedRecordCounts] = useState({ rooms: 0, terms: 0 });
   const [managedCountsLoading, setManagedCountsLoading] = useState(false);
-  const [isCollege, setIsCollege] = useState(() => {
-    try {
-      const stored = localStorage.getItem("campusza_institution_type");
-      return stored ? isCollegeInstitution(stored) : false;
-    } catch {
-      return false;
-    }
-  });
-  const termsMap = orgTerms(isCollege);
-
-  useEffect(() => {
-    let cancelled = false;
-    collegeService
-      .institution()
-      .then((info) => {
-        if (!cancelled) {
-          setIsCollege(Boolean(info.iscollege) || isCollegeInstitution(info.institutiontype));
-        }
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const { isCollege, terms: termsMap } = useOrgType();
 
   const selectedManagedEntry = useMemo(
     () => getManagedSidebarReferenceEntry(selectedRefCategory),
@@ -242,14 +218,14 @@ const AdminSettings = () => {
       } catch {
         toast({
           title: "Save failed",
-          description: "Could not save school information.",
+          description: `Could not save ${termsMap.institutionLower} information.`,
           variant: "destructive",
         });
       } finally {
         setOrgSaving(false);
       }
     },
-    [toast]
+    [toast, termsMap.institutionLower]
   );
 
   const handleSaveOrganizationBranding = () => {

@@ -11,7 +11,7 @@ import { useToast } from "@/hooks/use-toast";
 import { examService } from "@/services/exam.service";
 import { pageService } from "@/services/page.service";
 import { classService } from "@/services/class.service";
-import { collegeService, isCollegeInstitution } from "@/services/college.service";
+import { useOrgType } from "@/hooks/use-org-type";
 import { orgTerms } from "@/utils/org-terminology";
 import type { ExamMarkRegister, ExamSeries } from "@/models/exam.model";
 import type { ExamMarkAttendance } from "@/models/exam.model";
@@ -45,15 +45,9 @@ export function ExamMarksRegisterPage({ role }: Props) {
   const [loading, setLoading] = useState(false);
   const [saveState, setSaveState] = useState("");
   const [reopenReason, setReopenReason] = useState("");
-  const [isCollege, setIsCollege] = useState(() => {
-    try {
-      const stored = localStorage.getItem("campusza_institution_type");
-      return stored ? isCollegeInstitution(stored) : false;
-    } catch {
-      return false;
-    }
-  });
-  const [orgReady, setOrgReady] = useState(false);
+  const { isCollege: hookIsCollege, ready: orgReady } = useOrgType();
+  const [hasCollegeSections, setHasCollegeSections] = useState(false);
+  const isCollege = hookIsCollege || hasCollegeSections;
   const termsMap = orgTerms(isCollege);
 
   const cellKey = (sessionId: string, enrollmentId: string) => `${sessionId}:${enrollmentId}`;
@@ -63,14 +57,6 @@ export function ExamMarksRegisterPage({ role }: Props) {
       try {
         const series = await examService.selectSeries();
         setSeriesList(series);
-        try {
-          const info = await collegeService.institution();
-          setIsCollege(Boolean(info.iscollege) || isCollegeInstitution(info.institutiontype));
-        } catch {
-          /* keep stored institution type */
-        } finally {
-          setOrgReady(true);
-        }
         if (isAdmin) {
           const page = await pageService.getAdminExamsPage();
           const classes = Array.isArray(page.classoptions) ? page.classoptions : [];
@@ -81,7 +67,7 @@ export function ExamMarksRegisterPage({ role }: Props) {
           }));
           const sections = mapped.filter((c) => c.admissionBatchId);
           setClassOptions(sections.length > 0 ? sections : mapped);
-          if (sections.length > 0) setIsCollege(true);
+          if (sections.length > 0) setHasCollegeSections(true);
         } else {
           const page = await pageService.getStaffClassesPage();
           setClassOptions(
@@ -93,8 +79,6 @@ export function ExamMarksRegisterPage({ role }: Props) {
         }
       } catch {
         toast({ title: "Failed to load exam marks page", variant: "destructive" });
-      } finally {
-        setOrgReady(true);
       }
     };
     load();

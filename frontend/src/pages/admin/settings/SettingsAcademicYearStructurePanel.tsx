@@ -28,7 +28,7 @@ import {
   type ReferenceValue,
 } from "@/models/referencevalue.model";
 import { getTermStatusColor, getTermStatusLabel, type Term } from "@/models/term.model";
-import { collegeService, isCollegeInstitution } from "@/services/college.service";
+import { useOrgType } from "@/hooks/use-org-type";
 import { pageService } from "@/services/page.service";
 import { termService } from "@/services/term.service";
 import {
@@ -62,28 +62,12 @@ export function SettingsAcademicYearStructurePanel({
   const [terms, setTerms] = useState<Term[]>([]);
   const [classes, setClasses] = useState<Class[]>([]);
   const [loading, setLoading] = useState(true);
-  const [isCollege, setIsCollege] = useState(false);
+  const { isCollege, ready: orgReady } = useOrgType();
 
   const academicYearOptions = useMemo(
     () => getReferenceValuesByCategory(referenceValues, ReferenceValueCategory.ACADEMIC_YEAR),
     [referenceValues]
   );
-
-  useEffect(() => {
-    if (!active) return;
-    let cancelled = false;
-    collegeService
-      .institution()
-      .then((info) => {
-        if (!cancelled) setIsCollege(info.iscollege || isCollegeInstitution(info.institutiontype));
-      })
-      .catch(() => {
-        if (!cancelled) setIsCollege(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [active]);
 
   useEffect(() => {
     if (!active) {
@@ -276,7 +260,9 @@ export function SettingsAcademicYearStructurePanel({
                 </Link>
               </Button>
               <Button variant="outline" size="sm" asChild>
-                <Link to="/admin/classes">{isCollege ? "Manage sections" : "Manage classes"}</Link>
+                <Link to="/admin/classes">
+                  {!orgReady ? "Manage…" : isCollege ? "Manage sections" : "Manage classes"}
+                </Link>
               </Button>
             </div>
           </div>
@@ -288,7 +274,14 @@ export function SettingsAcademicYearStructurePanel({
               </Badge>
               <span>
                 {termsForYear.length} term{termsForYear.length === 1 ? "" : "s"} ·{" "}
-                {classesForYear.length} class{classesForYear.length === 1 ? "" : "es"}
+                {classesForYear.length}{" "}
+                {isCollege
+                  ? classesForYear.length === 1
+                    ? "section"
+                    : "sections"
+                  : classesForYear.length === 1
+                    ? "class"
+                    : "classes"}
               </span>
             </div>
           )}
@@ -299,7 +292,7 @@ export function SettingsAcademicYearStructurePanel({
         <p className="text-sm text-muted-foreground py-8 text-center">Loading…</p>
       ) : !selectedYearId ? (
         <p className="text-sm text-muted-foreground py-8 text-center">
-          Select an academic year to view terms and classes.
+          Select an academic year to view terms and {isCollege ? "sections" : "classes"}.
         </p>
       ) : academicYearOptions.length === 0 ? (
         <p className="text-sm text-muted-foreground py-8 text-center">

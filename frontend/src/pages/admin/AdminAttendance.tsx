@@ -64,8 +64,7 @@ import { AttendanceSchoolCalendarDialog } from "@/components/attendance/Attendan
 import { formatShortDate, isPastDateYmd, localDateYmd, shiftYmd, toDateInputValue } from "@/utils/date";
 import { describeApiError } from "@/utils/api-error";
 import { useAdminAcademicYear } from "@/contexts/AdminAcademicYearContext";
-import { collegeService, isCollegeInstitution } from "@/services/college.service";
-import { orgTerms } from "@/utils/org-terminology";
+import { useOrgType } from "@/hooks/use-org-type";
 
 function isStudentVisibleForAttendance(status: string | undefined): boolean {
   const st = (status ?? "").trim().toLowerCase();
@@ -153,24 +152,12 @@ const AdminAttendance = () => {
   const [studentAttendanceRecords, setStudentAttendanceRecords] = useState<Attendance[]>([]);
   const [referenceValues, setReferenceValues] = useState<ReferenceValue[]>([]);
   const [loading, setLoading] = useState(false);
-  const [weekBars, setWeekBars] = useState<{ label: string; rate: number | null }[]>([]);
+  const [markingAllStudents, setMarkingAllStudents] = useState(false);
+  const [markingAllStaff, setMarkingAllStaff] = useState(false);
+  const [weekBars, setWeekBars] = useState<{ ymd: string; label: string; rate: number | null }[]>([]);
   const [weekReady, setWeekReady] = useState(false);
   const [weekTick, setWeekTick] = useState(0);
-  const [isCollege, setIsCollege] = useState(false);
-  const termsMap = orgTerms(isCollege);
-
-  useEffect(() => {
-    let cancelled = false;
-    collegeService
-      .institution()
-      .then((info) => {
-        if (!cancelled) setIsCollege(Boolean(info.iscollege) || isCollegeInstitution(info.institutiontype));
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const { terms: termsMap } = useOrgType();
   
   // Staff attendance state - Initialize with existing data
   const staffAttendance = useMemo(() => {
@@ -284,7 +271,7 @@ const AdminAttendance = () => {
     const days = thisWeekDays(selectedDate || localDateYmd());
     const classFilter = selectedClass !== "all" ? selectedClass : "";
     let cancelled = false;
-    setWeekReady(false);
+    setWeekBars((prev) => (prev.length === days.length && prev[0]?.ymd === days[0]?.ymd ? prev : []));
     // One range query (year-scoped on the server) instead of 7 roster round-trips over the tunnel.
     void attendanceService
       .getByTypeBetween("student", days[0].ymd, days[days.length - 1].ymd, selectedYearId)
@@ -298,14 +285,14 @@ const AdminAttendance = () => {
             const marked = scoped.filter(
               (row) => attendanceDayYmd(row.date) === day.ymd && Boolean(row.status),
             );
-            if (marked.length === 0) return { label: day.label, rate: null };
+            if (marked.length === 0) return { ymd: day.ymd, label: day.label, rate: null };
             const present = marked.filter((row) => isPresentLikeStatus(row.status)).length;
-            return { label: day.label, rate: Math.round((present / marked.length) * 100) };
+            return { ymd: day.ymd, label: day.label, rate: Math.round((present / marked.length) * 100) };
           }),
         );
       })
       .catch(() => {
-        if (!cancelled) setWeekBars(days.map((day) => ({ label: day.label, rate: null })));
+        if (!cancelled) setWeekBars(days.map((day) => ({ ymd: day.ymd, label: day.label, rate: null })));
       })
       .finally(() => {
         if (!cancelled) setWeekReady(true);
@@ -885,38 +872,89 @@ const AdminAttendance = () => {
                 </CardDescription>
               </div>
               <Button
-                disabled={isPastDate}
-                onClick={() => {
-                if (!ensureCanEditSelectedDate()) return;
-                Promise.all(
-                  filteredStudents.map(s =>
-                    attendanceService.save({
-                      id: studentAttendanceRecords.find(a => a.studentId === s.id && a.date === selectedDate)?.id || "",
-                      type: "student",
-                      date: selectedDate,
-                      classId: s.classId,
-                      className: s.className,
-                      studentId: s.id,
-                      studentName: s.name,
-                      status: "present",
-                      academicYear: selectedYearId,
-                    })
-                  )
-                ).then(saved => {
-                  setStudentAttendanceRecords(prev => {
-                    const without = prev.filter(a => a.date !== selectedDate || a.type !== "student");
-                    return [...without, ...saved];
-                  });
-                  setWeekTick((tick) => tick + 1);
-                  toast({
-                    title: "Attendance Marked",
-                    description: "All students marked as present.",
-                  });
-                });
-              }}
+                disabled={isPastDate || markingAllStudents || filteredStudents.length === 0}
+                onClick={async () => {
+                  if (!ensureCanEditSelectedDate() || markingAllStudents) return;
+                  setMarkingAllStudents(true);
+                  try {
+                    const saved = await Promise.all(
+                      filteredStudents.map((s) =>
+                        attendanceService.save({
+                          id:
+                            studentAttendanceRecords.find(
+                              (a) =>
+                                a.studentId === s.id &&
+                                attendanceDayYmd(a.date) === selectedDate
+                            )?.id || "",
+                          type: "student",
+                          date: selectedDate,
+                          classId: s.classId,
+                          className: s.className,
+                          studentId: s.id,
+                          studentName: s.name,
+                          status: "present",
+                          academicYear: selectedYearId,
+                        })
+                      )
+                    );
+                    const savedIds = new Set(saved.map((row) => row.studentId).filter(Boolean));
+                    const mergeRecords = (prev: Attendance[]) => {
+                      const kept = prev.filter(
+                        (a) =>
+                          !(
+                            attendanceDayYmd(a.date) === selectedDate &&
+                            a.type === "student" &&
+                            a.studentId &&
+                            savedIds.has(a.studentId)
+                          )
+                      );
+                      return [...kept, ...saved];
+                    };
+                    const nextSnapshot = mergeRecords(studentAttendanceRecords);
+                    setStudentAttendanceRecords(mergeRecords);
+                    // Update today's week bar immediately so the chart reflects the save without waiting.
+                    const days = thisWeekDays(selectedDate || localDateYmd());
+                    const nextDayScoped = nextSnapshot.filter(
+                      (row) =>
+                        attendanceDayYmd(row.date) === selectedDate &&
+                        Boolean(row.status) &&
+                        (selectedClass === "all" || String(row.classId || "") === selectedClass)
+                    );
+                    const presentCount = nextDayScoped.filter((row) =>
+                      isPresentLikeStatus(row.status)
+                    ).length;
+                    const dayRate =
+                      nextDayScoped.length > 0
+                        ? Math.round((presentCount / nextDayScoped.length) * 100)
+                        : 100;
+                    setWeekBars((prev) => {
+                      const base =
+                        prev.length === days.length
+                          ? prev
+                          : days.map((d) => ({ ymd: d.ymd, label: d.label, rate: null }));
+                      return base.map((bar) =>
+                        bar.ymd === selectedDate ? { ...bar, rate: dayRate } : bar
+                      );
+                    });
+                    setWeekReady(true);
+                    setWeekTick((tick) => tick + 1);
+                    toast({
+                      title: "Attendance Marked",
+                      description: `Marked ${saved.length} student${saved.length === 1 ? "" : "s"} present.`,
+                    });
+                  } catch {
+                    toast({
+                      title: "Could not mark attendance",
+                      description: "Some student records failed to save. Please try again.",
+                      variant: "destructive",
+                    });
+                  } finally {
+                    setMarkingAllStudents(false);
+                  }
+                }}
               >
                 <CheckCircle className="w-4 h-4 mr-2" />
-                Mark All Present
+                {markingAllStudents ? "Saving…" : "Mark All Present"}
               </Button>
             </div>
           </CardHeader>
@@ -1079,39 +1117,59 @@ const AdminAttendance = () => {
                     </CardDescription>
                   </div>
                   <Button
-                    disabled={isPastDate}
-                    onClick={() => {
-                    if (!ensureCanEditSelectedDate()) return;
-                    const allPresent: Record<string, AttendanceStatus> = {};
-                    filteredStaff.forEach(s => {
-                      allPresent[s.id] = "present";
-                    });
-                    Promise.all(
-                      filteredStaff.map(s =>
-                        attendanceService.save({
-                          id: attendanceRecords.find(a => a.staffId === s.id && a.date === selectedDate)?.id || "",
-                          type: "staff",
-                          date: selectedDate,
-                          staffId: s.id,
-                          staffName: s.name,
-                          status: "present",
-                          academicYear: selectedYearId,
-                        })
-                      )
-                    ).then(saved => {
-                      setAttendanceRecords(prev => {
-                        const without = prev.filter(a => a.date !== selectedDate || a.type !== "staff");
-                        return [...without, ...saved];
-                      });
-                      toast({
-                        title: "Attendance Marked",
-                        description: "All staff marked as present.",
-                      });
-                    });
-                  }}
+                    disabled={isPastDate || markingAllStaff || filteredStaff.length === 0}
+                    onClick={async () => {
+                      if (!ensureCanEditSelectedDate() || markingAllStaff) return;
+                      setMarkingAllStaff(true);
+                      try {
+                        const saved = await Promise.all(
+                          filteredStaff.map((s) =>
+                            attendanceService.save({
+                              id:
+                                attendanceRecords.find(
+                                  (a) =>
+                                    a.staffId === s.id &&
+                                    attendanceDayYmd(a.date) === selectedDate
+                                )?.id || "",
+                              type: "staff",
+                              date: selectedDate,
+                              staffId: s.id,
+                              staffName: s.name,
+                              status: "present",
+                              academicYear: selectedYearId,
+                            })
+                          )
+                        );
+                        const savedIds = new Set(saved.map((row) => row.staffId).filter(Boolean));
+                        setAttendanceRecords((prev) => {
+                          const kept = prev.filter(
+                            (a) =>
+                              !(
+                                attendanceDayYmd(a.date) === selectedDate &&
+                                a.type === "staff" &&
+                                a.staffId &&
+                                savedIds.has(a.staffId)
+                              )
+                          );
+                          return [...kept, ...saved];
+                        });
+                        toast({
+                          title: "Attendance Marked",
+                          description: `Marked ${saved.length} staff member${saved.length === 1 ? "" : "s"} present.`,
+                        });
+                      } catch {
+                        toast({
+                          title: "Could not mark attendance",
+                          description: "Some staff records failed to save. Please try again.",
+                          variant: "destructive",
+                        });
+                      } finally {
+                        setMarkingAllStaff(false);
+                      }
+                    }}
                   >
                     <CheckCircle className="w-4 h-4 mr-2" />
-                    Mark All Present
+                    {markingAllStaff ? "Saving…" : "Mark All Present"}
                   </Button>
                 </div>
               </CardHeader>

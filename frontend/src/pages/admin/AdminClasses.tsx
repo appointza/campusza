@@ -45,7 +45,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { classService } from "@/services/class.service";
-import { collegeService, isCollegeInstitution } from "@/services/college.service";
+import { useOrgType } from "@/hooks/use-org-type";
 import { termService } from "@/services/term.service";
 import { staffService } from "@/services/staff.service";
 import { referenceValueService } from "@/services/reference-value.service";
@@ -230,7 +230,7 @@ const getStudentsForClass = (classId: string): Student[] => {
 const AdminClasses = () => {
   const { matchesSelectedYear, selectedYearName, ready: yearReady } = useAdminAcademicYear();
   const { toast } = useToast();
-  const [isCollege, setIsCollege] = useState(false);
+  const { isCollege, ready: orgReady } = useOrgType();
   const [classesData, setClassesData] = useState<ClassData[]>([]);
   const [staffOptions, setStaffOptions] = useState<StaffOption[]>([]);
   const [referenceValues, setReferenceValues] = useState<ReferenceValue[]>([]);
@@ -273,21 +273,6 @@ const AdminClasses = () => {
       setSchoolRooms([]);
       return [];
     }
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    collegeService
-      .institution()
-      .then((info) => {
-        if (!cancelled) setIsCollege(info.iscollege || isCollegeInstitution(info.institutiontype));
-      })
-      .catch(() => {
-        if (!cancelled) setIsCollege(false);
-      });
-    return () => {
-      cancelled = true;
-    };
   }, []);
 
   useEffect(() => {
@@ -851,7 +836,7 @@ const AdminClasses = () => {
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
           <div className="min-w-0">
             <h1 className="text-2xl sm:text-3xl font-display font-bold text-foreground">
-              {isCollege ? "Sections" : "Classes"}
+              {!orgReady ? "\u00A0" : isCollege ? "Sections" : "Classes"}
             </h1>
             <p className="text-sm text-muted-foreground mt-0.5 sm:mt-1">
               {!yearReady
@@ -865,14 +850,16 @@ const AdminClasses = () => {
             <DialogTrigger asChild>
               <Button variant="hero" className="w-full sm:w-auto shrink-0">
                 <Plus className="w-4 h-4 mr-2" />
-                {isCollege ? "Add section" : "Add class"}
+                {!orgReady ? "Add…" : isCollege ? "Add section" : "Add class"}
               </Button>
             </DialogTrigger>
             <DialogContent className="w-[calc(100%-1.5rem)] max-w-[calc(100vw-1.5rem)] sm:max-w-[500px] max-h-[min(90vh,720px)] overflow-y-auto">
               <DialogHeader>
-                <DialogTitle>Add New Class</DialogTitle>
+                <DialogTitle>{isCollege ? "Add New Section" : "Add New Class"}</DialogTitle>
                 <DialogDescription>
-                  Enter the class details below to create a new class.
+                  {isCollege
+                    ? "Enter the section details below to create a new section."
+                    : "Enter the class details below to create a new class."}
                 </DialogDescription>
               </DialogHeader>
               <div className="grid gap-4 py-4">

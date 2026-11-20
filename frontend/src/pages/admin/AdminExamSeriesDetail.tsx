@@ -21,6 +21,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
+import { useOrgType } from "@/hooks/use-org-type";
 import { pageService, mapReferenceValuesFromPage } from "@/services/page.service";
 import { examService } from "@/services/exam.service";
 import { referenceValueService } from "@/services/reference-value.service";
@@ -146,6 +147,7 @@ const AdminExamSeriesDetail = () => {
     [gradeOptions, selectedGradeId]
   );
 
+  const { isCollege: orgIsCollege, ready: orgReady } = useOrgType();
   const collegeSections = useMemo(() => {
     const withBatch = classOptions.filter((c) => String(c.admissionBatchId || "").trim());
     if (withBatch.length === 0) return [];
@@ -154,7 +156,7 @@ const AdminExamSeriesDetail = () => {
     return forTerm.length > 0 ? forTerm : withBatch;
   }, [classOptions, series?.termId]);
 
-  const isCollegeExamMode = collegeSections.length > 0;
+  const isCollegeExamMode = orgIsCollege || collegeSections.length > 0;
   const examTerms = orgTerms(isCollegeExamMode);
 
   const classesForSelectedGrade = useMemo(() => {
@@ -593,8 +595,8 @@ const AdminExamSeriesDetail = () => {
               {series?.startDate && series?.endDate
                 ? formatDateRange(series.startDate, series.endDate)
                 : ""}
-              {series?.status ? ` · ${series.status}` : ""} ·{" "}
-              {examTerms.planByGrade}
+              {series?.status ? ` · ${series.status}` : ""}
+              {orgReady ? ` · ${examTerms.planByGrade}` : ""}
             </p>
           </div>
         </div>
@@ -603,7 +605,7 @@ const AdminExamSeriesDetail = () => {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <CalendarDays className="h-5 w-5" aria-hidden />
-              {examTerms.gradeTimetable}
+              {orgReady ? examTerms.gradeTimetable : "Timetable"}
             </CardTitle>
             <CardDescription>
               Same day with morning and evening papers: give each subject its own start and end time (times must not

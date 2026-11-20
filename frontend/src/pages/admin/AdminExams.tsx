@@ -44,7 +44,7 @@ import { cn } from "@/lib/utils";
 import { formatDateRange, formatShortDate } from "@/utils/date";
 import { pageService, mapReferenceValuesFromPage } from "@/services/page.service";
 import { examService } from "@/services/exam.service";
-import { collegeService, isCollegeInstitution } from "@/services/college.service";
+import { useOrgType } from "@/hooks/use-org-type";
 import { orgTerms } from "@/utils/org-terminology";
 import type { ExamSeries } from "@/models/exam.model";
 import {
@@ -247,7 +247,9 @@ const AdminExams = () => {
   const [cancelReason, setCancelReason] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
   const [listLayout, setListLayout] = useState<ExamsListLayout>(() => readExamsLayout());
-  const [isCollege, setIsCollege] = useState(false);
+  const { isCollege: orgIsCollege } = useOrgType();
+  const [hasCollegeBatches, setHasCollegeBatches] = useState(false);
+  const isCollege = orgIsCollege || hasCollegeBatches;
   const examTerms = orgTerms(isCollege);
 
   const setLayout = (layout: ExamsListLayout) => {
@@ -287,12 +289,6 @@ const AdminExams = () => {
   const load = async () => {
     setLoading(true);
     try {
-      try {
-        const info = await collegeService.institution();
-        setIsCollege(Boolean(info.iscollege) || isCollegeInstitution(info.institutiontype));
-      } catch {
-        /* keep school terms */
-      }
       const page = await pageService.getAdminExamsPage();
       const classOpts = Array.isArray(page.classoptions) ? page.classoptions : [];
       if (
@@ -300,7 +296,7 @@ const AdminExams = () => {
           String((c as { admissionbatchid?: string }).admissionbatchid ?? "").trim()
         )
       ) {
-        setIsCollege(true);
+        setHasCollegeBatches(true);
       }
       const rows = Array.isArray(page.series) ? page.series : [];
       setSeries(
