@@ -10,6 +10,9 @@ function hasText(value: unknown): boolean {
 /** Every select, save, update, and delete carries the sidebar academic year when the caller did not set one. */
 function stampAcademicYear(item: Record<string, unknown>, url: string): Record<string, unknown> {
   void url;
+  if (item.listallyears === true || item.listAllYears === true) {
+    return item;
+  }
   const yearId = readAcademicYearId();
   if (!yearId) return item;
 

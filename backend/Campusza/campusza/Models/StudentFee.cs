@@ -39,6 +39,7 @@ namespace Campusza.Models.Campusza
         public string studentid { get; set; } = "";
         public string classid { get; set; } = "";
         public string academicyear { get; set; } = "";
+        public bool listallyears { get; set; }
         public string termid { get; set; } = "";
         public string sourcebatchid { get; set; } = "";
         public bool includeinactive { get; set; }

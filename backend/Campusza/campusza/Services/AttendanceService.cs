@@ -41,11 +41,14 @@ namespace Campusza.Services.Campusza
             {
                 await db.Connect();
                 // Roster mode is single-day (marks + unmarked people). Date-range queries
-                // (e.g. this week's bars) must use SelectTransaction even when academic year is set.
+                // (e.g. this week's bars) and per-student all-years history use SelectTransaction.
                 var isDateRange = req.fromdate.HasValue
                     && req.todate.HasValue
                     && req.fromdate.Value.Date != req.todate.Value.Date;
-                if (!string.IsNullOrWhiteSpace(req.academicyear) && !isDateRange)
+                if (!req.listallyears
+                    && string.IsNullOrWhiteSpace(req.studentid)
+                    && !string.IsNullOrWhiteSpace(req.academicyear)
+                    && !isDateRange)
                     result = await SelectRosterForAcademicYear(db, req);
                 else
                     result = await this.SelectTransaction(db, req);
@@ -108,7 +111,7 @@ namespace Campusza.Services.Campusza
             string? yearName = null;
             string? yearCode = null;
             string? yearInput = null;
-            if (!string.IsNullOrWhiteSpace(req.academicyear))
+            if (!req.listallyears && !string.IsNullOrWhiteSpace(req.academicyear))
             {
                 var orgId = req.organizationid?.Trim() ?? "";
                 if (string.IsNullOrWhiteSpace(orgId) && requeststate.usercontext?.organisationid > 0)

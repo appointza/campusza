@@ -85,6 +85,8 @@ class StudentFeeService {
     academicYear?: string;
     termId?: string;
     includeInactive?: boolean;
+    /** Return rows across all academic years (bypass sidebar year stamp). */
+    listAllYears?: boolean;
   }): Promise<StudentFeeRecord[]> {
     const response = await apiClient.post<ActionRes<Record<string, unknown>[]>>(
       `${this.endpoint}/Select`,
@@ -97,6 +99,7 @@ class StudentFeeService {
           academicyear: filters?.academicYear ?? "",
           termid: filters?.termId ?? "",
           includeinactive: filters?.includeInactive === true,
+          listallyears: filters?.listAllYears === true,
         },
       }
     );

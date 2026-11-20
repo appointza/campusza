@@ -140,6 +140,8 @@ class StudentEnrollmentService {
     section?: string;
     status?: string;
     isCurrent?: boolean;
+    /** Return enrollments across all academic years (bypasses sidebar year stamp). */
+    listAllYears?: boolean;
   }): Promise<StudentEnrollmentWithProfile[]> {
     const response = await apiClient.post<ActionRes<Record<string, unknown>[]>>(
       `${this.endpoint}/SelectWithProfile`,
@@ -148,7 +150,8 @@ class StudentEnrollmentService {
           organizationid: this.getOrganizationId(),
           email: staffService.getSessionEmail(),
           studentid: filters?.studentId ?? "",
-          academicyear: filters?.academicYear ?? "",
+          academicyear: filters?.listAllYears ? "" : (filters?.academicYear ?? ""),
+          listallyears: filters?.listAllYears === true,
           classid: filters?.classId ?? "",
           section: filters?.section ?? "",
           status: filters?.status ?? "",

@@ -45,7 +45,22 @@ import {
 } from "@/models/referencevalue.model";
 import { referenceValueService } from "@/services/reference-value.service";
 import { collegeService, isCollegeInstitution } from "@/services/college.service";
-import { orgTerms } from "@/utils/org-terminology";
+import {
+  orgTerms,
+  readStoredInstitutionType,
+  rememberInstitutionType,
+} from "@/utils/org-terminology";
+import { formatAcademicYearLabel } from "@/utils/academic-year-match";
+
+function extractSectionSuffix(className: string): string {
+  const trimmed = (className || "").trim();
+  if (!trimmed) return "";
+  const dashMatch = trimmed.match(/[-–]\s*([A-Za-z0-9]{1,8})$/);
+  if (dashMatch?.[1]) return dashMatch[1].trim();
+  const secMatch = trimmed.match(/\bsection\s+([A-Za-z0-9]{1,8})$/i);
+  if (secMatch?.[1]) return secMatch[1].trim();
+  return "";
+}
 
 export type { StudentEditTab };
 
@@ -103,14 +118,11 @@ export function StudentEditDialog({
   };
   const [internalTab, setInternalTab] = useState<StudentEditTab>("overview");
   const [isCollege, setIsCollege] = useState(() => {
-    try {
-      const stored = localStorage.getItem("campusza_institution_type");
-      return stored ? isCollegeInstitution(stored) : false;
-    } catch {
-      return false;
-    }
+    const stored = readStoredInstitutionType();
+    return stored ? isCollegeInstitution(stored) : false;
   });
   const [sectionRefs, setSectionRefs] = useState<ReferenceValue[]>([]);
+  const [academicYearRefs, setAcademicYearRefs] = useState<ReferenceValue[]>([]);
   const activeTab =
     activeTabProp && isStudentEditTab(activeTabProp) ? activeTabProp : internalTab;
   const handleTabChange = (value: string) => {
@@ -134,12 +146,15 @@ export function StudentEditDialog({
     void Promise.all([
       studentService.getById(studentInternalId),
       referenceValueService.getByCategory(ReferenceValueCategory.CLASS_SECTION).catch(() => [] as ReferenceValue[]),
+      referenceValueService.getByCategory(ReferenceValueCategory.ACADEMIC_YEAR).catch(() => [] as ReferenceValue[]),
       collegeService.institution().catch(() => null),
     ])
-      .then(([data, sections, info]) => {
+      .then(([data, sections, years, info]) => {
         if (cancelled) return;
         setSectionRefs(sections);
+        setAcademicYearRefs(years);
         if (info) {
+          rememberInstitutionType(info.institutiontype);
           setIsCollege(Boolean(info.iscollege) || isCollegeInstitution(info.institutiontype));
         }
         setStudent({
@@ -207,7 +222,11 @@ export function StudentEditDialog({
     }
     if (enrollment.enrollmentId && (student.rollNumber == null || student.rollNumber < 1)) {
       handleTabChange("academic");
-      toast({ title: "Roll number required", description: "Enter the class roll number on the Academic tab.", variant: "destructive" });
+      toast({
+        title: "Roll number required",
+        description: `Enter the ${orgTerms(isCollege).classSingularLower} roll number on the Academic tab.`,
+        variant: "destructive",
+      });
       return;
     }
 
@@ -265,7 +284,12 @@ export function StudentEditDialog({
   const sectionLabel =
     resolveReferenceValueName(sectionRefs, ReferenceValueCategory.CLASS_SECTION, enrollment.section) ||
     readablePart(enrollment.section) ||
-    enrollment.section ||
+    (!isCollege ? extractSectionSuffix(enrollment.className) : "") ||
+    "";
+  const academicYearDisplay =
+    formatAcademicYearLabel(enrollment.academicYear, academicYearRefs) ||
+    shortYear(enrollment.academicYear) ||
+    readablePart(enrollment.academicYear) ||
     "";
   const description = isCollege
     ? `Profile fields are stored on the student record. ${termsMap.classNoun} and roll number apply to the current enrollment${classLabel ? ` (${classLabel})` : ""}.`
@@ -292,7 +316,11 @@ export function StudentEditDialog({
 
       <div className="flex-1 overflow-y-auto py-4 min-h-[320px] max-h-[calc(100vh-16rem)]">
               <TabsContent value="overview" className="mt-0">
-                <StudentEditOverviewSection studentId={studentInternalId} enabled={open} />
+                <StudentEditOverviewSection
+                  studentId={studentInternalId}
+                  enabled={open}
+                  isCollege={isCollege}
+                />
               </TabsContent>
 
               <TabsContent value="basic" className="mt-0 space-y-4">
@@ -386,16 +414,18 @@ export function StudentEditDialog({
               <TabsContent value="academic" className="mt-0 space-y-4">
                 {!enrollment.enrollmentId ? (
                   <p className="text-xs text-amber-700 rounded-md border border-amber-200 bg-amber-50 p-3">
-                    No enrollment record found — academic fields show the student profile. {termsMap.classNoun} changes need an enrollment (add via class roster or contact admin).
+                    No enrollment record found — academic fields show the student profile. {termsMap.classNoun} changes need an enrollment (add via {termsMap.classSingularLower} roster or contact admin).
                   </p>
                 ) : null}
                 <p className="text-xs text-muted-foreground rounded-md border bg-muted/40 p-3">
-                  {termsMap.classNoun} placement is stored on the enrollment record (not duplicated on the student). Use Transfer to change {termsMap.classSingularLower}; history is kept per academic year.
+                  {isCollege
+                    ? "Section placement is stored on the enrollment record (not duplicated on the student). Use Academic progress to advance semesters; history is kept per academic year."
+                    : `${termsMap.classNoun} placement is stored on the enrollment record (not duplicated on the student). Use Transfer to change ${termsMap.classSingularLower}; history is kept per academic year.`}
                 </p>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <Label>Academic Year</Label>
-                    <Input value={shortYear(enrollment.academicYear) || readablePart(enrollment.academicYear)} readOnly className="bg-muted/50" />
+                    <Input value={academicYearDisplay} readOnly className="bg-muted/50" />
                   </div>
                   <div>
                     <Label>{termsMap.classNoun}</Label>
@@ -426,7 +456,7 @@ export function StudentEditDialog({
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <Label>Previous School</Label>
+                    <Label>{isCollege ? "Previous Institution" : "Previous School"}</Label>
                     <Input value={extended.previousSchool} onChange={(e) => setExtended({ ...extended, previousSchool: e.target.value })} />
                   </div>
                   <div>
@@ -555,6 +585,7 @@ export function StudentEditDialog({
                   studentName={student?.fullName || `${student?.firstName || ""} ${student?.lastName || ""}`.trim()}
                   enrollment={enrollment}
                   enabled={open}
+                  isCollege={isCollege}
                 />
                 <details className="rounded-lg border px-3 py-2 text-sm">
                   <summary className="cursor-pointer font-medium text-foreground">
@@ -573,11 +604,19 @@ export function StudentEditDialog({
               </TabsContent>
 
               <TabsContent value="attendance" className="mt-0">
-                <StudentEditAttendanceSection studentId={studentInternalId} enabled={open} />
+                <StudentEditAttendanceSection
+                  studentId={studentInternalId}
+                  enabled={open}
+                  isCollege={isCollege}
+                />
               </TabsContent>
 
               <TabsContent value="results" className="mt-0">
-                <StudentEditResultsSection studentId={studentInternalId} enabled={open} />
+                <StudentEditResultsSection
+                  studentId={studentInternalId}
+                  enabled={open}
+                  isCollege={isCollege}
+                />
               </TabsContent>
 
               <TabsContent value="documents" className="mt-0 space-y-4">

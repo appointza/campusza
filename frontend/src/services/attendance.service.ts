@@ -151,6 +151,7 @@ class AttendanceService {
     }
 
     public async selectByStudent(studentId: string): Promise<Attendance[]> {
+        // Omit fromdate/todate (DateTime? rejects "") and pass listallyears to bypass sidebar year filter.
         const response = await apiClient.post<ActionRes<Attendance[]>>(`${this.endpoint}/Select`, {
             item: {
                 id: '',
@@ -159,9 +160,8 @@ class AttendanceService {
                 studentid: studentId,
                 staffid: '',
                 type: 'student',
-                fromdate: '',
-                todate: '',
                 academicyear: '',
+                listallyears: true,
             },
         });
         return (response.data.item || []).map((row) => this.mapFromServer(row as Record<string, unknown>));

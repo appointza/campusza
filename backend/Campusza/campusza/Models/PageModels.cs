@@ -4,6 +4,7 @@ namespace Campusza.Models.Campusza
     {
         public string organizationid { get; set; } = "";
         public string academicyear { get; set; } = "";
+        public bool listallyears { get; set; }
         public string staffid { get; set; } = "";
         /// <summary>Logged-in user email when JWT user context is unavailable (staff resolution fallback).</summary>
         public string email { get; set; } = "";

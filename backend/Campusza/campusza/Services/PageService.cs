@@ -972,7 +972,8 @@ namespace Campusza.Services.Campusza
             {
                 organizationid = orgId,
                 email = req.email,
-                academicyear = req.academicyear,
+                academicyear = req.listallyears ? "" : req.academicyear,
+                listallyears = req.listallyears,
                 classid = classFilter,
                 search = req.search,
                 iscurrent = true,

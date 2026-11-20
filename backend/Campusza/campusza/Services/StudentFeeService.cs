@@ -59,7 +59,7 @@ namespace Campusza.Services.Campusza
                 query += " AND is_active = true";
             if (!string.IsNullOrWhiteSpace(req.classid))
                 query += " AND class_id = @class_id";
-            if (!string.IsNullOrWhiteSpace(req.academicyear))
+            if (!req.listallyears && !string.IsNullOrWhiteSpace(req.academicyear))
                 query += " AND " + AcademicYearScope.MatchSql("academic_year");
             if (!string.IsNullOrWhiteSpace(req.termid))
                 query += " AND term_id = @term_id";
@@ -69,7 +69,7 @@ namespace Campusza.Services.Campusza
             db.AddParameter(command, "organization_id", DbTypes.Types.String).Value = req.organizationid;
             if (!string.IsNullOrWhiteSpace(req.classid))
                 db.AddParameter(command, "class_id", DbTypes.Types.String).Value = req.classid;
-            if (!string.IsNullOrWhiteSpace(req.academicyear))
+            if (!req.listallyears && !string.IsNullOrWhiteSpace(req.academicyear))
                 db.AddParameter(command, "academic_year", DbTypes.Types.String).Value = req.academicyear;
             if (!string.IsNullOrWhiteSpace(req.termid))
                 db.AddParameter(command, "term_id", DbTypes.Types.String).Value = req.termid;
@@ -114,7 +114,7 @@ namespace Campusza.Services.Campusza
                 query += " AND student_id = @student_id";
             if (!string.IsNullOrWhiteSpace(req.classid))
                 query += " AND class_id = @class_id";
-            if (!string.IsNullOrWhiteSpace(req.academicyear))
+            if (!req.listallyears && !string.IsNullOrWhiteSpace(req.academicyear))
                 query += " AND " + AcademicYearScope.MatchSql("academic_year");
             if (!string.IsNullOrWhiteSpace(req.termid))
                 query += " AND term_id = @term_id";
@@ -135,7 +135,7 @@ namespace Campusza.Services.Campusza
                 db.AddParameter(command, "student_id", DbTypes.Types.String).Value = req.studentid;
             if (!string.IsNullOrWhiteSpace(req.classid))
                 db.AddParameter(command, "class_id", DbTypes.Types.String).Value = req.classid;
-            if (!string.IsNullOrWhiteSpace(req.academicyear))
+            if (!req.listallyears && !string.IsNullOrWhiteSpace(req.academicyear))
                 db.AddParameter(command, "academic_year", DbTypes.Types.String).Value = req.academicyear;
             if (!string.IsNullOrWhiteSpace(req.termid))
                 db.AddParameter(command, "term_id", DbTypes.Types.String).Value = req.termid;

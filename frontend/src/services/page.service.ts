@@ -141,6 +141,8 @@ class PageService {
         page?: number;
         pagesize?: number;
         academicyear?: string;
+        /** Return current enrollments across all academic years (bypasses sidebar year stamp). */
+        listAllYears?: boolean;
     }) {
         return fetchPage<Record<string, unknown>>('GetAdminStudentsPage', {
             ...orgReq(),
@@ -148,7 +150,8 @@ class PageService {
             classid: filters?.classid ?? '',
             page: filters?.page ?? 1,
             pagesize: filters?.pagesize ?? 50,
-            academicyear: filters?.academicyear ?? '',
+            academicyear: filters?.listAllYears ? '' : (filters?.academicyear ?? ''),
+            listallyears: filters?.listAllYears === true,
         });
     }
 

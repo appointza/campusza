@@ -43,6 +43,7 @@ namespace Campusza.Models.Campusza
         public string type { get; set; } = "";
         /// <summary>Academic year reference id (or stored label). When set, Select returns the year roster with marks for the date.</summary>
         public string academicyear { get; set; } = "";
+        public bool listallyears { get; set; }
         public string email { get; set; } = "";
     }
 

@@ -1353,7 +1353,7 @@ namespace Campusza.Services.Campusza
             {
                 db.AddParameter(command, "student_id", DbTypes.Types.String).Value = req.studentid;
             }
-            if (!string.IsNullOrWhiteSpace(req.academicyear))
+            if (!req.listallyears && !string.IsNullOrWhiteSpace(req.academicyear))
             {
                 db.AddParameter(command, "academic_year", DbTypes.Types.String).Value = req.academicyear;
             }

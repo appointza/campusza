@@ -28,10 +28,17 @@ const AdminStudentDetail = () => {
     if (!studentId) return;
     if (!quiet) setLoading(true);
     try {
-      const enrollments = await studentEnrollmentService.selectWithProfile({
+      let enrollments = await studentEnrollmentService.selectWithProfile({
         studentId,
         isCurrent: true,
+        listAllYears: true,
       });
+      if (enrollments.length === 0) {
+        enrollments = await studentEnrollmentService.selectWithProfile({
+          studentId,
+          listAllYears: true,
+        });
+      }
       const current = enrollments.find((e) => e.isCurrent) ?? enrollments[0];
       if (current) {
         setEnrollment({

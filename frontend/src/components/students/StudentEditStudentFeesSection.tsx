@@ -21,6 +21,7 @@ import { RecordFeePaymentDialog } from "@/components/admin/RecordFeePaymentDialo
 import type { StudentEnrollmentContext } from "@/components/students/StudentEditDialog";
 import { useStudentCurrentEnrollment } from "@/components/students/useStudentCurrentEnrollment";
 import { formatAcademicYearLabel } from "@/utils/academic-year-match";
+import { orgTerms } from "@/utils/org-terminology";
 import { Plus, Archive, FilePlus2, Banknote } from "lucide-react";
 
 type StudentEditStudentFeesSectionProps = {
@@ -28,6 +29,7 @@ type StudentEditStudentFeesSectionProps = {
   studentName: string;
   enrollment: StudentEnrollmentContext;
   enabled: boolean;
+  isCollege?: boolean;
 };
 
 export function StudentEditStudentFeesSection({
@@ -35,8 +37,10 @@ export function StudentEditStudentFeesSection({
   studentName,
   enrollment,
   enabled,
+  isCollege = false,
 }: StudentEditStudentFeesSectionProps) {
   const { toast } = useToast();
+  const termsMap = orgTerms(isCollege);
   const placement = useStudentCurrentEnrollment(studentId, enrollment, enabled);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -55,7 +59,7 @@ export function StudentEditStudentFeesSection({
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const list = await studentFeeService.select({ studentId });
+      const list = await studentFeeService.select({ studentId, listAllYears: true });
       setRows(list);
     } catch {
       toast({
@@ -74,8 +78,8 @@ export function StudentEditStudentFeesSection({
   const handleAdd = async () => {
     if (!placement.placementReady) {
       toast({
-        title: "No class enrollment",
-        description: "Assign the student to a class before adding fees.",
+        title: `No ${termsMap.classSingularLower} enrollment`,
+        description: `Assign the student to a ${termsMap.classSingularLower} before adding fees.`,
         variant: "destructive",
       });
       return;
@@ -144,15 +148,17 @@ export function StudentEditStudentFeesSection({
         ) ?? null;
       if (!config) {
         toast({
-          title: "No class fee template",
-          description: "Add a fee config for this class/grade under Class config.",
+          title: `No ${termsMap.classSingularLower} fee template`,
+          description: isCollege
+            ? "Add a fee config for this section under Fee config."
+            : "Add a fee config for this class/grade under Class config.",
           variant: "destructive",
         });
         return;
       }
       const gradeLabel = e.grade;
       const title =
-        `${placement.termName ? `${placement.termName} · ` : ""}${config.className || gradeLabel || "Class"} fee`.trim();
+        `${placement.termName ? `${placement.termName} · ` : ""}${config.className || gradeLabel || termsMap.classNoun} fee`.trim();
       await studentFeeService.save({
         studentId,
         title,
@@ -167,9 +173,9 @@ export function StudentEditStudentFeesSection({
         dueDate: config.dueDate,
         source: "manual",
         classFeeConfigurationId: config.id,
-        notes: "Created from class fee template",
+        notes: `Created from ${termsMap.classSingularLower} fee template`,
       });
-      toast({ title: "Fee created from class template" });
+      toast({ title: `Fee created from ${termsMap.classSingularLower} template` });
       await load();
     } catch {
       toast({ title: "Could not create fee", variant: "destructive" });
@@ -199,7 +205,7 @@ export function StudentEditStudentFeesSection({
             {placement.classLabel ? (
               <>
                 {" "}
-                Current class: <span className="text-foreground">{placement.classLabel}</span>.
+                Current {termsMap.classSingularLower}: <span className="text-foreground">{placement.classLabel}</span>.
               </>
             ) : null}{" "}
             New fees use the current enrollment.
@@ -214,7 +220,7 @@ export function StudentEditStudentFeesSection({
             onClick={() => void handleFromClassConfig()}
           >
             <FilePlus2 className="h-4 w-4 mr-1" />
-            From class template
+            From {termsMap.classSingularLower} template
           </Button>
           <Button type="button" size="sm" variant="secondary" onClick={() => setShowForm((v) => !v)}>
             <Plus className="h-4 w-4 mr-1" />
@@ -279,7 +285,7 @@ export function StudentEditStudentFeesSection({
               <TableHead>Title</TableHead>
               <TableHead>Year</TableHead>
               <TableHead>Term</TableHead>
-              <TableHead>Class</TableHead>
+              <TableHead>{termsMap.classNoun}</TableHead>
               <TableHead>Amount</TableHead>
               <TableHead>Paid</TableHead>
               <TableHead>Balance</TableHead>
@@ -298,7 +304,7 @@ export function StudentEditStudentFeesSection({
             ) : rows.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={10} className="text-center text-muted-foreground text-sm py-6">
-                  No fee records yet. Add manually, use a class template, or create from Admin → Fees.
+                  No fee records yet. Add manually, use a {termsMap.classSingularLower} template, or create from Admin → Fees.
                 </TableCell>
               </TableRow>
             ) : (
