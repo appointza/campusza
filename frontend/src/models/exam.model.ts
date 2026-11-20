@@ -138,3 +138,22 @@ export interface ExamStudentResults {
   totalmax?: number | null;
   percentage?: number | null;
 }
+
+export interface ExamStudentHistoryRow {
+  academicyear: string;
+  examseriesid: string;
+  examseriesname: string;
+  classid: string;
+  classname: string;
+  enrollmentid: string;
+  sessionid: string;
+  subjectid: string;
+  subjectname: string;
+  maxmarks: number;
+  passingmarks: number;
+  marksobtained?: number | null;
+  attendancestatus: string;
+  passed?: boolean | null;
+  published: boolean;
+  seriesstatus: string;
+}

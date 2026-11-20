@@ -79,7 +79,7 @@ const AdminStudentDetail = () => {
   }
 
   if (!tab || !isStudentEditTab(tab)) {
-    return <Navigate to={studentEditPath(studentId, "basic")} replace />;
+    return <Navigate to={studentEditPath(studentId, "overview")} replace />;
   }
 
   const activeTab = tab as StudentEditTab;

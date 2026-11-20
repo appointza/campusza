@@ -1,4 +1,5 @@
 export const STUDENT_EDIT_TABS = [
+  "overview",
   "basic",
   "academic",
   "parents",
@@ -6,6 +7,8 @@ export const STUDENT_EDIT_TABS = [
   "medical",
   "transport",
   "fees",
+  "attendance",
+  "results",
   "documents",
   "history",
 ] as const;
@@ -16,6 +19,6 @@ export function isStudentEditTab(value: string | undefined): value is StudentEdi
   return Boolean(value && STUDENT_EDIT_TABS.includes(value as StudentEditTab));
 }
 
-export function studentEditPath(studentId: string, tab: StudentEditTab = "basic"): string {
+export function studentEditPath(studentId: string, tab: StudentEditTab = "overview"): string {
   return `/admin/students/${encodeURIComponent(studentId)}/${tab}`;
 }

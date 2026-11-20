@@ -20,7 +20,13 @@ import { staffService } from "@/services/staff.service";
 import { referenceValueService } from "@/services/reference-value.service";
 import { formatShortDate } from "@/utils/date";
 import { academicYearLabel, promotionPlacementLabel, yearNameMap } from "@/utils/student-history";
-import { ReferenceValueCategory, getReferenceValuesByCategory } from "@/models/referencevalue.model";
+import {
+  ReferenceValueCategory,
+  getReferenceValuesByCategory,
+  resolveReferenceValueName,
+  type ReferenceValue,
+} from "@/models/referencevalue.model";
+import { readablePart } from "@/utils/class-label";
 import { ArrowRightLeft, GraduationCap, TrendingUp } from "lucide-react";
 
 type StudentEditHistorySectionProps = {
@@ -34,6 +40,7 @@ export function StudentEditHistorySection({ studentId, enabled }: StudentEditHis
   const [transfers, setTransfers] = useState<StudentTransfer[]>([]);
   const [promotions, setPromotions] = useState<StudentPromotion[]>([]);
   const [yearNames, setYearNames] = useState<Record<string, string>>({});
+  const [sectionRefs, setSectionRefs] = useState<ReferenceValue[]>([]);
 
   useEffect(() => {
     if (!enabled || !studentId) return;
@@ -42,17 +49,19 @@ export function StudentEditHistorySection({ studentId, enabled }: StudentEditHis
       setLoading(true);
       try {
         const orgId = staffService.getOrganizationId();
-        const [history, transferHistory, promos, refs] = await Promise.all([
+        const [history, transferHistory, promos, refs, sections] = await Promise.all([
           studentEnrollmentService.getHistory(studentId),
           studentEnrollmentService.getTransferHistory(studentId),
           studentPromotionService.selectPromotions({ studentId, organizationId: orgId, listAllYears: true }),
           referenceValueService.getByCategory(ReferenceValueCategory.ACADEMIC_YEAR),
+          referenceValueService.getByCategory(ReferenceValueCategory.CLASS_SECTION).catch(() => [] as ReferenceValue[]),
         ]);
         if (cancelled) return;
         setEnrollments(history);
         setTransfers(transferHistory);
         setPromotions(promos);
         setYearNames(yearNameMap(getReferenceValuesByCategory(refs, ReferenceValueCategory.ACADEMIC_YEAR)));
+        setSectionRefs(sections);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -123,7 +132,16 @@ export function StudentEditHistorySection({ studentId, enabled }: StudentEditHis
                   <TableRow key={row.id}>
                     <TableCell className="text-sm">{academicYearLabel(row.academicYear, yearNames)}</TableCell>
                     <TableCell className="text-sm">{row.className || row.grade}</TableCell>
-                    <TableCell className="text-sm">{row.section || "—"}</TableCell>
+                    <TableCell className="text-sm">
+                      {resolveReferenceValueName(
+                        sectionRefs,
+                        ReferenceValueCategory.CLASS_SECTION,
+                        row.section
+                      ) ||
+                        readablePart(row.section) ||
+                        row.section ||
+                        "—"}
+                    </TableCell>
                     <TableCell className="text-sm">{row.rollNumber ?? "—"}</TableCell>
                     <TableCell>
                       <Badge variant={row.isCurrent ? "default" : "secondary"} className="text-xs">

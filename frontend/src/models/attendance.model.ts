@@ -20,6 +20,7 @@ export interface Attendance {
   markedBy: string; // User who marked the attendance
   markedAt: string;
   organizationId: string;
+  academicYear?: string;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;

@@ -33,9 +33,19 @@ import { getStudentStatusLabel } from "@/models/student.model";
 import { StudentEditHistorySection } from "@/components/students/StudentEditHistorySection";
 import { StudentEditStudentFeesSection } from "@/components/students/StudentEditStudentFeesSection";
 import { StudentEditDocumentsSection } from "@/components/students/StudentEditDocumentsSection";
+import { StudentEditOverviewSection } from "@/components/students/StudentEditOverviewSection";
+import { StudentEditAttendanceSection } from "@/components/students/StudentEditAttendanceSection";
+import { StudentEditResultsSection } from "@/components/students/StudentEditResultsSection";
 import { isStudentEditTab, type StudentEditTab } from "@/components/students/student-edit-tabs";
 import { classDisplayName, readablePart, shortYear } from "@/utils/class-label";
-import { orgTermsFromStorage } from "@/utils/org-terminology";
+import {
+  ReferenceValueCategory,
+  resolveReferenceValueName,
+  type ReferenceValue,
+} from "@/models/referencevalue.model";
+import { referenceValueService } from "@/services/reference-value.service";
+import { collegeService, isCollegeInstitution } from "@/services/college.service";
+import { orgTerms } from "@/utils/org-terminology";
 
 export type { StudentEditTab };
 
@@ -91,11 +101,20 @@ export function StudentEditDialog({
     setSaved(false);
     setExtendedState(next);
   };
-  const [internalTab, setInternalTab] = useState<StudentEditTab>("basic");
+  const [internalTab, setInternalTab] = useState<StudentEditTab>("overview");
+  const [isCollege, setIsCollege] = useState(() => {
+    try {
+      const stored = localStorage.getItem("campusza_institution_type");
+      return stored ? isCollegeInstitution(stored) : false;
+    } catch {
+      return false;
+    }
+  });
+  const [sectionRefs, setSectionRefs] = useState<ReferenceValue[]>([]);
   const activeTab =
     activeTabProp && isStudentEditTab(activeTabProp) ? activeTabProp : internalTab;
   const handleTabChange = (value: string) => {
-    const next = isStudentEditTab(value) ? value : "basic";
+    const next = isStudentEditTab(value) ? value : "overview";
     if (onTabChange) onTabChange(next);
     else setInternalTab(next);
   };
@@ -112,10 +131,17 @@ export function StudentEditDialog({
     setSaved(false);
     setDirty(false);
     const currentEnrollment = enrollmentRef.current;
-    studentService
-      .getById(studentInternalId)
-      .then((data) => {
+    void Promise.all([
+      studentService.getById(studentInternalId),
+      referenceValueService.getByCategory(ReferenceValueCategory.CLASS_SECTION).catch(() => [] as ReferenceValue[]),
+      collegeService.institution().catch(() => null),
+    ])
+      .then(([data, sections, info]) => {
         if (cancelled) return;
+        setSectionRefs(sections);
+        if (info) {
+          setIsCollege(Boolean(info.iscollege) || isCollegeInstitution(info.institutiontype));
+        }
         setStudent({
           ...data,
           rollNumber: currentEnrollment.rollNumber ?? data.rollNumber,
@@ -235,14 +261,22 @@ export function StudentEditDialog({
     }
   };
 
-  const termsMap = orgTermsFromStorage();
-  const description = `Profile fields are stored on the student record. ${termsMap.classNoun}, section, and roll number apply to the current enrollment${classLabel ? ` (${classLabel})` : ""}.`;
+  const termsMap = orgTerms(isCollege);
+  const sectionLabel =
+    resolveReferenceValueName(sectionRefs, ReferenceValueCategory.CLASS_SECTION, enrollment.section) ||
+    readablePart(enrollment.section) ||
+    enrollment.section ||
+    "";
+  const description = isCollege
+    ? `Profile fields are stored on the student record. ${termsMap.classNoun} and roll number apply to the current enrollment${classLabel ? ` (${classLabel})` : ""}.`
+    : `Profile fields are stored on the student record. ${termsMap.classNoun}, section, and roll number apply to the current enrollment${classLabel ? ` (${classLabel})` : ""}.`;
 
   const formBody = loading || !student ? (
     <div className="py-12 text-center text-muted-foreground">Loading student…</div>
   ) : (
     <Tabs value={activeTab} onValueChange={handleTabChange} className="flex flex-col min-h-0">
-      <TabsList className="grid w-full grid-cols-3 sm:grid-cols-5 lg:grid-cols-9 h-auto gap-1 shrink-0">
+      <TabsList className="grid w-full grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-12 h-auto gap-1 shrink-0">
+              <TabsTrigger value="overview" className="text-xs">Overview</TabsTrigger>
               <TabsTrigger value="basic" className="text-xs">Basic</TabsTrigger>
               <TabsTrigger value="academic" className="text-xs">Academic</TabsTrigger>
               <TabsTrigger value="parents" className="text-xs">{termsMap.parents}</TabsTrigger>
@@ -250,11 +284,17 @@ export function StudentEditDialog({
               <TabsTrigger value="medical" className="text-xs">Medical</TabsTrigger>
               <TabsTrigger value="transport" className="text-xs">Transport</TabsTrigger>
               <TabsTrigger value="fees" className="text-xs">Fees</TabsTrigger>
+              <TabsTrigger value="attendance" className="text-xs">Attendance</TabsTrigger>
+              <TabsTrigger value="results" className="text-xs">Results</TabsTrigger>
               <TabsTrigger value="documents" className="text-xs">Documents</TabsTrigger>
               <TabsTrigger value="history" className="text-xs">History</TabsTrigger>
             </TabsList>
 
       <div className="flex-1 overflow-y-auto py-4 min-h-[320px] max-h-[calc(100vh-16rem)]">
+              <TabsContent value="overview" className="mt-0">
+                <StudentEditOverviewSection studentId={studentInternalId} enabled={open} />
+              </TabsContent>
+
               <TabsContent value="basic" className="mt-0 space-y-4">
                 <div className="grid grid-cols-2 gap-3">
                   <div>
@@ -346,11 +386,11 @@ export function StudentEditDialog({
               <TabsContent value="academic" className="mt-0 space-y-4">
                 {!enrollment.enrollmentId ? (
                   <p className="text-xs text-amber-700 rounded-md border border-amber-200 bg-amber-50 p-3">
-                    No enrollment record found — academic fields show the student profile. Class changes need an enrollment (add via class roster or contact admin).
+                    No enrollment record found — academic fields show the student profile. {termsMap.classNoun} changes need an enrollment (add via class roster or contact admin).
                   </p>
                 ) : null}
                 <p className="text-xs text-muted-foreground rounded-md border bg-muted/40 p-3">
-                  Class placement is stored on the enrollment record (not duplicated on the student). Use Transfer to change class; history is kept per academic year.
+                  {termsMap.classNoun} placement is stored on the enrollment record (not duplicated on the student). Use Transfer to change {termsMap.classSingularLower}; history is kept per academic year.
                 </p>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
@@ -358,17 +398,19 @@ export function StudentEditDialog({
                     <Input value={shortYear(enrollment.academicYear) || readablePart(enrollment.academicYear)} readOnly className="bg-muted/50" />
                   </div>
                   <div>
-                    <Label>Class</Label>
-                    <Input value={classDisplayName({ className: enrollment.className, grade: enrollment.grade, section: enrollment.section })} readOnly className="bg-muted/50" />
+                    <Label>{termsMap.classNoun}</Label>
+                    <Input value={classDisplayName({ className: enrollment.className, grade: enrollment.grade, section: enrollment.section }) || sectionLabel} readOnly className="bg-muted/50" />
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <Label>Section</Label>
-                    <Input value={readablePart(enrollment.section)} readOnly className="bg-muted/50" />
-                  </div>
-                  <div>
-                    <Label>Class Roll Number *</Label>
+                  {!isCollege ? (
+                    <div>
+                      <Label>Section</Label>
+                      <Input value={sectionLabel} readOnly className="bg-muted/50" />
+                    </div>
+                  ) : null}
+                  <div className={isCollege ? "col-span-2 sm:col-span-1" : undefined}>
+                    <Label>{termsMap.classNoun} Roll Number *</Label>
                     <Input type="number" min={1} value={student.rollNumber ?? ""} onChange={(e) => updateStudent({ rollNumber: Number(e.target.value) || 0 })} />
                   </div>
                 </div>
@@ -530,6 +572,14 @@ export function StudentEditDialog({
                 </details>
               </TabsContent>
 
+              <TabsContent value="attendance" className="mt-0">
+                <StudentEditAttendanceSection studentId={studentInternalId} enabled={open} />
+              </TabsContent>
+
+              <TabsContent value="results" className="mt-0">
+                <StudentEditResultsSection studentId={studentInternalId} enabled={open} />
+              </TabsContent>
+
               <TabsContent value="documents" className="mt-0 space-y-4">
                 <StudentEditDocumentsSection
                   studentId={studentInternalId}
@@ -564,8 +614,8 @@ export function StudentEditDialog({
         <CardHeader className="pb-3 shrink-0">
           <CardTitle className="font-display">Edit student</CardTitle>
           <CardDescription>
-            {description} Use the <strong className="font-medium">History</strong> tab for enrollments,
-            transfers, and promotions for this student.
+            {description} Start on <strong className="font-medium">Overview</strong> for the full academic
+            journey; History lists enrollments, transfers, and promotions.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex-1 min-h-0 overflow-hidden pt-0">{formBody}</CardContent>
@@ -580,8 +630,8 @@ export function StudentEditDialog({
         <DialogHeader className="px-6 pt-6 pb-2">
           <DialogTitle>Edit student</DialogTitle>
           <DialogDescription>
-            {description} Open the <strong className="font-medium">History</strong> tab for this student’s
-            enrollments, transfers, and promotions.
+            {description} Start on <strong className="font-medium">Overview</strong> for the full academic
+            journey; History lists enrollments, transfers, and promotions.
           </DialogDescription>
         </DialogHeader>
         <div className="px-6 flex-1 min-h-0 overflow-hidden">{formBody}</div>

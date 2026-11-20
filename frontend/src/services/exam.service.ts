@@ -1,6 +1,13 @@
 import apiClient, { ActionRes } from './api.service';
 import { staffService } from './staff.service';
-import type { ExamSeries, ExamSession, ExamValidationResult, ExamMarkRegister, ExamStudentResults } from '@/models/exam.model';
+import type {
+  ExamSeries,
+  ExamSession,
+  ExamValidationResult,
+  ExamMarkRegister,
+  ExamStudentResults,
+  ExamStudentHistoryRow,
+} from '@/models/exam.model';
 
 function orgId() {
   return staffService.getOrganizationId();
@@ -373,6 +380,32 @@ class ExamService {
       totalmax: raw.totalmax == null ? null : Number(raw.totalmax),
       percentage: raw.percentage == null ? null : Number(raw.percentage),
     };
+  }
+
+  async getStudentHistory(studentId: string): Promise<ExamStudentHistoryRow[]> {
+    const response = await apiClient.post<ActionRes<Record<string, unknown>>>(`${this.marksEndpoint}/GetStudentHistory`, {
+      item: { studentid: studentId, organizationid: orgId(), email: email() },
+    });
+    const raw = response.data.item || {};
+    const rows = Array.isArray(raw.rows) ? (raw.rows as Record<string, unknown>[]) : [];
+    return rows.map((s) => ({
+      academicyear: String(s.academicyear ?? ''),
+      examseriesid: String(s.examseriesid ?? ''),
+      examseriesname: String(s.examseriesname ?? ''),
+      classid: String(s.classid ?? ''),
+      classname: String(s.classname ?? ''),
+      enrollmentid: String(s.enrollmentid ?? ''),
+      sessionid: String(s.sessionid ?? ''),
+      subjectid: String(s.subjectid ?? ''),
+      subjectname: String(s.subjectname ?? ''),
+      maxmarks: Number(s.maxmarks ?? 0),
+      passingmarks: Number(s.passingmarks ?? 0),
+      marksobtained: s.marksobtained == null ? null : Number(s.marksobtained),
+      attendancestatus: String(s.attendancestatus ?? ''),
+      passed: s.passed == null ? null : Boolean(s.passed),
+      published: Boolean(s.published),
+      seriesstatus: String(s.seriesstatus ?? ''),
+    }));
   }
 
   async getHallTicket(sessionId: string, enrollmentId: string) {

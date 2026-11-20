@@ -501,6 +501,117 @@ namespace Campusza.Services.Campusza
             };
         }
 
+        public async Task<ExamStudentHistoryRes> GetStudentHistory(ExamStudentHistoryReq req)
+        {
+            var orgId = await organizationIdResolver.RequireAsync(req.organizationid, req.email ?? "");
+            if (string.IsNullOrWhiteSpace(req.studentid))
+                throw new AppException(AppException.ErrorCodes.BadRequest, "Student is required.");
+
+            using IDb db = await dbprovider.GetDb();
+            await db.Connect();
+
+            var caller = await ResolveCallerContextTransaction(db, orgId, req.email);
+            if (!caller.isAdmin)
+                throw new AppException(AppException.ErrorCodes.BadRequest, "Only administrators can view full exam history.");
+
+            await StudentEnrollmentTenantRules.EnsureStudentInOrganizationAsync(db, req.studentid, orgId);
+
+            const string sql = @"
+                SELECT
+                    COALESCE(se.academic_year, es.academic_year, '') AS academicyear,
+                    es.id AS examseriesid,
+                    es.name AS examseriesname,
+                    COALESCE(se.class_id, '') AS classid,
+                    COALESCE(se.class_name, '') AS classname,
+                    se.id AS enrollmentid,
+                    sess.id AS sessionid,
+                    COALESCE(sess.subject_id, '') AS subjectid,
+                    COALESCE(sess.max_marks, 0) AS maxmarks,
+                    COALESCE(sess.passing_marks, 0) AS passingmarks,
+                    m.marks_obtained AS marksobtained,
+                    COALESCE(m.attendance_status, 'Pending') AS attendancestatus,
+                    es.status AS seriesstatus
+                FROM student_enrollments se
+                INNER JOIN exam_marks m
+                    ON m.organization_id = se.organization_id
+                   AND m.student_enrollment_id = se.id
+                INNER JOIN exam_sessions sess
+                    ON sess.id = m.exam_session_id
+                   AND sess.organization_id = se.organization_id
+                INNER JOIN exam_series es
+                    ON es.id = sess.exam_series_id
+                   AND es.organization_id = se.organization_id
+                WHERE se.organization_id = @organization_id
+                  AND se.student_id = @student_id
+                  AND se.is_active = true
+                ORDER BY es.start_date DESC NULLS LAST,
+                         es.name,
+                         sess.exam_date NULLS LAST,
+                         sess.subject_id";
+
+            var cmd = db.GetCommand(sql);
+            db.AddParameter(cmd, "organization_id", DbTypes.Types.String).Value = orgId;
+            db.AddParameter(cmd, "student_id", DbTypes.Types.String).Value = req.studentid;
+
+            var refs = await referenceValueService.SelectTransaction(db, new ReferenceValueSelectReq { organizationid = orgId });
+            var rawRows = new List<ExamStudentHistoryRow>();
+            var subjectIds = new List<string>();
+            using (var reader = await db.Execute(cmd))
+            {
+                while (await reader.ReadAsync())
+                {
+                    var subjectId = reader["subjectid"]?.ToString() ?? "";
+                    if (!string.IsNullOrWhiteSpace(subjectId))
+                        subjectIds.Add(subjectId);
+                    var seriesStatus = reader["seriesstatus"]?.ToString() ?? "";
+                    var published = string.Equals(seriesStatus, ExamSeriesStatuses.ResultsPublished, StringComparison.OrdinalIgnoreCase);
+                    decimal? marks = reader["marksobtained"] == DBNull.Value ? null : Convert.ToDecimal(reader["marksobtained"]);
+                    var maxMarks = Convert.ToDecimal(reader["maxmarks"]);
+                    var passing = Convert.ToDecimal(reader["passingmarks"]);
+                    var attendance = reader["attendancestatus"]?.ToString() ?? ExamMarkAttendanceStatuses.Pending;
+                    bool? passed = null;
+                    if (marks.HasValue
+                        && string.Equals(attendance, ExamMarkAttendanceStatuses.Present, StringComparison.OrdinalIgnoreCase))
+                    {
+                        passed = marks.Value >= passing;
+                    }
+
+                    rawRows.Add(new ExamStudentHistoryRow
+                    {
+                        academicyear = reader["academicyear"]?.ToString() ?? "",
+                        examseriesid = reader["examseriesid"]?.ToString() ?? "",
+                        examseriesname = reader["examseriesname"]?.ToString() ?? "",
+                        classid = reader["classid"]?.ToString() ?? "",
+                        classname = reader["classname"]?.ToString() ?? "",
+                        enrollmentid = reader["enrollmentid"]?.ToString() ?? "",
+                        sessionid = reader["sessionid"]?.ToString() ?? "",
+                        subjectid = subjectId,
+                        maxmarks = maxMarks,
+                        passingmarks = passing,
+                        marksobtained = marks,
+                        attendancestatus = attendance,
+                        passed = passed,
+                        published = published,
+                        seriesstatus = seriesStatus,
+                    });
+                }
+            }
+
+            var subjectNames = await ResolveSubjectNamesTransaction(db, orgId, refs, subjectIds);
+            foreach (var row in rawRows)
+            {
+                row.subjectname = subjectNames.TryGetValue(row.subjectid ?? "", out var sn)
+                    ? sn
+                    : (row.subjectid ?? "");
+            }
+
+            return new ExamStudentHistoryRes
+            {
+                studentid = req.studentid,
+                rows = rawRows,
+            };
+        }
+
         public async Task<ExamClassResultsSummaryRes> GetClassResultsSummary(ExamClassResultsSummaryReq req)
         {
             var orgId = await organizationIdResolver.RequireAsync(req.organizationid, req.email ?? "");

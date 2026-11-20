@@ -143,10 +143,28 @@ class AttendanceService {
             markedBy: String(data?.markedby ?? ''),
             markedAt: String(data?.markedat ?? ''),
             organizationId: String(data?.organizationid ?? ''),
+            academicYear: data?.academicyear ? String(data.academicyear) : undefined,
             isActive: Boolean(data?.isactive ?? true),
             createdAt: String(data?.createdat ?? ''),
             updatedAt: String(data?.updatedat ?? ''),
         };
+    }
+
+    public async selectByStudent(studentId: string): Promise<Attendance[]> {
+        const response = await apiClient.post<ActionRes<Attendance[]>>(`${this.endpoint}/Select`, {
+            item: {
+                id: '',
+                organizationid: this.getOrganizationId(),
+                classid: '',
+                studentid: studentId,
+                staffid: '',
+                type: 'student',
+                fromdate: '',
+                todate: '',
+                academicyear: '',
+            },
+        });
+        return (response.data.item || []).map((row) => this.mapFromServer(row as Record<string, unknown>));
     }
 
     public async getStaffAttendancePage(classId: string, date: string, staffId?: string): Promise<StaffAttendancePage> {
@@ -248,6 +266,7 @@ class AttendanceService {
             remarks: data.remarks || '',
             markedby: data.markedBy || '',
             organizationid: data.organizationId || this.getOrganizationId(),
+            academicyear: data.academicYear || '',
             isactive: data.isActive ?? true,
         };
         // Omit empty datetime fields — backend rejects "" for DateTime properties

@@ -282,6 +282,7 @@ export function StudentEditStudentFeesSection({
               <TableHead>Class</TableHead>
               <TableHead>Amount</TableHead>
               <TableHead>Paid</TableHead>
+              <TableHead>Balance</TableHead>
               <TableHead>Status</TableHead>
               <TableHead>Due</TableHead>
               <TableHead className="text-right">Action</TableHead>
@@ -290,13 +291,13 @@ export function StudentEditStudentFeesSection({
           <TableBody>
             {loading ? (
               <TableRow>
-                <TableCell colSpan={9} className="text-center text-muted-foreground text-sm py-6">
+                <TableCell colSpan={10} className="text-center text-muted-foreground text-sm py-6">
                   Loading…
                 </TableCell>
               </TableRow>
             ) : rows.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={9} className="text-center text-muted-foreground text-sm py-6">
+                <TableCell colSpan={10} className="text-center text-muted-foreground text-sm py-6">
                   No fee records yet. Add manually, use a class template, or create from Admin → Fees.
                 </TableCell>
               </TableRow>
@@ -313,6 +314,9 @@ export function StudentEditStudentFeesSection({
                     {row.currency} {row.totalAmount.toFixed(2)}
                   </TableCell>
                   <TableCell className="text-sm">{row.paidAmount.toFixed(2)}</TableCell>
+                  <TableCell className="text-sm whitespace-nowrap font-medium">
+                    {row.currency} {Math.max(0, row.totalAmount - row.paidAmount).toFixed(2)}
+                  </TableCell>
                   <TableCell>
                     <Badge variant="outline" className="capitalize text-xs">
                       {getFeeStatusLabel(row.status)}

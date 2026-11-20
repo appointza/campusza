@@ -106,6 +106,16 @@ namespace Campusza.Controllers.Campusza
             });
         }
 
+        [HttpPost("GetStudentHistory")]
+        public async Task<ActionResult<ActionRes<CampusModels.ExamStudentHistoryRes>>> GetStudentHistory(
+            ActionReq<CampusModels.ExamStudentHistoryReq> req)
+        {
+            return Ok(new ActionRes<CampusModels.ExamStudentHistoryRes>
+            {
+                item = await examMarkService.GetStudentHistory(req.item),
+            });
+        }
+
         [HttpPost("GetClassResultsSummary")]
         public async Task<ActionResult<ActionRes<CampusModels.ExamClassResultsSummaryRes>>> GetClassResultsSummary(
             ActionReq<CampusModels.ExamClassResultsSummaryReq> req)

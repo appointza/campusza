@@ -528,6 +528,40 @@ namespace Campusza.Models.Campusza
         public decimal? percentage { get; set; }
     }
 
+    /// <summary>Admin student profile: all mark rows across years/enrollments.</summary>
+    public class ExamStudentHistoryReq
+    {
+        public string studentid { get; set; } = "";
+        public string? organizationid { get; set; }
+        public string? email { get; set; }
+    }
+
+    public class ExamStudentHistoryRow
+    {
+        public string academicyear { get; set; } = "";
+        public string examseriesid { get; set; } = "";
+        public string examseriesname { get; set; } = "";
+        public string classid { get; set; } = "";
+        public string classname { get; set; } = "";
+        public string enrollmentid { get; set; } = "";
+        public string sessionid { get; set; } = "";
+        public string subjectid { get; set; } = "";
+        public string subjectname { get; set; } = "";
+        public decimal maxmarks { get; set; }
+        public decimal passingmarks { get; set; }
+        public decimal? marksobtained { get; set; }
+        public string attendancestatus { get; set; } = "";
+        public bool? passed { get; set; }
+        public bool published { get; set; }
+        public string seriesstatus { get; set; } = "";
+    }
+
+    public class ExamStudentHistoryRes
+    {
+        public string studentid { get; set; } = "";
+        public List<ExamStudentHistoryRow> rows { get; set; } = new();
+    }
+
     public class ExamClassResultsSummaryReq
     {
         public string examseriesid { get; set; } = "";
