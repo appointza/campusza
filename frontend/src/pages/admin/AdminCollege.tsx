@@ -35,6 +35,7 @@ import { studentService } from "@/services/student.service";
 import { staffService } from "@/services/staff.service";
 import { termService } from "@/services/term.service";
 import { studentFeeService } from "@/services/student-fee.service";
+import { examService } from "@/services/exam.service";
 import {
   collegeErrorMessage,
   collegeService,
@@ -539,6 +540,17 @@ function ProgressPanel({ toast }: { toast: ReturnType<typeof useToast>["toast"] 
     staffService.getAll().then(setStaff).catch(() => setStaff([]));
   }, [load, toast]);
 
+  useEffect(() => {
+    const onFocus = () => {
+      termService
+        .getAll()
+        .then((list) => setTerms(list.filter((t) => t.isActive !== false)))
+        .catch(() => undefined);
+    };
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, []);
+
   const activeRows = useMemo(() => rows.filter((row) => row.status === "active"), [rows]);
   const activeClasses = activeRows.flatMap((row) => row.classes.map((cls) => ({ ...cls, batchId: row.admissionbatchid, semesterId: row.coursesemesterid, label: `${row.coursecode} · ${row.batchname} · ${cls.section}` })));
 
@@ -553,10 +565,11 @@ function ProgressPanel({ toast }: { toast: ReturnType<typeof useToast>["toast"] 
     if (isLastSemester(row, rows)) return false;
     const next = nextProgressRow(row, rows);
     if (next?.academictermid) return false;
-    const currentStart = row.startdate ? new Date(row.startdate).getTime() : NaN;
-    if (!Number.isFinite(currentStart)) {
-      return terms.length === 0;
-    }
+    const currentTerm = terms.find((t) => t.id === row.academictermid);
+    const currentStartRaw = currentTerm?.startDate || row.startdate;
+    if (!currentStartRaw) return true;
+    const currentStart = new Date(currentStartRaw).getTime();
+    if (!Number.isFinite(currentStart)) return true;
     const following = terms.some((t) => {
       const start = t.startDate ? new Date(t.startDate).getTime() : NaN;
       return Number.isFinite(start) && start > currentStart;
@@ -566,39 +579,78 @@ function ProgressPanel({ toast }: { toast: ReturnType<typeof useToast>["toast"] 
 
   const requestPromote = async (row: BatchProgress) => {
     if (nextTermMissing(row)) return;
+    const lastSem = isLastSemester(row, rows);
     const next = nextProgressRow(row, rows);
     const fromLabel = `${row.coursecode} · ${row.batchname} · ${row.semestername}`;
-    const toLabel = isLastSemester(row, rows)
+    const toLabel = lastSem
       ? "Course complete"
       : next
         ? `${row.coursecode} · ${row.batchname} · ${next.semestername}`
         : "Next semester";
+    let studentCount = 0;
     let unpaidFeeCount = 0;
+    let unpublishedMarksCount = 0;
     try {
-      // Sample org students currently in this batch's sections (best-effort warning).
+      const [batchPage, series] = await Promise.all([
+        collegeService.batchStudents(row.admissionbatchid, "", 1, 100),
+        examService.selectSeries().catch(() => []),
+      ]);
+      const batchStudents = batchPage.students ?? [];
+      studentCount = Number(batchPage.totalcount ?? batchStudents.length);
       const classIds = new Set(row.classes.map((c) => c.id));
-      const inBatch = students.filter((s) => s.classId && classIds.has(s.classId));
+      const unpublishedSeriesIds = new Set(
+        series
+          .filter((s) => String(s.status || "").toLowerCase() !== "resultspublished")
+          .map((s) => s.id)
+      );
+
       await Promise.all(
-        inBatch.slice(0, 40).map(async (s) => {
-          const fees = await studentFeeService.select({ studentId: s.id }).catch(() => []);
-          if (fees.some((f) => f.totalAmount - f.paidAmount > 0.009)) unpaidFeeCount += 1;
+        batchStudents.slice(0, 40).map(async (s) => {
+          const hasBatchPending = (s.feepending ?? 0) > 0.009;
+          const fees = hasBatchPending
+            ? []
+            : await studentFeeService
+                .select({ studentId: s.studentid, listAllYears: true })
+                .catch(() => []);
+          if (
+            hasBatchPending ||
+            fees.some(
+              (f) =>
+                f.status === "unpaid" ||
+                f.status === "partial" ||
+                f.status === "overdue" ||
+                f.totalAmount - f.paidAmount > 0.009
+            )
+          ) {
+            unpaidFeeCount += 1;
+          }
+          if (unpublishedSeriesIds.size > 0 || classIds.size > 0) {
+            const history = await examService.getStudentHistory(s.studentid).catch(() => []);
+            if (
+              history.some(
+                (h) =>
+                  !h.published &&
+                  (classIds.has(h.classid) || unpublishedSeriesIds.has(h.examseriesid))
+              )
+            ) {
+              unpublishedMarksCount += 1;
+            }
+          }
         })
       );
-      setConfirmDetails({
-        count: Math.max(inBatch.length, 1),
-        fromLabel,
-        toLabel,
-        unpaidFeeCount,
-        modeLabel: isLastSemester(row, rows) ? "Confirm complete course" : "Confirm semester promotion",
-      });
     } catch {
-      setConfirmDetails({
-        count: Math.max(row.classes.length, 1),
-        fromLabel,
-        toLabel,
-        modeLabel: isLastSemester(row, rows) ? "Confirm complete course" : "Confirm semester promotion",
-      });
+      // warnings are best-effort
     }
+    setConfirmDetails({
+      count: studentCount,
+      fromLabel,
+      toLabel,
+      unpaidFeeCount,
+      unpublishedMarksCount,
+      modeLabel: lastSem ? "Confirm complete course" : "Confirm semester promotion",
+      confirmLabel: lastSem ? "Complete" : "Promote",
+      isCollege: true,
+    });
     setPendingPromote(row);
     setConfirmOpen(true);
   };
@@ -746,7 +798,7 @@ function ProgressPanel({ toast }: { toast: ReturnType<typeof useToast>["toast"] 
         </CardContent>
       </Card>
 
-      <RecentPromotionsCard refreshKey={recentKey} />
+      <RecentPromotionsCard refreshKey={recentKey} isCollege />
       <PromotionConfirmDialog
         open={confirmOpen}
         onOpenChange={setConfirmOpen}

@@ -28,6 +28,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
+import { useOrgType } from "@/hooks/use-org-type";
 import { studentService } from "@/services/student.service";
 import { studentEnrollmentService } from "@/services/student-enrollment.service";
 import { pageService, mapReferenceValuesFromPage } from "@/services/page.service";
@@ -35,8 +36,7 @@ import type { Student } from "@/models/student.model";
 import type { StudentEnrollmentWithProfile } from "@/models/student-enrollment.model";
 import type { Class } from "@/models/class.model";
 import { ReferenceValueCategory, getReferenceValuesByCategory, resolveReferenceValueId, resolveReferenceValueName, type ReferenceValue } from "@/models/referencevalue.model";
-import { collegeService, classesForInstitution, isCollegeInstitution } from "@/services/college.service";
-import { orgTerms } from "@/utils/org-terminology";
+import { classesForInstitution } from "@/services/college.service";
 import { admissionNumberService } from "@/services/admission-number.service";
 import { defaultAdmissionNumberSettings, type AdmissionNumberSettings } from "@/models/admission-number.model";
 import {
@@ -189,8 +189,7 @@ const AdminStudents = () => {
   const [loading, setLoading] = useState(true);
   const [savingStudent, setSavingStudent] = useState(false);
   const [classOptions, setClassOptions] = useState<Class[]>([]);
-  const [isCollege, setIsCollege] = useState(false);
-  const termsMap = orgTerms(isCollege);
+  const { isCollege, terms: termsMap } = useOrgType();
   const [referenceValues, setReferenceValues] = useState<ReferenceValue[]>([]);
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [addAttempted, setAddAttempted] = useState(false);
@@ -217,16 +216,6 @@ const AdminStudents = () => {
     status: "active",
   });
 
-  useEffect(() => {
-    let cancelled = false;
-    collegeService.institution().then((info) => {
-      if (!cancelled) setIsCollege(info.iscollege || isCollegeInstitution(info.institutiontype));
-    }).catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
   const loadStudents = useCallback(async () => {
     if (!yearScopeReady) return;
     if (!listAllYears && !selectedYearId) return;
@@ -238,6 +227,7 @@ const AdminStudents = () => {
         page,
         pagesize: pageSize,
         academicyear: listAllYears ? "" : selectedYearId,
+        listAllYears,
       });
       setTotalCount(Number(result.totalcount ?? 0));
       setStudentsData(
@@ -282,6 +272,13 @@ const AdminStudents = () => {
     setPage(1);
   }, [filterClassId, selectedYearId, listAllYears]);
 
+  // Reset class filter immediately when switching sidebar academic year so a stale class ID is never queried.
+  useEffect(() => {
+    if (!listAllYears) {
+      setFilterClassId("all");
+    }
+  }, [selectedYearId, listAllYears]);
+
   useEffect(() => {
     loadStudents();
     admissionNumberService.getSettings().then(setAdmissionSettings).catch(() => undefined);
@@ -309,10 +306,10 @@ const AdminStudents = () => {
   }, [classOptions, isCollege]);
 
   const classesForFilterYear = useMemo(() => {
-    if (!selectedYearId) return institutionClasses;
+    if (listAllYears || !selectedYearId) return institutionClasses;
     const matched = institutionClasses.filter((c) => academicYearsMatch(c.academicYear, selectedYearId, referenceValues));
     return isCollege && matched.length === 0 ? institutionClasses : matched;
-  }, [institutionClasses, isCollege, selectedYearId, referenceValues]);
+  }, [institutionClasses, isCollege, listAllYears, selectedYearId, referenceValues]);
 
   const addFormClassOptions = useMemo(() => {
     const year = addFormData.currentAcademicYear;
@@ -443,7 +440,7 @@ const AdminStudents = () => {
     }
   };
 
-  const openStudentEdit = (student: StudentTable, tab: "basic" | "fees" = "basic") => {
+  const openStudentEdit = (student: StudentTable, tab: "overview" | "basic" | "fees" = "overview") => {
     navigate(studentEditPath(student.id, tab));
   };
 

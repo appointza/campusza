@@ -81,17 +81,25 @@ export function usePromotionTargetSetup({
     [referenceValues]
   );
 
-  const loadTerms = useCallback(async () => {
+  const loadTerms = useCallback(async (): Promise<Term[]> => {
     try {
       const list = await termService.getAll();
-      setTerms(list.filter((t) => t.isActive !== false));
+      const active = list.filter((t) => t.isActive !== false);
+      setTerms(active);
+      return active;
     } catch {
       setTerms([]);
+      return [];
     }
   }, []);
 
   useEffect(() => {
     void loadTerms();
+    const onFocus = () => {
+      void loadTerms();
+    };
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
   }, [loadTerms]);
 
   /** Call when the target year changes or the Add class footer opens so new terms appear. */
@@ -158,7 +166,11 @@ export function usePromotionTargetSetup({
       });
       return null;
     }
-    const termsForYear = terms.filter((t) => termMatchesAcademicYear(t, yearRefId, referenceValues));
+    let termsForYear = terms.filter((t) => termMatchesAcademicYear(t, yearRefId, referenceValues));
+    if (termsForYear.length === 0) {
+      const freshTerms = await loadTerms();
+      termsForYear = freshTerms.filter((t) => termMatchesAcademicYear(t, yearRefId, referenceValues));
+    }
     if (termsForYear.length === 0) {
       toast({
         title: "No term for this year",

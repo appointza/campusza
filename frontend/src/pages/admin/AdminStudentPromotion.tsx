@@ -178,7 +178,7 @@ const AdminStudentPromotion = () => {
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const page = await pageService.getAdminStudentsPage();
+      const page = await pageService.getAdminStudentsPage({ listAllYears: true, pagesize: 100 });
       setReferenceValues(
         mapReferenceValuesFromPage(Array.isArray(page.referencevalues) ? page.referencevalues : []) as ReferenceValue[]
       );
@@ -219,14 +219,18 @@ const AdminStudentPromotion = () => {
 
   useEffect(() => {
     if (!fromClass) return;
+    const matchedYear = academicYearOptions.find((y) =>
+      academicYearsMatch(fromClass.academicYear, y.id, referenceValues)
+    );
     const yearLabel =
+      matchedYear?.name ||
       resolveReferenceValueName(referenceValues, ReferenceValueCategory.ACADEMIC_YEAR, fromClass.academicYear) ||
       fromClass.academicYear;
-    setPromoteForm((prev) => ({
-      ...prev,
-      fromAcademicYear: yearLabel || prev.fromAcademicYear,
-    }));
-  }, [fromClass?.id, fromClass?.academicYear, referenceValues]);
+    if (!yearLabel) return;
+    setPromoteForm((prev) =>
+      prev.fromAcademicYear === yearLabel ? prev : { ...prev, fromAcademicYear: yearLabel }
+    );
+  }, [fromClass?.id, fromClass?.academicYear, academicYearOptions, referenceValues]);
 
   useEffect(() => {
     if (promoteForm.toAcademicYear) targetSetup.refreshTerms();
@@ -300,7 +304,9 @@ const AdminStudentPromotion = () => {
       );
       await Promise.all(
         selected.map(async ([id]) => {
-          const fees = await studentFeeService.select({ studentId: id }).catch(() => []);
+          const fees = await studentFeeService
+            .select({ studentId: id, listAllYears: true })
+            .catch(() => []);
           if (
             fees.some(
               (f) =>
@@ -497,6 +503,12 @@ const AdminStudentPromotion = () => {
                         <SelectValue placeholder="Select year" />
                       </SelectTrigger>
                       <SelectContent>
+                        {promoteForm.fromAcademicYear &&
+                        !academicYearOptions.some((y) => y.name === promoteForm.fromAcademicYear) ? (
+                          <SelectItem value={promoteForm.fromAcademicYear}>
+                            {promoteForm.fromAcademicYear}
+                          </SelectItem>
+                        ) : null}
                         {academicYearOptions.map((y) => (
                           <SelectItem key={y.id} value={y.name}>
                             {y.name}

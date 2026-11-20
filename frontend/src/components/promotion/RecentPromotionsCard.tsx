@@ -14,6 +14,8 @@ import { studentPromotionService } from "@/services/student-promotion.service";
 import { staffService } from "@/services/staff.service";
 import { formatShortDate } from "@/utils/date";
 import { promotionPlacementLabel } from "@/utils/student-history";
+import { isCollegeInstitution } from "@/services/college.service";
+import { orgTerms, readStoredInstitutionType } from "@/utils/org-terminology";
 import { History } from "lucide-react";
 
 type Group = {
@@ -27,9 +29,13 @@ type Group = {
 
 type Props = {
   refreshKey?: number;
+  isCollege?: boolean;
 };
 
-export function RecentPromotionsCard({ refreshKey = 0 }: Props) {
+export function RecentPromotionsCard({ refreshKey = 0, isCollege }: Props) {
+  const collegeMode =
+    isCollege !== undefined ? isCollege : isCollegeInstitution(readStoredInstitutionType());
+  const termsMap = orgTerms(collegeMode);
   const [rows, setRows] = useState<StudentPromotion[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -89,7 +95,11 @@ export function RecentPromotionsCard({ refreshKey = 0 }: Props) {
           <History className="h-4 w-4" />
           Recent promotions
         </CardTitle>
-        <CardDescription>Latest batch and class moves recorded for this school</CardDescription>
+        <CardDescription>
+          {collegeMode
+            ? `Latest semester and section promotions recorded for this ${termsMap.institutionLower}`
+            : `Latest batch and class moves recorded for this ${termsMap.institutionLower}`}
+        </CardDescription>
       </CardHeader>
       <CardContent>
         {loading ? (

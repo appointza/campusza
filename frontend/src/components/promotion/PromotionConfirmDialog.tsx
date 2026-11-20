@@ -16,6 +16,8 @@ export type PromotionConfirmDetails = {
   unpaidFeeCount?: number;
   unpublishedMarksCount?: number;
   modeLabel?: string;
+  confirmLabel?: string;
+  isCollege?: boolean;
 };
 
 type Props = {
@@ -36,6 +38,8 @@ export function PromotionConfirmDialog({
   if (!details) return null;
   const hasWarnings =
     (details.unpaidFeeCount ?? 0) > 0 || (details.unpublishedMarksCount ?? 0) > 0;
+  const classNounLower = details.isCollege ? "section" : "class";
+  const actionLabel = details.confirmLabel || "Promote";
 
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
@@ -54,15 +58,17 @@ export function PromotionConfirmDialog({
                 <ul className="list-disc pl-5 space-y-1 text-amber-800">
                   {(details.unpaidFeeCount ?? 0) > 0 ? (
                     <li>
-                      {details.unpaidFeeCount} selected student
+                      {details.unpaidFeeCount}{" "}
+                      {details.isCollege ? "enrolled" : "selected"} student
                       {details.unpaidFeeCount === 1 ? " has" : "s have"} unpaid fee balances.
                     </li>
                   ) : null}
                   {(details.unpublishedMarksCount ?? 0) > 0 ? (
                     <li>
-                      {details.unpublishedMarksCount} selected student
+                      {details.unpublishedMarksCount}{" "}
+                      {details.isCollege ? "enrolled" : "selected"} student
                       {details.unpublishedMarksCount === 1 ? " has" : "s have"} unpublished exam
-                      marks for the current class.
+                      marks for the current {classNounLower}.
                     </li>
                   ) : null}
                 </ul>
@@ -81,7 +87,7 @@ export function PromotionConfirmDialog({
               onConfirm();
             }}
           >
-            {confirming ? "Promoting…" : "Promote"}
+            {confirming ? "Promoting…" : actionLabel}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
