@@ -330,6 +330,7 @@ const AdminSchedule = () => {
   const [staffMembers, setStaffMembers] = useState<StaffMember[]>([]);
   const [classOptions, setClassOptions] = useState<Array<{ id: string; name: string }>>([]);
   const [classDetails, setClassDetails] = useState<Class[]>([]);
+  const [schoolRooms, setSchoolRooms] = useState<Array<{ id: string; name: string }>>([]);
   const [referenceValues, setReferenceValues] = useState<ReferenceValue[]>([]);
   const [gradePeriodsByGrade, setGradePeriodsByGrade] = useState<Record<string, GradePeriod[]>>({});
   const [schedulesByClass, setSchedulesByClass] = useState<Record<string, ScheduleEntry[]>>({});
@@ -412,19 +413,22 @@ const AdminSchedule = () => {
           schoolRoomApi.select(true),
         ]);
 
-        const roomRefs = schoolRooms
+        const activeRooms = schoolRooms
           .filter((r) => r.isActive !== false)
-          .map(
-            (r) =>
-              ({
-                id: r.id,
-                name: r.name,
-                code: r.name,
-                category: ReferenceValueCategory.ROOM_NUMBER,
-                displayorder: 0,
-                status: "active",
-              }) as ReferenceValue
-          );
+          .map((r) => ({ id: r.id, name: r.name }));
+        // isActive required — getReferenceValuesByCategory drops rows without it.
+        const roomRefs = activeRooms.map(
+          (r) =>
+            ({
+              id: r.id,
+              name: r.name,
+              code: r.name,
+              category: ReferenceValueCategory.ROOM_NUMBER,
+              displayOrder: 0,
+              status: "active",
+              isActive: true,
+            }) as ReferenceValue
+        );
 
         const subjectRefList = getReferenceValuesByCategory(subjectRefs, ReferenceValueCategory.SUBJECT);
         const resolveSubjectName = (value?: string) =>
@@ -449,9 +453,9 @@ const AdminSchedule = () => {
         setStaffMembers(staffList);
         setClassOptions(classList);
         setClassDetails(classes);
+        setSchoolRooms(activeRooms);
         setReferenceValues([...subjectRefs, ...roomRefs, ...periodRefs, ...gradeRefs, ...departmentRefs]);
-        const roomLookup = roomRefs.map((r) => ({ id: r.id, name: r.name }));
-        setSchedule(schedules.map((s, index) => mapScheduleToEntry(s, index, roomLookup)));
+        setSchedule(schedules.map((s, index) => mapScheduleToEntry(s, index, activeRooms)));
         setLeaves(leaveItems);
         setReplacements(replacementItems);
 
@@ -497,28 +501,57 @@ const AdminSchedule = () => {
   }, [referenceValues, classDetails]);
 
   const roomOptions = useMemo(() => {
-    const refs = getReferenceValuesByCategory(referenceValues, ReferenceValueCategory.ROOM_NUMBER);
+    // Prefer school rooms master list — do not rely on getReferenceValuesByCategory alone.
     const merged = new Map<string, ReferenceValue>();
-    refs.forEach((ref) => {
-      if (ref.name && !isInternalId(ref.name)) merged.set(ref.id, ref);
-      else if (ref.name) merged.set(ref.id, { ...ref, name: ref.name });
-      else merged.set(ref.id, ref);
+    schoolRooms.forEach((r) => {
+      if (!r.id || !r.name) return;
+      merged.set(r.id, {
+        id: r.id,
+        name: r.name,
+        code: r.name,
+        category: ReferenceValueCategory.ROOM_NUMBER,
+        displayOrder: 0,
+        status: "active",
+        isActive: true,
+      } as ReferenceValue);
     });
+    const resolveRoomName = (key: string, label: string) => {
+      const fromMaster =
+        schoolRooms.find((r) => r.id === key || r.name === key) ||
+        schoolRooms.find((r) => r.name === label);
+      if (fromMaster?.name) return fromMaster.name;
+      return readablePart(label) || readablePart(key);
+    };
     const addRoom = (key: string, label: string) => {
       if (!key || merged.has(key)) return;
-      const fromMaster = refs.find((r) => r.id === key || r.name === key);
-      if (fromMaster && fromMaster.name && !isInternalId(fromMaster.name)) {
-        merged.set(key, fromMaster);
+      const byName = schoolRooms.find((r) => r.name === key || r.name === label);
+      if (byName) {
+        merged.set(byName.id, {
+          id: byName.id,
+          name: byName.name,
+          code: byName.name,
+          category: ReferenceValueCategory.ROOM_NUMBER,
+          displayOrder: 0,
+          status: "active",
+          isActive: true,
+        } as ReferenceValue);
         return;
       }
-      const display = readablePart(label) || readablePart(key);
-      if (!display) return; // never show a raw UUID/id as the room label
-      merged.set(key, { id: key, name: display } as ReferenceValue);
+      const display = resolveRoomName(key, label);
+      if (!display) return;
+      merged.set(key, {
+        id: key,
+        name: display,
+        category: ReferenceValueCategory.ROOM_NUMBER,
+        displayOrder: 0,
+        status: "active",
+        isActive: true,
+      } as ReferenceValue);
     };
     classDetails.forEach((cls) => addRoom((cls.room ?? "").trim(), cls.room ?? ""));
     schedule.forEach((s) => addRoom((s.roomId || s.room || "").trim(), s.room || ""));
     return Array.from(merged.values());
-  }, [referenceValues, schedule, classDetails]);
+  }, [schoolRooms, schedule, classDetails]);
 
   const roomNames = useMemo(
     () => roomOptions.map((r) => r.name).filter(Boolean),

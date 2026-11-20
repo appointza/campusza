@@ -1,7 +1,7 @@
 # Campusza — Business rules by screen
 
 > **Living document.** When you change a feature, workflow, or validation rule, update the matching section here in the same change.  
-> Last updated: 2026-11-19
+> Last updated: 2026-11-20
 
 ---
 
@@ -476,7 +476,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
   - **Add Schedule** always includes a **Class** field. Teacher options show the name only when they have no subjects (no trailing dash).
   - **Staff View tab:** No default “all staff”; pick a staff member (or **View Schedule** on a card) to see their weekly grid. The Subjects line is hidden when the staff profile has no subjects.
   - **Subject/week summary:** Per-class table shows periods per subject per week on the Timetable tab.
-  - **Rooms:** Period room choices come from **Settings → References → School rooms** (`SchoolRoom/Select`). Saved timetable rows store the room **`school_rooms.id`** in `staff_schedules.room` (display name shown in the UI). Room double-booking is blocked when the same room id overlaps on the same day and time (frontend validation + backend on save).
+  - **Rooms:** Period room choices come from **Settings → References → School rooms** (`SchoolRoom/Select`), shown by name (e.g. Room 101) even when a class stores the room UUID. Saved timetable rows store the room **`school_rooms.id`** in `staff_schedules.room`. Room double-booking is blocked when the same room id overlaps on the same day and time (frontend validation + backend on save).
 
 ### `/admin/attendance`
 - **Who:** Admin
@@ -812,6 +812,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 | 2026-11-19 | Onboarding | School exam types add Unit Test 1/2, Half-yearly, Annual. |
 | 2026-11-19 | College wording | Timetable/calendar nav, wizard terms, schedule Class View, student edit; wait for org type before school/college labels. |
 | 2026-11-19 | Settings | Academic structure student counts match Classes live enrollment. |
+| 2026-11-20 | Timetable | Add Schedule room list uses school rooms master (names), not filtered-out reference stubs. |
 | 2026-11-19 | Timetable | Add Schedule always has Class; teacher labels drop trailing dash; empty Staff subjects hidden. |
 | 2026-11-19 | UI labels | Fees, period times, timetable, classes, and rooms hide raw numeric/UUID ids; show names only. |
 | 2026-11-19 | Exam marks | Score entry enabled from Pending; typing a score sets Present with an inline hint. |
