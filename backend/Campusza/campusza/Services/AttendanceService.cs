@@ -60,7 +60,7 @@ namespace Campusza.Services.Campusza
                 SELECT 
                     id, type, date, class_id, class_name, student_id, student_name, staff_id, staff_name,
                     status, check_in_time, check_out_time, remarks, marked_by, marked_at,
-                    organization_id, isactive, created_at, updated_at
+                    organization_id, COALESCE(academic_year, '') AS academic_year, isactive, created_at, updated_at
                 FROM attendance
                 ";
             
@@ -104,6 +104,22 @@ namespace Campusza.Services.Campusza
 
             queryBuilder.AddOrderBy(QueryBuilder.Order.ASC, "date");
 
+            string? yearId = null;
+            string? yearName = null;
+            string? yearCode = null;
+            string? yearInput = null;
+            if (!string.IsNullOrWhiteSpace(req.academicyear))
+            {
+                var orgId = req.organizationid?.Trim() ?? "";
+                if (string.IsNullOrWhiteSpace(orgId) && requeststate.usercontext?.organisationid > 0)
+                    orgId = requeststate.usercontext.organisationid.ToString(CultureInfo.InvariantCulture);
+                yearInput = req.academicyear.Trim();
+                if (!string.IsNullOrWhiteSpace(orgId))
+                    (yearId, yearName, yearCode) = await ResolveAcademicYearKeys(db, orgId, yearInput);
+                else
+                    (yearId, yearName, yearCode) = (yearInput, yearInput, "");
+            }
+
             var command = queryBuilder.GetCommand(db);
             using (DbDataReader reader = await db.Execute(command))
             {
@@ -126,9 +142,23 @@ namespace Campusza.Services.Campusza
                     temp.markedby = reader["marked_by"] == DBNull.Value ? "" : reader["marked_by"].ToString();
                     temp.markedat = reader["marked_at"] == DBNull.Value ? null : Convert.ToDateTime(reader["marked_at"]);
                     temp.organizationid = reader["organization_id"] == DBNull.Value ? "" : reader["organization_id"].ToString();
+                    temp.academicyear = reader["academic_year"] == DBNull.Value ? "" : reader["academic_year"].ToString() ?? "";
                     temp.isactive = reader["isactive"] == DBNull.Value ? false : Convert.ToBoolean(reader["isactive"]);
                     temp.createdat = reader["created_at"] == DBNull.Value ? null : Convert.ToDateTime(reader["created_at"]);
                     temp.updatedat = reader["updated_at"] == DBNull.Value ? null : Convert.ToDateTime(reader["updated_at"]);
+
+                    if (yearInput != null)
+                    {
+                        var ay = (temp.academicyear ?? "").Trim();
+                        var match =
+                            string.Equals(ay, yearId, StringComparison.OrdinalIgnoreCase)
+                            || string.Equals(ay, yearName, StringComparison.OrdinalIgnoreCase)
+                            || (!string.IsNullOrWhiteSpace(yearCode) && string.Equals(ay, yearCode, StringComparison.OrdinalIgnoreCase))
+                            || string.Equals(ay, yearInput, StringComparison.OrdinalIgnoreCase);
+                        // Legacy rows with empty year stay visible so week bars are not blank after migration.
+                        if (!string.IsNullOrWhiteSpace(ay) && !match)
+                            continue;
+                    }
 
                     result.Add(temp);
                 }

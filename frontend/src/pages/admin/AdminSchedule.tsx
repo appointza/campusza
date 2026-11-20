@@ -400,18 +400,17 @@ const AdminSchedule = () => {
     const loadData = async () => {
       setLoading(true);
       try {
-        const [staff, classes, subjectRefs, periodRefs, gradeRefs, departmentRefs, schedules, leaveItems, replacementItems, schoolRooms] = await Promise.all([
-          staffService.getAll(),
-          classService.getAll(),
-          referenceValueService.getByCategory(ReferenceValueCategory.SUBJECT),
-          referenceValueService.getByCategory(ReferenceValueCategory.PERIOD),
-          referenceValueService.getByCategory(ReferenceValueCategory.GRADE),
-          referenceValueService.getByCategory(ReferenceValueCategory.DEPARTMENT),
-          staffScheduleService.getAll(),
-          staffLeaveService.getAll(),
-          staffReplacementService.getAll(),
-          schoolRoomApi.select(true),
-        ]);
+        const [staff, classes, allRefs, schedules, leaveItems, replacementItems, schoolRooms, gradePeriods] =
+          await Promise.all([
+            staffService.getAll(),
+            classService.getAll(),
+            referenceValueService.getAll(),
+            staffScheduleService.getAll(),
+            staffLeaveService.getAll(),
+            staffReplacementService.getAll(),
+            schoolRoomApi.select(true),
+            gradePeriodService.getAll(),
+          ]);
 
         const activeRooms = schoolRooms
           .filter((r) => r.isActive !== false)
@@ -430,7 +429,8 @@ const AdminSchedule = () => {
             }) as ReferenceValue
         );
 
-        const subjectRefList = getReferenceValuesByCategory(subjectRefs, ReferenceValueCategory.SUBJECT);
+        const subjectRefList = getReferenceValuesByCategory(allRefs, ReferenceValueCategory.SUBJECT);
+        const departmentRefs = getReferenceValuesByCategory(allRefs, ReferenceValueCategory.DEPARTMENT);
         const resolveSubjectName = (value?: string) =>
           resolveReferenceValueName(subjectRefList, ReferenceValueCategory.SUBJECT, value);
         const resolveDepartmentName = (value?: string) =>
@@ -454,7 +454,8 @@ const AdminSchedule = () => {
         setClassOptions(classList);
         setClassDetails(classes);
         setSchoolRooms(activeRooms);
-        setReferenceValues([...subjectRefs, ...roomRefs, ...periodRefs, ...gradeRefs, ...departmentRefs]);
+        setReferenceValues([...allRefs, ...roomRefs]);
+        setGradePeriodsByGrade(indexGradePeriodsByScope(gradePeriods));
         setSchedule(schedules.map((s, index) => mapScheduleToEntry(s, index, activeRooms)));
         setLeaves(leaveItems);
         setReplacements(replacementItems);
@@ -615,21 +616,6 @@ const AdminSchedule = () => {
     }
     return { startTime: toApiTime(slotLabel), endTime: addOneHour(slotLabel) };
   };
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const all = await gradePeriodService.getAll();
-        if (!cancelled) setGradePeriodsByGrade(indexGradePeriodsByScope(all));
-      } catch {
-        if (!cancelled) setGradePeriodsByGrade({});
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [classDetails, referenceValues]);
 
   const classOptionsDisplay = useMemo(() => {
     if (classOptions.length > 0) return classOptions;

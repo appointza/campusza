@@ -482,7 +482,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 - **Who:** Admin
 - **Purpose:** View/manage attendance across school.
 - **Rules:** **Academic year** from admin sidebar is sent as `academicyear` on attendance **Select**. The server uses that id (and the matching year name) to return **current students** enrolled in that year and **staff** linked to classes in that year, including people with no mark yet. Class filter lists classes for that year only. Dates formatted consistently (en-GB). School calendar enforcement planned/extend as needed. The daily register still stores each day for one class and one date. Marking, changing, or clearing a student's day updates that student's saved total (days marked, and days present including late).
-  - **This Week's Attendance** uses Mon–Sun (Asia/Kolkata calendar dates) and the same per-day roster fetch as the daily register (class filter applied), so today's marks appear in the week bars after save or reload.
+  - **This Week's Attendance** uses Mon–Sun (Asia/Kolkata calendar dates) via one date-range attendance select scoped by academic year (class filter on the client). The daily register still uses the single-day roster path.
 
 ### `/admin/homework`
 - **Who:** Admin
@@ -812,6 +812,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 | 2026-11-19 | Onboarding | School exam types add Unit Test 1/2, Half-yearly, Annual. |
 | 2026-11-19 | College wording | Timetable/calendar nav, wizard terms, schedule Class View, student edit; wait for org type before school/college labels. |
 | 2026-11-19 | Settings | Academic structure student counts match Classes live enrollment. |
+| 2026-11-20 | Loading | Schedule batches refs+periods in one load; Classes parallelizes page/staff/rooms; Attendance week uses one year-scoped range query. |
 | 2026-11-20 | Timetable | Add Schedule room list uses school rooms master (names), not filtered-out reference stubs. |
 | 2026-11-19 | Timetable | Add Schedule always has Class; teacher labels drop trailing dash; empty Staff subjects hidden. |
 | 2026-11-19 | UI labels | Fees, period times, timetable, classes, and rooms hide raw numeric/UUID ids; show names only. |

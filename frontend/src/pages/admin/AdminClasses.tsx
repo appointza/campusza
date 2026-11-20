@@ -294,7 +294,11 @@ const AdminClasses = () => {
     const loadData = async () => {
       setLoading(true);
       try {
-        const page = await pageService.getAdminClassesPage();
+        const [page, staffRowsResult, roomsResult] = await Promise.all([
+          pageService.getAdminClassesPage(),
+          staffService.getAll().then((rows) => ({ ok: true as const, rows })).catch(() => ({ ok: false as const, rows: [] as Staff[] })),
+          schoolRoomApi.select(true).then((rooms) => ({ ok: true as const, rooms })).catch(() => ({ ok: false as const, rooms: [] })),
+        ]);
         const refs = mapReferenceValuesFromPage(
           Array.isArray(page.referencevalues) ? page.referencevalues : []
         ) as ReferenceValue[];
@@ -309,23 +313,17 @@ const AdminClasses = () => {
             };
           }
         );
-        try {
-          const staffRows = await staffService.getAll();
-          if (staffRows.length > 0) {
-            staffList = staffRows.map((s) => mapStaffOptionFromApi(s));
-          }
-        } catch {
-          /* keep page staff options */
+        if (staffRowsResult.ok && staffRowsResult.rows.length > 0) {
+          staffList = staffRowsResult.rows.map((s) => mapStaffOptionFromApi(s));
         }
 
         let loadedRooms: Array<{ id: string; name: string }> = [];
-        try {
-          const rooms = await schoolRoomApi.select(true);
-          loadedRooms = rooms
+        if (roomsResult.ok) {
+          loadedRooms = roomsResult.rooms
             .filter((r) => r.isActive !== false)
             .map((r) => ({ id: r.id, name: r.name }));
           setSchoolRooms(loadedRooms);
-        } catch {
+        } else {
           setSchoolRooms([]);
         }
 

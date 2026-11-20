@@ -87,6 +87,10 @@ function thisWeekDays(anchorYmd = localDateYmd()): { label: string; ymd: string 
   }));
 }
 
+function attendanceDayYmd(value: string | undefined): string {
+  return toDateInputValue(value || "") || String(value || "").slice(0, 10);
+}
+
 function isPresentLikeStatus(status: string | undefined): boolean {
   const s = (status || "").trim().toLowerCase();
   return (
@@ -217,10 +221,19 @@ const AdminAttendance = () => {
     const loadData = async () => {
       setLoading(true);
       try {
-        const [staff, refs, attendanceRefs] = await Promise.all([
+        const metaPromise = Promise.all([
           staffService.getAll(),
           referenceValueService.getByCategory(ReferenceValueCategory.DEPARTMENT),
           referenceValueService.getByCategory(ReferenceValueCategory.ATTENDANCE_STATUS),
+        ]);
+        const attendancePromise =
+          yearScopeReady && selectedYearId
+            ? attendanceService.getByTypeAndDate("staff", selectedDate, undefined, selectedYearId)
+            : Promise.resolve(null);
+
+        const [[staff, refs, attendanceRefs], attendance] = await Promise.all([
+          metaPromise,
+          attendancePromise,
         ]);
 
         const departmentMap = new Map(
@@ -236,32 +249,16 @@ const AdminAttendance = () => {
           departmentName: departmentMap.get(s.department) || s.department,
           status: s.status,
         })));
-      } catch (error) {
-        toast({
-          title: "Failed to load staff",
-          description: "Please try again.",
-          variant: "destructive",
-        });
-      }
 
-      if (!yearScopeReady || !selectedYearId) {
-        setAttendanceRecords([]);
-        setStaffIdsForYear(new Set());
-        setLoading(false);
-        return;
-      }
-
-      try {
-        const attendance = await attendanceService.getByTypeAndDate(
-          "staff",
-          selectedDate,
-          undefined,
-          selectedYearId,
-        );
-        setStaffIdsForYear(
-          new Set(attendance.map((row) => row.staffId).filter((id): id is string => Boolean(id))),
-        );
-        setAttendanceRecords(attendance.filter((row) => row.id && row.status && row.staffId));
+        if (!attendance) {
+          setAttendanceRecords([]);
+          setStaffIdsForYear(new Set());
+        } else {
+          setStaffIdsForYear(
+            new Set(attendance.map((row) => row.staffId).filter((id): id is string => Boolean(id))),
+          );
+          setAttendanceRecords(attendance.filter((row) => row.id && row.status && row.staffId));
+        }
       } catch (error) {
         setAttendanceRecords([]);
         setStaffIdsForYear(new Set());
@@ -285,28 +282,30 @@ const AdminAttendance = () => {
       return;
     }
     const days = thisWeekDays(selectedDate || localDateYmd());
-    const classId = selectedClass !== "all" ? selectedClass : undefined;
+    const classFilter = selectedClass !== "all" ? selectedClass : "";
     let cancelled = false;
     setWeekReady(false);
-    // Same single-day roster path as today's register so marked counts match after reload.
-    void Promise.all(
-      days.map((day) =>
-        attendanceService
-          .getByTypeAndDate("student", day.ymd, classId, selectedYearId)
-          .then((rows) => {
-            const marked = rows.filter((row) => Boolean(row.status) && Boolean(row.id || row.studentId));
-            // Prefer rows that were actually saved (have id); fall back to any statused roster row.
-            const saved = marked.filter((row) => Boolean(row.id));
-            const use = saved.length > 0 ? saved : marked;
-            if (use.length === 0) return { label: day.label, rate: null as number | null };
-            const present = use.filter((row) => isPresentLikeStatus(row.status)).length;
-            return { label: day.label, rate: Math.round((present / use.length) * 100) };
-          })
-          .catch(() => ({ label: day.label, rate: null as number | null })),
-      ),
-    )
-      .then((bars) => {
-        if (!cancelled) setWeekBars(bars);
+    // One range query (year-scoped on the server) instead of 7 roster round-trips over the tunnel.
+    void attendanceService
+      .getByTypeBetween("student", days[0].ymd, days[days.length - 1].ymd, selectedYearId)
+      .then((rows) => {
+        if (cancelled) return;
+        const scoped = classFilter
+          ? rows.filter((row) => String(row.classId || "") === classFilter)
+          : rows;
+        setWeekBars(
+          days.map((day) => {
+            const marked = scoped.filter(
+              (row) => attendanceDayYmd(row.date) === day.ymd && Boolean(row.status),
+            );
+            if (marked.length === 0) return { label: day.label, rate: null };
+            const present = marked.filter((row) => isPresentLikeStatus(row.status)).length;
+            return { label: day.label, rate: Math.round((present / marked.length) * 100) };
+          }),
+        );
+      })
+      .catch(() => {
+        if (!cancelled) setWeekBars(days.map((day) => ({ label: day.label, rate: null })));
       })
       .finally(() => {
         if (!cancelled) setWeekReady(true);
