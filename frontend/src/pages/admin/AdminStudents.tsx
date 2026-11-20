@@ -184,6 +184,8 @@ const AdminStudents = () => {
   const [totalCount, setTotalCount] = useState(0);
   const pageSize = 50;
   const [filterClassId, setFilterClassId] = useState<string>("all");
+  /** Page-local: empty academicyear when true (does not clear sidebar year). */
+  const [listAllYears, setListAllYears] = useState(false);
   const [loading, setLoading] = useState(true);
   const [savingStudent, setSavingStudent] = useState(false);
   const [classOptions, setClassOptions] = useState<Class[]>([]);
@@ -227,6 +229,7 @@ const AdminStudents = () => {
 
   const loadStudents = useCallback(async () => {
     if (!yearScopeReady) return;
+    if (!listAllYears && !selectedYearId) return;
     setLoading(true);
     try {
       const result = await pageService.getAdminStudentsPage({
@@ -234,6 +237,7 @@ const AdminStudents = () => {
         classid: filterClassId,
         page,
         pagesize: pageSize,
+        academicyear: listAllYears ? "" : selectedYearId,
       });
       setTotalCount(Number(result.totalcount ?? 0));
       setStudentsData(
@@ -264,7 +268,7 @@ const AdminStudents = () => {
     } finally {
       setLoading(false);
     }
-  }, [toast, yearScopeReady, appliedSearch, filterClassId, page]);
+  }, [toast, yearScopeReady, appliedSearch, filterClassId, page, selectedYearId, listAllYears]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -276,7 +280,7 @@ const AdminStudents = () => {
 
   useEffect(() => {
     setPage(1);
-  }, [filterClassId, selectedYearId]);
+  }, [filterClassId, selectedYearId, listAllYears]);
 
   useEffect(() => {
     loadStudents();
@@ -474,10 +478,30 @@ const AdminStudents = () => {
           <div>
             <h1 className="text-3xl font-display font-bold text-foreground">Students</h1>
             <p className="text-muted-foreground mt-1">
-              {selectedYearName
-                ? `Showing students for ${selectedYearName} — change year in the sidebar.`
-                : "Select an academic year in the sidebar."}
+              {listAllYears
+                ? "Showing current enrollments across all academic years."
+                : selectedYearName
+                  ? `Showing students for ${selectedYearName} — change year in the sidebar.`
+                  : "Select an academic year in the sidebar."}
             </p>
+            <div className="mt-2 flex items-center gap-2 text-sm">
+              <Button
+                type="button"
+                size="sm"
+                variant={listAllYears ? "outline" : "secondary"}
+                onClick={() => setListAllYears(false)}
+              >
+                This year
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={listAllYears ? "secondary" : "outline"}
+                onClick={() => setListAllYears(true)}
+              >
+                All years
+              </Button>
+            </div>
           </div>
           <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
             <DialogTrigger asChild>

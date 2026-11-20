@@ -29,15 +29,21 @@ import {
   PromotionClassSelectFooter,
   usePromotionTargetSetup,
 } from "@/components/promotion/PromotionSelectFooters";
+import {
+  PromotionConfirmDialog,
+  type PromotionConfirmDetails,
+} from "@/components/promotion/PromotionConfirmDialog";
+import { RecentPromotionsCard } from "@/components/promotion/RecentPromotionsCard";
 import { pageService, mapReferenceValuesFromPage } from "@/services/page.service";
 import { studentEnrollmentService } from "@/services/student-enrollment.service";
+import { studentFeeService } from "@/services/student-fee.service";
+import { examService } from "@/services/exam.service";
 import { staffService } from "@/services/staff.service";
 import type { Class } from "@/models/class.model";
 import type { PromotionOutcome } from "@/models/student-enrollment.model";
 import { getPromotionOutcomeLabel } from "@/models/student-enrollment.model";
 import {
   ReferenceValueCategory,
-  getReferenceValuesByCategory,
   resolveReferenceValueName,
   type ReferenceValue,
 } from "@/models/referencevalue.model";
@@ -146,6 +152,9 @@ const AdminStudentPromotion = () => {
     Record<string, { selected: boolean; outcome: PromotionOutcome; rollNumber: number }>
   >({});
   const [promoteSaving, setPromoteSaving] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [confirmDetails, setConfirmDetails] = useState<PromotionConfirmDetails | null>(null);
+  const [recentKey, setRecentKey] = useState(0);
 
   const [transferStudentId, setTransferStudentId] = useState("");
   const [transferForm, setTransferForm] = useState({
@@ -219,6 +228,11 @@ const AdminStudentPromotion = () => {
     }));
   }, [fromClass?.id, fromClass?.academicYear, referenceValues]);
 
+  useEffect(() => {
+    if (promoteForm.toAcademicYear) targetSetup.refreshTerms();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- refresh when target year changes only
+  }, [promoteForm.toAcademicYear]);
+
   const promoteCandidates = useMemo(() => {
     if (!promoteForm.fromClassId) return [];
     return students.filter(
@@ -264,7 +278,7 @@ const AdminStudentPromotion = () => {
     return classes.filter((c) => c.id !== transferSource.classId);
   }, [classes, transferSource]);
 
-  const handlePromote = async () => {
+  const requestPromoteConfirm = async () => {
     const selected = Object.entries(promoteSelections).filter(([, v]) => v.selected);
     if (selected.length === 0) {
       toast({ title: "No students selected", variant: "destructive" });
@@ -275,6 +289,62 @@ const AdminStudentPromotion = () => {
       toast({ title: "Missing fields", description: "Select source and target year/class.", variant: "destructive" });
       return;
     }
+    const fromLabel = `${fromClass?.name || "Class"} · ${promoteForm.fromAcademicYear}`;
+    const toLabel = `${toClass.name} · ${promoteForm.toAcademicYear}`;
+    let unpaidFeeCount = 0;
+    let unpublishedMarksCount = 0;
+    try {
+      const series = await examService.selectSeries().catch(() => []);
+      const unpublishedSeries = series.filter(
+        (s) => String(s.status || "").toLowerCase() !== "resultspublished"
+      );
+      await Promise.all(
+        selected.map(async ([id]) => {
+          const fees = await studentFeeService.select({ studentId: id }).catch(() => []);
+          if (
+            fees.some(
+              (f) =>
+                f.status === "unpaid" ||
+                f.status === "partial" ||
+                f.status === "overdue" ||
+                f.totalAmount - f.paidAmount > 0.009
+            )
+          ) {
+            unpaidFeeCount += 1;
+          }
+          if (unpublishedSeries.length > 0) {
+            const history = await examService.getStudentHistory(id).catch(() => []);
+            if (
+              history.some(
+                (h) =>
+                  !h.published &&
+                  (h.classid === promoteForm.fromClassId ||
+                    unpublishedSeries.some((s) => s.id === h.examseriesid))
+              )
+            ) {
+              unpublishedMarksCount += 1;
+            }
+          }
+        })
+      );
+    } catch {
+      // warnings are best-effort
+    }
+    setConfirmDetails({
+      count: selected.length,
+      fromLabel,
+      toLabel,
+      unpaidFeeCount,
+      unpublishedMarksCount,
+      modeLabel: "Confirm class promotion",
+    });
+    setConfirmOpen(true);
+  };
+
+  const handlePromote = async () => {
+    const selected = Object.entries(promoteSelections).filter(([, v]) => v.selected);
+    const toClass = classes.find((c) => c.id === promoteForm.toClassId);
+    if (!toClass || selected.length === 0) return;
     setPromoteSaving(true);
     try {
       const updated = await studentEnrollmentService.promoteStudents({
@@ -307,6 +377,8 @@ const AdminStudentPromotion = () => {
         title: "Promotion complete",
         description: `${updated.length} student(s) processed. History is on each student profile.`,
       });
+      setConfirmOpen(false);
+      setRecentKey((k) => k + 1);
       await loadData();
     } catch {
       toast({ title: "Promotion failed", description: "Please try again.", variant: "destructive" });
@@ -417,11 +489,21 @@ const AdminStudentPromotion = () => {
                   </div>
                   <div className="space-y-1.5 min-w-0">
                     <Label>From academic year</Label>
-                    <Input
-                      value={promoteForm.fromAcademicYear}
-                      onChange={(e) => setPromoteForm({ ...promoteForm, fromAcademicYear: e.target.value })}
-                      placeholder="e.g. 2026-2027"
-                    />
+                    <Select
+                      value={promoteForm.fromAcademicYear || undefined}
+                      onValueChange={(v) => setPromoteForm({ ...promoteForm, fromAcademicYear: v })}
+                    >
+                      <SelectTrigger className="w-full">
+                        <SelectValue placeholder="Select year" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {academicYearOptions.map((y) => (
+                          <SelectItem key={y.id} value={y.name}>
+                            {y.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
                   <div className="space-y-1.5 min-w-0">
                     <Label>To academic year</Label>
@@ -500,6 +582,7 @@ const AdminStudentPromotion = () => {
                           setClassDraft={targetSetup.setClassDraft}
                           saving={targetSetup.classSaving}
                           disabled={targetSetup.disabled}
+                          onOpen={targetSetup.refreshTerms}
                           onAdd={() => {
                             void (async () => {
                               const created = await targetSetup.addClassForYear(promoteForm.toAcademicYear);
@@ -632,7 +715,11 @@ const AdminStudentPromotion = () => {
                   </Table>
                 </div>
 
-                <Button variant="hero" onClick={handlePromote} disabled={promoteSaving || loading}>
+                <Button
+                  variant="hero"
+                  onClick={() => void requestPromoteConfirm()}
+                  disabled={promoteSaving || loading}
+                >
                   {promoteSaving ? "Saving…" : "Run promotion"}
                 </Button>
               </CardContent>
@@ -731,6 +818,16 @@ const AdminStudentPromotion = () => {
             </Card>
           </TabsContent>
         </Tabs>
+
+        <RecentPromotionsCard refreshKey={recentKey} />
+
+        <PromotionConfirmDialog
+          open={confirmOpen}
+          onOpenChange={setConfirmOpen}
+          details={confirmDetails}
+          confirming={promoteSaving}
+          onConfirm={() => void handlePromote()}
+        />
       </div>
     </DashboardLayout>
   );

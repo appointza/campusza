@@ -94,6 +94,11 @@ export function usePromotionTargetSetup({
     void loadTerms();
   }, [loadTerms]);
 
+  /** Call when the target year changes or the Add class footer opens so new terms appear. */
+  const refreshTerms = useCallback(() => {
+    void loadTerms();
+  }, [loadTerms]);
+
   const resolveYearRefId = useCallback(
     (yearNameOrId: string) => {
       const needle = yearNameOrId.trim();
@@ -221,6 +226,7 @@ export function usePromotionTargetSetup({
     addClassForYear,
     resolveYearRefId,
     termsForYear,
+    refreshTerms,
     academicYearsMatch: (stored: string, yearName: string) =>
       academicYearsMatch(stored, resolveYearRefId(yearName) || yearName, referenceValues),
   };
@@ -282,6 +288,7 @@ export function PromotionClassSelectFooter({
   saving,
   disabled,
   yearSelected,
+  onOpen,
 }: {
   gradeOptions: ReferenceValue[];
   sectionOptions: ReferenceValue[];
@@ -294,7 +301,13 @@ export function PromotionClassSelectFooter({
   saving: boolean;
   disabled?: boolean;
   yearSelected: boolean;
+  /** Refresh terms when the footer is shown (e.g. after creating a term elsewhere). */
+  onOpen?: () => void;
 }) {
+  useEffect(() => {
+    if (yearSelected) onOpen?.();
+  }, [yearSelected, onOpen]);
+
   if (!yearSelected) {
     return (
       <div className="border-t border-border px-3 py-2 text-xs text-muted-foreground">
@@ -306,11 +319,23 @@ export function PromotionClassSelectFooter({
   return (
     <div className="border-t border-border bg-muted/30 p-2 space-y-2" {...footerEventBlock}>
       <p className="text-[10px] uppercase tracking-wide text-muted-foreground px-0.5">Add class for this year</p>
+      {termsForYear.length === 0 ? (
+        <div className="rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-xs text-amber-900 space-y-1">
+          <p>No term for this year yet. Create a term first, then add the class.</p>
+          <a
+            href="/admin/settings?tab=references&ref=terms"
+            className="font-medium underline underline-offset-2"
+            onClick={(e) => e.stopPropagation()}
+          >
+            Open Academic terms
+          </a>
+        </div>
+      ) : null}
       <div className="grid grid-cols-2 gap-1.5">
         <Select
           value={classDraft.grade}
           onValueChange={(v) => setClassDraft((f) => ({ ...f, grade: v }))}
-          disabled={disabled || saving}
+          disabled={disabled || saving || termsForYear.length === 0}
         >
           <SelectTrigger className="h-8 text-xs">
             <SelectValue placeholder="Grade" />
@@ -326,7 +351,7 @@ export function PromotionClassSelectFooter({
         <Select
           value={classDraft.section}
           onValueChange={(v) => setClassDraft((f) => ({ ...f, section: v }))}
-          disabled={disabled || saving}
+          disabled={disabled || saving || termsForYear.length === 0}
         >
           <SelectTrigger className="h-8 text-xs">
             <SelectValue placeholder="Section" />
@@ -363,7 +388,9 @@ export function PromotionClassSelectFooter({
         size="sm"
         variant="secondary"
         className="w-full h-8"
-        disabled={disabled || saving || !classDraft.grade || !classDraft.section}
+        disabled={
+          disabled || saving || !classDraft.grade || !classDraft.section || termsForYear.length === 0
+        }
         onClick={onAdd}
       >
         <Plus className="w-3.5 h-3.5 mr-1" />

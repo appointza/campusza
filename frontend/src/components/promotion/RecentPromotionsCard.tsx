@@ -1,0 +1,144 @@
+import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import type { StudentPromotion } from "@/models/student-promotion.model";
+import { studentPromotionService } from "@/services/student-promotion.service";
+import { staffService } from "@/services/staff.service";
+import { formatShortDate } from "@/utils/date";
+import { promotionPlacementLabel } from "@/utils/student-history";
+import { History } from "lucide-react";
+
+type Group = {
+  key: string;
+  date: string;
+  fromLabel: string;
+  toLabel: string;
+  count: number;
+  studentIds: string[];
+};
+
+type Props = {
+  refreshKey?: number;
+};
+
+export function RecentPromotionsCard({ refreshKey = 0 }: Props) {
+  const [rows, setRows] = useState<StudentPromotion[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    void studentPromotionService
+      .selectPromotions({
+        organizationId: staffService.getOrganizationId(),
+        listAllYears: true,
+      })
+      .then((list) => {
+        if (!cancelled) setRows(list);
+      })
+      .catch(() => {
+        if (!cancelled) setRows([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [refreshKey]);
+
+  const groups = useMemo(() => {
+    const map = new Map<string, Group>();
+    for (const p of rows) {
+      const date = (p.promotionDate || "").slice(0, 10);
+      const fromLabel = promotionPlacementLabel(p.fromGrade, p.fromClassName);
+      const toLabel = promotionPlacementLabel(p.toGrade, p.toClassName);
+      const key = `${date}|${fromLabel}|${toLabel}|${p.academicYearFrom}|${p.academicYearTo}`;
+      const existing = map.get(key);
+      if (existing) {
+        existing.count += 1;
+        if (p.studentId) existing.studentIds.push(p.studentId);
+      } else {
+        map.set(key, {
+          key,
+          date,
+          fromLabel,
+          toLabel,
+          count: 1,
+          studentIds: p.studentId ? [p.studentId] : [],
+        });
+      }
+    }
+    return Array.from(map.values())
+      .sort((a, b) => b.date.localeCompare(a.date))
+      .slice(0, 8);
+  }, [rows]);
+
+  return (
+    <Card className="border-border/50 shadow-sm">
+      <CardHeader className="pb-2">
+        <CardTitle className="text-base flex items-center gap-2">
+          <History className="h-4 w-4" />
+          Recent promotions
+        </CardTitle>
+        <CardDescription>Latest batch and class moves recorded for this school</CardDescription>
+      </CardHeader>
+      <CardContent>
+        {loading ? (
+          <p className="text-sm text-muted-foreground py-4 text-center">Loading…</p>
+        ) : groups.length === 0 ? (
+          <p className="text-sm text-muted-foreground py-4 text-center">No promotions yet.</p>
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Date</TableHead>
+                <TableHead>Moved</TableHead>
+                <TableHead>Students</TableHead>
+                <TableHead />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {groups.map((g) => (
+                <TableRow key={g.key}>
+                  <TableCell className="text-sm whitespace-nowrap">
+                    {g.date ? formatShortDate(g.date) : "—"}
+                  </TableCell>
+                  <TableCell className="text-sm">
+                    {g.fromLabel} → {g.toLabel}
+                  </TableCell>
+                  <TableCell className="text-sm">{g.count}</TableCell>
+                  <TableCell className="text-right text-sm">
+                    {g.studentIds.length === 1 ? (
+                      <Link
+                        to={`/admin/students/${encodeURIComponent(g.studentIds[0])}/overview`}
+                        className="text-primary underline-offset-4 hover:underline"
+                      >
+                        View student
+                      </Link>
+                    ) : (
+                      <Link
+                        to="/admin/students"
+                        className="text-primary underline-offset-4 hover:underline"
+                      >
+                        View students
+                      </Link>
+                    )}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </CardContent>
+    </Card>
+  );
+}

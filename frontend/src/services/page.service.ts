@@ -135,13 +135,20 @@ class PageService {
         return response.data.item;
     }
 
-    getAdminStudentsPage(filters?: { search?: string; classid?: string; page?: number; pagesize?: number }) {
+    getAdminStudentsPage(filters?: {
+        search?: string;
+        classid?: string;
+        page?: number;
+        pagesize?: number;
+        academicyear?: string;
+    }) {
         return fetchPage<Record<string, unknown>>('GetAdminStudentsPage', {
             ...orgReq(),
             search: filters?.search ?? '',
             classid: filters?.classid ?? '',
             page: filters?.page ?? 1,
             pagesize: filters?.pagesize ?? 50,
+            academicyear: filters?.academicyear ?? '',
         });
     }
 

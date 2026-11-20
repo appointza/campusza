@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -33,6 +33,8 @@ import { useToast } from "@/hooks/use-toast";
 import { referenceValueService } from "@/services/reference-value.service";
 import { studentService } from "@/services/student.service";
 import { staffService } from "@/services/staff.service";
+import { termService } from "@/services/term.service";
+import { studentFeeService } from "@/services/student-fee.service";
 import {
   collegeErrorMessage,
   collegeService,
@@ -42,10 +44,16 @@ import {
   type CollegeCourse,
   type CollegeTeaching,
 } from "@/services/college.service";
+import {
+  PromotionConfirmDialog,
+  type PromotionConfirmDetails,
+} from "@/components/promotion/PromotionConfirmDialog";
+import { RecentPromotionsCard } from "@/components/promotion/RecentPromotionsCard";
 import { ReferenceValueCategory, getReferenceValuesByCategory, type ReferenceValue } from "@/models/referencevalue.model";
 import { toReferenceCode } from "@/models/onboarding.model";
 import type { Student } from "@/models/student.model";
 import type { Staff } from "@/models/staff.model";
+import type { Term } from "@/models/term.model";
 import { formatDateRange, formatShortDate } from "@/utils/date";
 
 type Screen = "courses" | "batches" | "progress";
@@ -478,6 +486,13 @@ function isLastSemester(row: BatchProgress, rows: BatchProgress[]) {
   return row.semesterno === last && last > 0;
 }
 
+function nextProgressRow(row: BatchProgress, rows: BatchProgress[]) {
+  return rows.find(
+    (item) =>
+      item.admissionbatchid === row.admissionbatchid && item.semesterno === row.semesterno + 1
+  );
+}
+
 function progressStatusLabel(row: BatchProgress, rows: BatchProgress[]) {
   if (isLastSemester(row, rows) && row.status === "completed") return "Complete";
   if (row.status === "completed") return "Completed";
@@ -492,22 +507,30 @@ function ProgressPanel({ toast }: { toast: ReturnType<typeof useToast>["toast"] 
   const [students, setStudents] = useState<Student[]>([]);
   const [staff, setStaff] = useState<Staff[]>([]);
   const [courses, setCourses] = useState<CollegeCourse[]>([]);
+  const [terms, setTerms] = useState<Term[]>([]);
   const [sectionName, setSectionName] = useState("B");
   const [studentId, setStudentId] = useState("");
   const [classId, setClassId] = useState("");
   const [staffId, setStaffId] = useState("");
   const [subjectId, setSubjectId] = useState("");
   const [teachClassId, setTeachClassId] = useState("");
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [confirmDetails, setConfirmDetails] = useState<PromotionConfirmDetails | null>(null);
+  const [pendingPromote, setPendingPromote] = useState<BatchProgress | null>(null);
+  const [promoting, setPromoting] = useState(false);
+  const [recentKey, setRecentKey] = useState(0);
 
   const load = useCallback(async () => {
-    const [progress, assignments, courseList] = await Promise.all([
+    const [progress, assignments, courseList, termList] = await Promise.all([
       collegeService.progress(),
       collegeService.teaching(),
       collegeService.courses(),
+      termService.getAll().catch(() => [] as Term[]),
     ]);
     setRows(progress);
     setTeaching(assignments);
     setCourses(courseList);
+    setTerms(termList.filter((t) => t.isActive !== false));
   }, []);
 
   useEffect(() => {
@@ -526,13 +549,74 @@ function ProgressPanel({ toast }: { toast: ReturnType<typeof useToast>["toast"] 
     return course?.semesters.find((semester) => semester.id === row.coursesemesterid)?.subjects ?? [];
   };
 
-  const promote = async (row: BatchProgress) => {
+  const nextTermMissing = (row: BatchProgress) => {
+    if (isLastSemester(row, rows)) return false;
+    const next = nextProgressRow(row, rows);
+    if (next?.academictermid) return false;
+    const currentStart = row.startdate ? new Date(row.startdate).getTime() : NaN;
+    if (!Number.isFinite(currentStart)) {
+      return terms.length === 0;
+    }
+    const following = terms.some((t) => {
+      const start = t.startDate ? new Date(t.startDate).getTime() : NaN;
+      return Number.isFinite(start) && start > currentStart;
+    });
+    return !following;
+  };
+
+  const requestPromote = async (row: BatchProgress) => {
+    if (nextTermMissing(row)) return;
+    const next = nextProgressRow(row, rows);
+    const fromLabel = `${row.coursecode} · ${row.batchname} · ${row.semestername}`;
+    const toLabel = isLastSemester(row, rows)
+      ? "Course complete"
+      : next
+        ? `${row.coursecode} · ${row.batchname} · ${next.semestername}`
+        : "Next semester";
+    let unpaidFeeCount = 0;
     try {
-      const result = await collegeService.promote(row.admissionbatchid, row.id);
+      // Sample org students currently in this batch's sections (best-effort warning).
+      const classIds = new Set(row.classes.map((c) => c.id));
+      const inBatch = students.filter((s) => s.classId && classIds.has(s.classId));
+      await Promise.all(
+        inBatch.slice(0, 40).map(async (s) => {
+          const fees = await studentFeeService.select({ studentId: s.id }).catch(() => []);
+          if (fees.some((f) => f.totalAmount - f.paidAmount > 0.009)) unpaidFeeCount += 1;
+        })
+      );
+      setConfirmDetails({
+        count: Math.max(inBatch.length, 1),
+        fromLabel,
+        toLabel,
+        unpaidFeeCount,
+        modeLabel: isLastSemester(row, rows) ? "Confirm complete course" : "Confirm semester promotion",
+      });
+    } catch {
+      setConfirmDetails({
+        count: Math.max(row.classes.length, 1),
+        fromLabel,
+        toLabel,
+        modeLabel: isLastSemester(row, rows) ? "Confirm complete course" : "Confirm semester promotion",
+      });
+    }
+    setPendingPromote(row);
+    setConfirmOpen(true);
+  };
+
+  const promote = async () => {
+    if (!pendingPromote) return;
+    setPromoting(true);
+    try {
+      const result = await collegeService.promote(pendingPromote.admissionbatchid, pendingPromote.id);
       toast({ title: "Promotion", description: result.message });
+      setConfirmOpen(false);
+      setPendingPromote(null);
+      setRecentKey((k) => k + 1);
       await load();
     } catch (error) {
       toast({ title: "Promotion", description: collegeErrorMessage(error, "Could not promote the batch."), variant: "destructive" });
+    } finally {
+      setPromoting(false);
     }
   };
 
@@ -619,12 +703,33 @@ function ProgressPanel({ toast }: { toast: ReturnType<typeof useToast>["toast"] 
                   <TableCell>{row.startdate && row.enddate ? formatDateRange(row.startdate, row.enddate) : "—"}</TableCell>
                   <TableCell>{progressStatusLabel(row, rows)}</TableCell>
                   <TableCell>{row.classes.map((cls) => cls.section).join(", ") || "—"}</TableCell>
-                  <TableCell className="space-x-2 text-right">
+                  <TableCell className="space-y-1 text-right">
                     {row.status === "active" && isLastSemester(row, rows) ? (
-                      <Button size="sm" onClick={() => promote(row)}>Complete</Button>
+                      <Button size="sm" onClick={() => void requestPromote(row)}>
+                        Complete
+                      </Button>
                     ) : null}
                     {row.status === "active" && !isLastSemester(row, rows) ? (
-                      <Button size="sm" onClick={() => promote(row)}>Promote</Button>
+                      nextTermMissing(row) ? (
+                        <div className="inline-flex flex-col items-end gap-1 max-w-[14rem]">
+                          <Button size="sm" disabled>
+                            Promote
+                          </Button>
+                          <p className="text-[11px] text-amber-800 text-right leading-snug">
+                            Add the next academic term before promoting.{" "}
+                            <Link
+                              to="/admin/settings?tab=references&ref=terms"
+                              className="underline underline-offset-2 font-medium"
+                            >
+                              Create term
+                            </Link>
+                          </p>
+                        </div>
+                      ) : (
+                        <Button size="sm" onClick={() => void requestPromote(row)}>
+                          Promote
+                        </Button>
+                      )
                     ) : null}
                   </TableCell>
                 </TableRow>
@@ -640,6 +745,15 @@ function ProgressPanel({ toast }: { toast: ReturnType<typeof useToast>["toast"] 
           </div>
         </CardContent>
       </Card>
+
+      <RecentPromotionsCard refreshKey={recentKey} />
+      <PromotionConfirmDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        details={confirmDetails}
+        confirming={promoting}
+        onConfirm={() => void promote()}
+      />
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card>
