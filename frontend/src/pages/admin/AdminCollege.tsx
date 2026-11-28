@@ -707,10 +707,10 @@ function ProgressPanel({ toast }: { toast: ReturnType<typeof useToast>["toast"] 
   const assign = async () => {
     try {
       await collegeService.saveTeaching({ staffid: staffId, coursesubjectid: subjectId, classid: teachClassId });
-      toast({ title: "Teacher", description: "Teaching assignment saved." });
+      toast({ title: "Faculty", description: "Teaching assignment saved." });
       await load();
     } catch (error) {
-      toast({ title: "Teacher", description: collegeErrorMessage(error, "Could not assign the teacher."), variant: "destructive" });
+      toast({ title: "Faculty", description: collegeErrorMessage(error, "Could not assign the faculty member."), variant: "destructive" });
     }
   };
 
@@ -728,7 +728,7 @@ function ProgressPanel({ toast }: { toast: ReturnType<typeof useToast>["toast"] 
         <CardHeader>
           <CardTitle>Semesters</CardTitle>
           <CardDescription>
-            Create two terms for each academic year under Settings → References → Academic terms. Semester 1 of a batch starts on the first term of its admission year. Promote moves the whole batch to the next semester and keeps the old class, attendance, and marks. The last semester says Complete.
+            Create two semesters for each academic year under Settings → References → Academic semesters. Semester 1 of a batch starts on the first term of its admission year. Promote moves the whole batch to the next semester and keeps the old section, attendance, and marks. The last semester says Complete.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -842,10 +842,10 @@ function ProgressPanel({ toast }: { toast: ReturnType<typeof useToast>["toast"] 
           </CardContent>
         </Card>
         <Card>
-          <CardHeader><CardTitle>Assign teacher</CardTitle></CardHeader>
+          <CardHeader><CardTitle>Assign faculty</CardTitle></CardHeader>
           <CardContent className="space-y-3">
             <Select value={staffId} onValueChange={setStaffId}>
-              <SelectTrigger><SelectValue placeholder="Teacher" /></SelectTrigger>
+              <SelectTrigger><SelectValue placeholder="Faculty" /></SelectTrigger>
               <SelectContent>
                 {staff.map((person) => (
                   <SelectItem key={person.id} value={person.id}>{person.fullName || `${person.firstName} ${person.lastName}`}</SelectItem>

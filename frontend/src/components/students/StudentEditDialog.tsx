@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   Dialog,
   DialogContent,
@@ -38,6 +39,7 @@ import { StudentEditAttendanceSection } from "@/components/students/StudentEditA
 import { StudentEditResultsSection } from "@/components/students/StudentEditResultsSection";
 import { isStudentEditTab, type StudentEditTab } from "@/components/students/student-edit-tabs";
 import { classDisplayName, readablePart, shortYear } from "@/utils/class-label";
+import { formatIndiaDob, parseIndiaDob } from "@/utils/date";
 import {
   ReferenceValueCategory,
   resolveReferenceValueName,
@@ -107,6 +109,7 @@ export function StudentEditDialog({
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [student, setStudent] = useState<Student | null>(null);
+  const [dobInput, setDobInput] = useState("");
   const [dirty, setDirty] = useState(false);
   const enrollmentRef = useRef(enrollment);
   enrollmentRef.current = enrollment;
@@ -173,6 +176,7 @@ export function StudentEditDialog({
           },
           address: data.address ?? { street: "", city: "", state: "", zipCode: "", country: "" },
         });
+        setDobInput(formatIndiaDob(data.dateOfBirth || ""));
         setExtendedState(data.extendedProfile ?? defaultExtendedProfile());
       })
       .catch(() => {
@@ -229,6 +233,14 @@ export function StudentEditDialog({
       });
       return;
     }
+    if (dobInput.trim()) {
+      const iso = parseIndiaDob(dobInput);
+      if (!iso) {
+        handleTabChange("basic");
+        toast({ title: "Invalid date of birth", description: "Use dd/mm/yyyy format (e.g. 15/08/2008).", variant: "destructive" });
+        return;
+      }
+    }
 
     setSaving(true);
     try {
@@ -236,6 +248,7 @@ export function StudentEditDialog({
         || `${student.firstName} ${student.lastName}`.trim();
       let payload: Student = {
         ...student,
+        dateOfBirth: dobInput.trim() ? parseIndiaDob(dobInput) : (student.dateOfBirth || ""),
         fullName: display,
         extendedProfile: extended,
         medicalConditions: [student.medicalConditions, extended.allergies ? `Allergies: ${extended.allergies}` : ""]
@@ -365,8 +378,23 @@ export function StudentEditDialog({
                     </Select>
                   </div>
                   <div>
-                    <Label>Date of Birth</Label>
-                    <Input type="date" value={student.dateOfBirth ?? ""} onChange={(e) => updateStudent({ dateOfBirth: e.target.value })} />
+                    <Label>Date of Birth (dd/mm/yyyy)</Label>
+                    <Input
+                      type="text"
+                      inputMode="numeric"
+                      placeholder="dd/mm/yyyy"
+                      value={dobInput}
+                      onChange={(e) => {
+                        setDobInput(e.target.value);
+                        setDirty(true);
+                        setSaved(false);
+                        const iso = parseIndiaDob(e.target.value);
+                        if (iso) {
+                          updateStudent({ dateOfBirth: iso });
+                        }
+                      }}
+                    />
+                    <p className="text-xs text-muted-foreground mt-1">Use dd/mm/yyyy (e.g. 15/08/2008)</p>
                   </div>
                   <div>
                     <Label>Blood Group</Label>
@@ -419,7 +447,15 @@ export function StudentEditDialog({
                 ) : null}
                 <p className="text-xs text-muted-foreground rounded-md border bg-muted/40 p-3">
                   {isCollege
-                    ? "Section placement is stored on the enrollment record (not duplicated on the student). Use Academic progress to advance semesters; history is kept per academic year."
+                    ? (
+                      <>
+                        Section placement is stored on the enrollment record (not duplicated on the student). Use{" "}
+                        <Link to="/admin/academic-progress" className="text-primary underline-offset-4 hover:underline">
+                          Next semester
+                        </Link>{" "}
+                        to advance semesters; history is kept per academic year.
+                      </>
+                    )
                     : `${termsMap.classNoun} placement is stored on the enrollment record (not duplicated on the student). Use Transfer to change ${termsMap.classSingularLower}; history is kept per academic year.`}
                 </p>
                 <div className="grid grid-cols-2 gap-3">

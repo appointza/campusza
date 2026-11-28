@@ -490,7 +490,7 @@ export function StudentEditOverviewSection({ studentId, enabled, isCollege = fal
                     <ClipboardCheck className="h-3.5 w-3.5" /> Attendance
                   </p>
                   {b.attendance.total === 0 ? (
-                    <p className="text-sm text-muted-foreground">No marks.</p>
+                    <p className="text-sm text-muted-foreground">No attendance yet</p>
                   ) : (
                     <p className="text-sm">
                       Present {b.attendance.present} · Absent {b.attendance.absent} · Late {b.attendance.late} ·{" "}

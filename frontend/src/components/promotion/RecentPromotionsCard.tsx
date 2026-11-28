@@ -12,8 +12,10 @@ import {
 import type { StudentPromotion } from "@/models/student-promotion.model";
 import { studentPromotionService } from "@/services/student-promotion.service";
 import { staffService } from "@/services/staff.service";
+import { referenceValueService } from "@/services/reference-value.service";
+import { ReferenceValueCategory, getReferenceValuesByCategory } from "@/models/referencevalue.model";
 import { formatShortDate } from "@/utils/date";
-import { promotionPlacementLabel } from "@/utils/student-history";
+import { academicYearLabel, promotionPlacementLabel, yearNameMap } from "@/utils/student-history";
 import { isCollegeInstitution } from "@/services/college.service";
 import { orgTerms, readStoredInstitutionType } from "@/utils/org-terminology";
 import { History } from "lucide-react";
@@ -23,6 +25,8 @@ type Group = {
   date: string;
   fromLabel: string;
   toLabel: string;
+  academicYearFrom?: string;
+  academicYearTo?: string;
   count: number;
   studentIds: string[];
 };
@@ -37,18 +41,23 @@ export function RecentPromotionsCard({ refreshKey = 0, isCollege }: Props) {
     isCollege !== undefined ? isCollege : isCollegeInstitution(readStoredInstitutionType());
   const termsMap = orgTerms(collegeMode);
   const [rows, setRows] = useState<StudentPromotion[]>([]);
+  const [yearNames, setYearNames] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    void studentPromotionService
-      .selectPromotions({
+    void Promise.all([
+      studentPromotionService.selectPromotions({
         organizationId: staffService.getOrganizationId(),
         listAllYears: true,
-      })
-      .then((list) => {
-        if (!cancelled) setRows(list);
+      }),
+      referenceValueService.getByCategory(ReferenceValueCategory.ACADEMIC_YEAR).catch(() => []),
+    ])
+      .then(([list, yearRefs]) => {
+        if (cancelled) return;
+        setRows(list);
+        setYearNames(yearNameMap(getReferenceValuesByCategory(yearRefs, ReferenceValueCategory.ACADEMIC_YEAR)));
       })
       .catch(() => {
         if (!cancelled) setRows([]);
@@ -67,7 +76,9 @@ export function RecentPromotionsCard({ refreshKey = 0, isCollege }: Props) {
       const date = (p.promotionDate || "").slice(0, 10);
       const fromLabel = promotionPlacementLabel(p.fromGrade, p.fromClassName);
       const toLabel = promotionPlacementLabel(p.toGrade, p.toClassName);
-      const key = `${date}|${fromLabel}|${toLabel}|${p.academicYearFrom}|${p.academicYearTo}`;
+      const academicYearFrom = academicYearLabel(p.academicYearFrom || "", yearNames);
+      const academicYearTo = academicYearLabel(p.academicYearTo || "", yearNames);
+      const key = `${date}|${fromLabel}|${toLabel}|${academicYearFrom}|${academicYearTo}`;
       const existing = map.get(key);
       if (existing) {
         existing.count += 1;
@@ -78,6 +89,8 @@ export function RecentPromotionsCard({ refreshKey = 0, isCollege }: Props) {
           date,
           fromLabel,
           toLabel,
+          academicYearFrom,
+          academicYearTo,
           count: 1,
           studentIds: p.studentId ? [p.studentId] : [],
         });
@@ -86,7 +99,7 @@ export function RecentPromotionsCard({ refreshKey = 0, isCollege }: Props) {
     return Array.from(map.values())
       .sort((a, b) => b.date.localeCompare(a.date))
       .slice(0, 8);
-  }, [rows]);
+  }, [rows, yearNames]);
 
   return (
     <Card className="border-border/50 shadow-sm">
@@ -111,6 +124,7 @@ export function RecentPromotionsCard({ refreshKey = 0, isCollege }: Props) {
             <TableHeader>
               <TableRow>
                 <TableHead>Date</TableHead>
+                <TableHead>Academic year</TableHead>
                 <TableHead>Moved</TableHead>
                 <TableHead>Students</TableHead>
                 <TableHead />
@@ -121,6 +135,11 @@ export function RecentPromotionsCard({ refreshKey = 0, isCollege }: Props) {
                 <TableRow key={g.key}>
                   <TableCell className="text-sm whitespace-nowrap">
                     {g.date ? formatShortDate(g.date) : "—"}
+                  </TableCell>
+                  <TableCell className="text-sm whitespace-nowrap">
+                    {g.academicYearFrom && g.academicYearTo
+                      ? `${g.academicYearFrom} → ${g.academicYearTo}`
+                      : g.academicYearTo || g.academicYearFrom || "—"}
                   </TableCell>
                   <TableCell className="text-sm">
                     {g.fromLabel} → {g.toLabel}

@@ -203,13 +203,14 @@ export function StudentFeesWorkspace() {
           <h2 className="text-2xl font-display font-bold">Student fees</h2>
           <p className="text-sm text-muted-foreground">
             Ledger for <strong className="font-medium text-foreground">{selectedYearName || "—"}</strong> (sidebar).
-            Use <strong className="font-medium">Create fees</strong> to add records.
+            Use <strong className="font-medium">Add fee</strong> to assign fees to a whole {termsMap.classSingularLower} or create a one-off student fee.
+            Reusable fee templates live in the Fee plan card below.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button type="button" size="sm" onClick={() => setCreateDialogOpen(true)}>
             <Plus className="h-4 w-4 mr-1" />
-            Create fees
+            Add fee
           </Button>
           <Button type="button" variant="outline" size="sm" onClick={() => void loadFees()} disabled={loading}>
             <RefreshCw className={`h-4 w-4 mr-1 ${loading ? "animate-spin" : ""}`} />
@@ -325,6 +326,7 @@ export function StudentFeesWorkspace() {
                 <TableHead>Title</TableHead>
                 <TableHead>Amount</TableHead>
                 <TableHead>Paid</TableHead>
+                <TableHead>Balance</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Due</TableHead>
                 <TableHead />
@@ -333,7 +335,7 @@ export function StudentFeesWorkspace() {
             <TableBody>
               {loading ? (
                 <TableRow>
-                  <TableCell colSpan={9} className="py-6">
+                  <TableCell colSpan={10} className="py-6">
                     <div className="space-y-2">
                       <div className="h-8 animate-pulse rounded bg-muted" />
                       <div className="h-8 animate-pulse rounded bg-muted" />
@@ -343,7 +345,7 @@ export function StudentFeesWorkspace() {
                 </TableRow>
               ) : filtered.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={9} className="text-center py-10 text-muted-foreground text-sm">
+                  <TableCell colSpan={10} className="text-center py-10 text-muted-foreground text-sm">
                     No fee records for these filters.
                   </TableCell>
                 </TableRow>
@@ -361,6 +363,9 @@ export function StudentFeesWorkspace() {
                       {row.currency} {row.totalAmount.toFixed(2)}
                     </TableCell>
                     <TableCell className="text-sm">{row.paidAmount.toFixed(2)}</TableCell>
+                    <TableCell className="text-sm whitespace-nowrap">
+                      {row.currency} {Math.max(0, row.totalAmount - row.paidAmount).toFixed(2)}
+                    </TableCell>
                     <TableCell>
                       <Badge variant="outline" className="capitalize text-xs">
                         {getFeeStatusLabel(row.status)}

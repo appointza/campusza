@@ -28,8 +28,10 @@ import {
   resolveReferenceValueName,
   type ReferenceValue,
 } from "@/models/referencevalue.model";
+import { useOrgType } from "@/hooks/use-org-type";
+import { getStaffRoleLabel } from "@/models/staff.model";
 
-const ROLE_OPTIONS: { value: StaffRole; label: string }[] = [
+const BASE_ROLE_OPTIONS: { value: StaffRole; label: string }[] = [
   { value: "teacher", label: "Teacher" },
   { value: "administrator", label: "Administrator" },
   { value: "counselor", label: "Counselor" },
@@ -37,6 +39,12 @@ const ROLE_OPTIONS: { value: StaffRole; label: string }[] = [
   { value: "librarian", label: "Librarian" },
   { value: "nurse", label: "Nurse" },
   { value: "other", label: "Other" },
+];
+
+const COLLEGE_EXTRA_ROLES: { value: string; label: string }[] = [
+  { value: "faculty", label: "Faculty" },
+  { value: "hod", label: "HOD" },
+  { value: "section_advisor", label: "Section advisor" },
 ];
 
 const STATUS_OPTIONS: { value: StaffStatus; label: string }[] = [
@@ -68,8 +76,8 @@ const emptyForm = (): StaffFormValues => ({
   subjects: [],
 });
 
-function asRole(value: string | undefined): StaffRole {
-  return ROLE_OPTIONS.some((option) => option.value === value) ? (value as StaffRole) : "teacher";
+function asRole(value: string | undefined, roleOptions: { value: string }[]): StaffRole {
+  return roleOptions.some((option) => option.value === value) ? (value as StaffRole) : "teacher";
 }
 
 function asStatus(value: string | undefined): StaffStatus {
@@ -90,6 +98,7 @@ const AdminStaffForm = ({ mode }: { mode: "create" | "edit" }) => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { isCollege, terms } = useOrgType();
   const [referenceValues, setReferenceValues] = useState<ReferenceValue[]>([]);
   const [existing, setExisting] = useState<Staff | null>(null);
   const [form, setForm] = useState<StaffFormValues>(emptyForm);
@@ -106,6 +115,35 @@ const AdminStaffForm = ({ mode }: { mode: "create" | "edit" }) => {
     () => getReferenceValuesByCategory(referenceValues, ReferenceValueCategory.SUBJECT),
     [referenceValues]
   );
+  const roleOptions = useMemo(() => {
+    const college = Boolean(isCollege);
+    const fromRefs = getReferenceValuesByCategory(referenceValues, ReferenceValueCategory.STAFF_ROLE)
+      .map((r) => {
+        let value = (r.code || r.name || "").trim().toLowerCase().replace(/[\s-]+/g, "_") || r.id;
+        if (college && value === "teacher") {
+          value = "faculty";
+        }
+        return {
+          value,
+          label: getStaffRoleLabel(r.name || r.code, college),
+        };
+      })
+      .filter((r) => r.value);
+    const base = college
+      ? [
+          ...COLLEGE_EXTRA_ROLES,
+          ...BASE_ROLE_OPTIONS.filter((o) => o.value !== "teacher"),
+          ...(existing?.role === "teacher" ? [{ value: "teacher" as StaffRole, label: "Faculty (legacy)" }] : []),
+        ]
+      : BASE_ROLE_OPTIONS;
+    const merged: { value: string; label: string }[] = [];
+    for (const opt of [...base, ...fromRefs]) {
+      if (!merged.some((m) => m.value === opt.value)) {
+        merged.push(opt);
+      }
+    }
+    return merged.length > 0 ? merged : base;
+  }, [referenceValues, isCollege, existing?.role]);
 
   useEffect(() => {
     let cancelled = false;
@@ -120,7 +158,15 @@ const AdminStaffForm = ({ mode }: { mode: "create" | "edit" }) => {
         if (cancelled) return;
         setReferenceValues(refs);
 
-        if (mode !== "edit") return;
+        if (mode !== "edit") {
+          if (isCollege) {
+            setForm((prev) => ({
+              ...prev,
+              role: prev.role === "teacher" ? ("faculty" as StaffRole) : prev.role,
+            }));
+          }
+          return;
+        }
         if (!id) {
           setMissing(true);
           return;
@@ -137,7 +183,13 @@ const AdminStaffForm = ({ mode }: { mode: "create" | "edit" }) => {
           lastName: staff.lastName || "",
           email: staff.email || "",
           phone: staff.phone || "",
-          role: asRole(staff.role),
+          role: asRole(staff.role, [
+            ...BASE_ROLE_OPTIONS,
+            ...COLLEGE_EXTRA_ROLES,
+            ...getReferenceValuesByCategory(refs, ReferenceValueCategory.STAFF_ROLE).map((r) => ({
+              value: (r.code || r.name || "").trim().toLowerCase().replace(/[\s-]+/g, "_") || r.id,
+            })),
+          ]),
           department: resolveReferenceValueId(refs, ReferenceValueCategory.DEPARTMENT, staff.department),
           status: asStatus(staff.status),
           subjects: normalizeReferenceValueIds(
@@ -214,10 +266,10 @@ const AdminStaffForm = ({ mode }: { mode: "create" | "edit" }) => {
         });
       }
       goBack();
-    } catch {
+    } catch (error: unknown) {
       toast({
         title: mode === "create" ? "Add failed" : "Update failed",
-        description: "Please try again.",
+        description: describeApiError(error, "Please check the entered information and try again."),
         variant: "destructive",
       });
     } finally {
@@ -225,21 +277,22 @@ const AdminStaffForm = ({ mode }: { mode: "create" | "edit" }) => {
     }
   };
 
-  const title = mode === "create" ? "Add Staff" : "Edit Staff";
+  const noun = isCollege ? "Faculty" : "Staff";
+  const title = mode === "create" ? `Add ${noun}` : `Edit ${noun}`;
 
   return (
     <DashboardLayout role="admin" userName="Admin User">
       <div className="space-y-6 max-w-3xl">
         <div className="flex items-start gap-3">
-          <Button variant="outline" size="icon" onClick={goBack} title="Back to staff">
+          <Button variant="outline" size="icon" onClick={goBack} title={`Back to ${noun.toLowerCase()}`}>
             <ArrowLeft className="w-4 h-4" />
           </Button>
           <div>
             <h1 className="text-3xl font-display font-bold text-foreground">{title}</h1>
             <p className="text-muted-foreground mt-1">
               {mode === "create"
-                ? "Enter the staff member details to add them to the system."
-                : "Update the staff member's information."}
+                ? `Enter the ${noun.toLowerCase()} member details to add them to the system.`
+                : `Update the ${noun.toLowerCase()} member's information.`}
             </p>
           </div>
         </div>
@@ -284,7 +337,7 @@ const AdminStaffForm = ({ mode }: { mode: "create" | "edit" }) => {
                   <Input
                     id="staff-email"
                     type="email"
-                    placeholder="sarah.j@school.com"
+                    placeholder={terms.staffEmailPlaceholder}
                     value={form.email}
                     onChange={(e) => setForm({ ...form, email: e.target.value })}
                   />
@@ -306,7 +359,7 @@ const AdminStaffForm = ({ mode }: { mode: "create" | "edit" }) => {
                         <SelectValue placeholder="Select role" />
                       </SelectTrigger>
                       <SelectContent>
-                        {ROLE_OPTIONS.map((option) => (
+                        {roleOptions.map((option) => (
                           <SelectItem key={option.value} value={option.value}>
                             {option.label}
                           </SelectItem>
@@ -425,7 +478,9 @@ const AdminStaffForm = ({ mode }: { mode: "create" | "edit" }) => {
                 )}
               </div>
               <p className="text-sm text-muted-foreground">
-                Invite to app emails this teacher a link to choose a password. If email is turned off, you will see the error and nothing is sent.
+                {isCollege
+                  ? "Invite to app emails this faculty member a link to choose a password. If email is turned off, you will see the error and nothing is sent."
+                  : "Invite to app emails this teacher a link to choose a password. If email is turned off, you will see the error and nothing is sent."}
               </p>
               <div className="flex justify-end gap-2 mt-6">
                 <Button variant="outline" onClick={goBack} disabled={saving}>
@@ -443,7 +498,7 @@ const AdminStaffForm = ({ mode }: { mode: "create" | "edit" }) => {
                   </Button>
                 )}
                 <Button variant="hero" onClick={() => void handleSave(false)} disabled={saving}>
-                  {saving ? "Saving..." : mode === "create" ? "Add Staff" : "Save Changes"}
+                  {saving ? "Saving..." : mode === "create" ? `Add ${noun}` : "Save Changes"}
                 </Button>
               </div>
             </CardContent>

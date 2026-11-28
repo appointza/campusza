@@ -66,6 +66,7 @@ import { Label } from "@/components/ui/label";
 import { studentEditPath } from "@/components/students/student-edit-tabs";
 import { useAdminAcademicYear } from "@/contexts/AdminAcademicYearContext";
 import { describeApiError } from "@/utils/api-error";
+import { parseIndiaDob } from "@/utils/date";
 import { cn } from "@/lib/utils";
 import {
   Select,
@@ -366,6 +367,16 @@ const AdminStudents = () => {
       return;
     }
 
+    const dobIso = parseIndiaDob(addFormData.dateOfBirth);
+    if (!dobIso) {
+      toast({
+        title: "Check the date of birth",
+        description: "Use dd/mm/yyyy, for example 12/04/2010.",
+        variant: "destructive",
+      });
+      return;
+    }
+
     const selectedClass = classOptions.find((cls) => cls.id === addFormData.classId);
     if (
       selectedClass &&
@@ -391,6 +402,7 @@ const AdminStudents = () => {
 
     const payload: Partial<Student> = {
       ...addFormData,
+      dateOfBirth: dobIso,
       fullName: `${addFormData.firstName} ${addFormData.lastName}`.trim(),
       className: selectedClass?.name || "",
       grade: selectedClass?.grade || "",
@@ -596,14 +608,17 @@ const AdminStudents = () => {
                     <p className="text-xs text-muted-foreground">This number is used to sign in. The parent phone is only for calls.</p>
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="dob">Date of birth *</Label>
+                    <Label htmlFor="dob">Date of birth (dd/mm/yyyy) *</Label>
                     <Input
                       id="dob"
-                      type="date"
-                      className={cn(addAttempted && !addFormData.dateOfBirth && "border-destructive")}
+                      type="text"
+                      inputMode="numeric"
+                      placeholder="dd/mm/yyyy"
+                      className={cn(addAttempted && (!addFormData.dateOfBirth || !parseIndiaDob(addFormData.dateOfBirth)) && "border-destructive")}
                       value={addFormData.dateOfBirth || ""}
                       onChange={(e) => setAddFormData({ ...addFormData, dateOfBirth: e.target.value })}
                     />
+                    <p className="text-xs text-muted-foreground mt-1">Use dd/mm/yyyy (e.g. 15/08/2008)</p>
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-4">

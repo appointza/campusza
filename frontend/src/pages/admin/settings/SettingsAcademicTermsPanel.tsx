@@ -36,6 +36,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
+import { useOrgType } from "@/hooks/use-org-type";
 import { termService } from "@/services/term.service";
 import { formatDateRange, toDateInputValue } from "@/utils/date";
 import type { Term } from "@/models/term.model";
@@ -48,6 +49,29 @@ import {
 } from "@/models/referencevalue.model";
 import { Edit, Plus, Search, Trash2 } from "lucide-react";
 
+function resolveTermDisplayStatus(term: Term, allTerms: Term[]): string {
+  if (term.status !== "active") return term.status;
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const activeTerms = allTerms.filter((t) => t.status === "active");
+  if (activeTerms.length <= 1) {
+    if (term.endDate && term.endDate < todayStr) return "completed";
+    return "active";
+  }
+  const currentSpan = activeTerms.find(
+    (t) => (!t.startDate || t.startDate <= todayStr) && (!t.endDate || t.endDate >= todayStr)
+  );
+  if (currentSpan) {
+    return currentSpan.id === term.id ? "active" : term.endDate && term.endDate < todayStr ? "completed" : "upcoming";
+  }
+  const pastOrPresent = activeTerms
+    .filter((t) => !t.startDate || t.startDate <= todayStr)
+    .sort((a, b) => (b.startDate || "").localeCompare(a.startDate || ""));
+  if (pastOrPresent.length > 0) {
+    return pastOrPresent[0].id === term.id ? "active" : "completed";
+  }
+  return term.id === activeTerms[0].id ? "active" : "upcoming";
+}
+
 const statusOptions: Term["status"][] = ["active", "completed", "upcoming", "cancelled"];
 
 type Props = {
@@ -57,6 +81,9 @@ type Props = {
 
 export function SettingsAcademicTermsPanel({ referenceValues, onCountChange }: Props) {
   const { toast } = useToast();
+  const { isCollege } = useOrgType();
+  const termNoun = isCollege ? "semester" : "term";
+  const termNounTitle = isCollege ? "Semester" : "Term";
   const [terms, setTerms] = useState<Term[]>([]);
   const [initialLoading, setInitialLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -172,15 +199,22 @@ export function SettingsAcademicTermsPanel({ referenceValues, onCountChange }: P
         status: formData.status || "active",
         academicYear: resolvedAcademicYear,
       });
-      setTerms((prev) => {
-        const exists = prev.some((t) => t.id === saved.id);
-        return exists ? prev.map((t) => (t.id === saved.id ? saved : t)) : [saved, ...prev];
-      });
+      if ((formData.status || "active") === "active") {
+        const others = terms.filter(
+          (t) => t.id !== saved.id && String(t.status).toLowerCase() === "active"
+        );
+        for (const other of others) {
+          await termService.save({
+            ...other,
+            status: "completed",
+          });
+        }
+      }
       setDialogOpen(false);
       setSelectedTerm(null);
       resetForm();
       await load({ silent: true });
-      toast({ title: "Term saved", description: saved.name });
+      toast({ title: `${termNounTitle} saved`, description: saved.name });
     } catch {
       toast({ title: "Save failed", description: "Please try again.", variant: "destructive" });
     } finally {
@@ -212,7 +246,7 @@ export function SettingsAcademicTermsPanel({ referenceValues, onCountChange }: P
           id="settings-term-name"
           value={formData.name || ""}
           onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-          placeholder="Term 1"
+          placeholder={isCollege ? "Semester 1" : "Term 1"}
         />
       </div>
       <div className="grid grid-cols-2 gap-4">
@@ -296,7 +330,7 @@ export function SettingsAcademicTermsPanel({ referenceValues, onCountChange }: P
         <div className="relative min-w-0 flex-1">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            placeholder="Search terms..."
+            placeholder={isCollege ? "Search semesters..." : "Search terms..."}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="pl-10"
@@ -304,7 +338,7 @@ export function SettingsAcademicTermsPanel({ referenceValues, onCountChange }: P
         </div>
         <Button variant="hero" size="sm" className="shrink-0" onClick={openAdd}>
           <Plus className="mr-2 h-4 w-4" />
-          Add term
+          Add {termNoun}
         </Button>
       </div>
 
@@ -337,7 +371,7 @@ export function SettingsAcademicTermsPanel({ referenceValues, onCountChange }: P
                     <TableCell>
                       {formatDateRange(term.startDate, term.endDate)}
                     </TableCell>
-                    <TableCell className="capitalize">{term.status}</TableCell>
+                    <TableCell className="capitalize">{resolveTermDisplayStatus(term, terms)}</TableCell>
                     <TableCell className="space-x-1 text-right">
                       <Button variant="ghost" size="sm" onClick={() => openEdit(term)}>
                         <Edit className="h-4 w-4" />
@@ -364,9 +398,11 @@ export function SettingsAcademicTermsPanel({ referenceValues, onCountChange }: P
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="sm:max-w-[500px]">
           <DialogHeader>
-            <DialogTitle>{formData.id ? "Edit term" : "Add term"}</DialogTitle>
+            <DialogTitle>{formData.id ? `Edit ${termNoun}` : `Add ${termNoun}`}</DialogTitle>
             <DialogDescription>
-              One academic year can have Term 1, Term 2, and Term 3. Use the same year for each, with dates that do not overlap.
+              {isCollege
+                ? "One academic year can have Semester 1 and Semester 2. Use the same year for each, with dates that do not overlap. Saving an Active semester demotes other Active ones."
+                : "One academic year can have Term 1, Term 2, and Term 3. Use the same year for each, with dates that do not overlap. Saving an Active term demotes other Active ones."}
             </DialogDescription>
           </DialogHeader>
           {termFormFields}
@@ -375,7 +411,7 @@ export function SettingsAcademicTermsPanel({ referenceValues, onCountChange }: P
               Cancel
             </Button>
             <Button variant="hero" onClick={() => void handleSave()} disabled={saving}>
-              {saving ? "Saving…" : "Save term"}
+              {saving ? "Saving…" : `Save ${termNoun}`}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -12,6 +12,45 @@ namespace Campusza.Services.Campusza
         RequestState requeststate;
         CustomCryptography cryptography;
         AuthenticationService authenticationService;
+        private static bool _staffRoleConstraintChecked = false;
+        private static readonly SemaphoreSlim _constraintLock = new(1, 1);
+
+        private static async Task EnsureStaffRoleConstraintDroppedAsync(IDb db)
+        {
+            if (_staffRoleConstraintChecked) return;
+            await _constraintLock.WaitAsync();
+            try
+            {
+                if (_staffRoleConstraintChecked) return;
+                // Check pg_constraint first so we never issue DDL inside a write transaction
+                // or take an ACCESS EXCLUSIVE lock when the constraint is already gone.
+                var checkCmd = db.GetCommand(@"
+                    SELECT 1 FROM pg_constraint
+                    WHERE conrelid = 'staff'::regclass
+                      AND conname = 'staff_role_check'
+                    LIMIT 1;");
+                var hasConstraint = false;
+                using (var reader = await db.Execute(checkCmd))
+                {
+                    hasConstraint = await reader.ReadAsync();
+                }
+                if (hasConstraint)
+                {
+                    var dropCmd = db.GetCommand("ALTER TABLE staff DROP CONSTRAINT IF EXISTS staff_role_check;");
+                    await db.ExecuteNonQuery(dropCmd);
+                }
+                _staffRoleConstraintChecked = true;
+            }
+            catch
+            {
+                // Ignore if pg_constraint lookup or ALTER lacks permission
+                _staffRoleConstraintChecked = true;
+            }
+            finally
+            {
+                _constraintLock.Release();
+            }
+        }
 
         public StaffService(
             IDbProvider dbprovider,
@@ -181,6 +220,7 @@ namespace Campusza.Services.Campusza
             using (IDb db = await dbprovider.GetDb())
             {
                 await db.Connect();
+                await EnsureStaffRoleConstraintDroppedAsync(db);
                 await db.BeginTransaction();
                 try
                 {
@@ -223,9 +263,27 @@ namespace Campusza.Services.Campusza
             if (string.IsNullOrWhiteSpace(staff.organizationid))
                 throw new AppException(AppException.ErrorCodes.BadRequest, "Organization ID is required.");
 
+            if (string.IsNullOrWhiteSpace(staff.firstname) || string.IsNullOrWhiteSpace(staff.lastname))
+                throw new AppException(AppException.ErrorCodes.BadRequest, "First name and last name are required.");
+            if (string.IsNullOrWhiteSpace(staff.email))
+                throw new AppException(AppException.ErrorCodes.BadRequest, "Email is required.");
+            if (string.IsNullOrWhiteSpace(staff.role))
+                throw new AppException(AppException.ErrorCodes.BadRequest, "Role is required.");
+            if (string.IsNullOrWhiteSpace(staff.department))
+                throw new AppException(AppException.ErrorCodes.BadRequest, "Department is required.");
+
+            var trimmedEmail = staff.email.Trim();
+            var dupCmd = db.GetCommand("SELECT 1 FROM staff WHERE lower(email) = lower(@email) LIMIT 1");
+            db.AddParameter(dupCmd, "email", DbTypes.Types.String).Value = trimmedEmail;
+            using (var dupReader = await db.Execute(dupCmd))
+            {
+                if (await dupReader.ReadAsync())
+                    throw new AppException(AppException.ErrorCodes.BadRequest, "A staff member with this email already exists.");
+            }
+
             DateTime now = DateTime.UtcNow;
-            staff.staffid = string.IsNullOrWhiteSpace(staff.staffid) ? Guid.NewGuid().ToString() : staff.staffid;
             staff.staffid = string.IsNullOrWhiteSpace(staff.staffid) ? GenerateStaffId() : staff.staffid;
+            staff.email = trimmedEmail;
             staff.fullname = string.IsNullOrWhiteSpace(staff.fullname)
                 ? $"{staff.firstname} {staff.lastname}".Trim()
                 : staff.fullname;
@@ -264,7 +322,8 @@ namespace Campusza.Services.Campusza
 
             db.AddParameter(command, "department", DbTypes.Types.String).Value = staff.department ?? "";
             db.AddParameter(command, "role", DbTypes.Types.String).Value = staff.role ?? "";
-            db.AddParameter(command, "subjects", DbTypes.Types.Json).Value = staff.subjects_json ?? "[]";
+            db.AddParameter(command, "subjects", DbTypes.Types.Json).Value =
+                string.IsNullOrWhiteSpace(staff.subjects_json) ? "[]" : staff.subjects_json;
             db.AddParameter(command, "qualification", DbTypes.Types.String).Value = staff.qualification ?? "";
             db.AddParameter(command, "experience", DbTypes.Types.Integer).Value = staff.experience;
             db.AddParameter(command, "joining_date", DbTypes.Types.DateTime).Value = staff.joiningdate;
@@ -296,6 +355,7 @@ namespace Campusza.Services.Campusza
             using (IDb db = await dbprovider.GetDb())
             {
                 await db.Connect();
+                await EnsureStaffRoleConstraintDroppedAsync(db);
                 await db.BeginTransaction();
                 try
                 {
@@ -344,6 +404,15 @@ namespace Campusza.Services.Campusza
             if (string.IsNullOrWhiteSpace(staff.organizationid))
                 throw new AppException(AppException.ErrorCodes.BadRequest, "Organization ID is required.");
 
+            if (string.IsNullOrWhiteSpace(staff.firstname) || string.IsNullOrWhiteSpace(staff.lastname))
+                throw new AppException(AppException.ErrorCodes.BadRequest, "First name and last name are required.");
+            if (string.IsNullOrWhiteSpace(staff.email))
+                throw new AppException(AppException.ErrorCodes.BadRequest, "Email is required.");
+            if (string.IsNullOrWhiteSpace(staff.role))
+                throw new AppException(AppException.ErrorCodes.BadRequest, "Role is required.");
+            if (string.IsNullOrWhiteSpace(staff.department))
+                throw new AppException(AppException.ErrorCodes.BadRequest, "Department is required.");
+
             staff.updatedat = DateTime.UtcNow;
             staff.updatedby = ResolveActor();
 
@@ -369,7 +438,8 @@ namespace Campusza.Services.Campusza
 
             db.AddParameter(command, "department", DbTypes.Types.String).Value = staff.department ?? "";
             db.AddParameter(command, "role", DbTypes.Types.String).Value = staff.role ?? "";
-            db.AddParameter(command, "subjects", DbTypes.Types.Json).Value = staff.subjects_json ?? "[]";
+            db.AddParameter(command, "subjects", DbTypes.Types.Json).Value =
+                string.IsNullOrWhiteSpace(staff.subjects_json) ? "[]" : staff.subjects_json;
             db.AddParameter(command, "qualification", DbTypes.Types.String).Value = staff.qualification ?? "";
             db.AddParameter(command, "experience", DbTypes.Types.Integer).Value = staff.experience;
             db.AddParameter(command, "joining_date", DbTypes.Types.DateTime).Value = staff.joiningdate;

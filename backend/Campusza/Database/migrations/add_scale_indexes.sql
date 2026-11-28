@@ -14,6 +14,10 @@ CREATE INDEX IF NOT EXISTS idx_enrollments_org_current
     ON student_enrollments (organization_id, is_current, academic_year)
     WHERE is_active = true;
 
+CREATE INDEX IF NOT EXISTS idx_enrollments_org_class
+    ON student_enrollments (organization_id, class_id)
+    WHERE is_active = true;
+
 CREATE TABLE IF NOT EXISTS student_attendance_totals (
     organization_id VARCHAR(255) NOT NULL,
     student_id VARCHAR(255) NOT NULL,

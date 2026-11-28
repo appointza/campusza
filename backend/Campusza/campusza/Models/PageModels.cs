@@ -297,6 +297,7 @@ namespace Campusza.Models.Campusza
         public string subject { get; set; } = "";
         public string teacher { get; set; } = "";
         public int students { get; set; }
+        public int historicalstudents { get; set; }
         public string room { get; set; } = "";
         public string schedule { get; set; } = "";
         public string mentorid { get; set; } = "";
@@ -323,6 +324,8 @@ namespace Campusza.Models.Campusza
         public string name { get; set; } = "";
         public string academicyear { get; set; } = "";
         public string academicyearname { get; set; } = "";
+        public DateTime? startdate { get; set; }
+        public DateTime? enddate { get; set; }
     }
 
     // --- Admin Settings ---

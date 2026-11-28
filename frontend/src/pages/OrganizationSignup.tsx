@@ -13,7 +13,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowLeft, ArrowRight, Building2, User, Check } from "lucide-react";
+import { ArrowLeft, ArrowRight, Building2, User, Check, Loader2 } from "lucide-react";
 import logo from "@/assets/logo.jpg";
 import { organizationService } from "@/services/organization.service";
 import { clearStoredInstitutionType, rememberInstitutionType } from "@/utils/org-terminology";
@@ -508,6 +508,7 @@ const OrganizationSignup = () => {
                 </Button>
               ) : (
                 <Button variant="hero" onClick={handleSubmit} disabled={loading}>
+                  {loading ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
                   {loading ? "Registering..." : "Complete Registration"}
                 </Button>
               )}

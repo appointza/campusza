@@ -128,7 +128,10 @@ export function FeeDesk({ classes, yearId }: { classes: Class[]; yearId: string 
       <Card>
         <CardHeader>
           <CardTitle>Fee plan</CardTitle>
-          <CardDescription>{terms.setFeeForClass}</CardDescription>
+          <CardDescription>
+            Reusable template for a {terms.classSingularLower} (fee head, amount, schedule). Assigning the plan
+            creates ledger rows. To add one-off ledger rows or custom {terms.classSingularLower} fees, use Add fee above.
+          </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-3 md:grid-cols-3">
           <div className="space-y-1">

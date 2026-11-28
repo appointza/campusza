@@ -91,6 +91,7 @@ type ClassData = {
   subject: string;
   teacher: string;
   students: number;
+  historicalStudents?: number;
   room: string;
   schedule: string;
   mentorId?: string;
@@ -174,6 +175,7 @@ const parseClassPageRow = (item: Record<string, unknown>): ClassData => ({
   subject: String(item.subject ?? "All Subjects"),
   teacher: String(item.teacher ?? item.classteachername ?? item.teachername ?? ""),
   students: Number(item.students ?? item.currentenrollment ?? 0),
+  historicalStudents: Number(item.historicalstudents ?? 0),
   room: String(item.room ?? ""),
   schedule: String(item.schedule ?? "Mon-Fri, 8:00 AM - 3:00 PM"),
   mentorId: String(item.mentorid ?? item.classteacherid ?? ""),
@@ -580,6 +582,15 @@ const AdminClasses = () => {
     return terms.find((t) => t.id === termId)?.name || termId;
   };
 
+  const formatClassStudentCount = (cls: Pick<ClassData, "students" | "historicalStudents">) => {
+    const current = Number(cls.students) || 0;
+    const historical = Number(cls.historicalStudents) || 0;
+    if (current === 0 && historical > 0) {
+      return `${historical} student${historical === 1 ? "" : "s"} completed`;
+    }
+    return `${current} student${current === 1 ? "" : "s"}`;
+  };
+
   const displayRoom = (roomId?: string) => {
     const name = getRoomName(roomId)?.trim();
     return name || "Not set";
@@ -666,7 +677,7 @@ const AdminClasses = () => {
       setClassesData((prev) => prev.map((cls) => (cls.id === classId ? updatedUi : cls)));
       cancelEdit();
       toast({
-        title: "Class Updated",
+        title: isCollege ? "Section updated" : "Class Updated",
         description: `${updatedUi.name} has been updated successfully.`,
       });
     } catch (err) {
@@ -947,7 +958,7 @@ const AdminClasses = () => {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="mentor">Class Mentor</Label>
+                  <Label htmlFor="mentor">{isCollege ? "Faculty mentor" : "Class Mentor"}</Label>
                   <ClassStaffPicker
                     staffId={addFormData.mentorId}
                     staffName={addFormData.mentorName}
@@ -966,7 +977,7 @@ const AdminClasses = () => {
                     }}
                   />
                   <p className="text-xs text-muted-foreground">
-                    Assign a staff member as the class mentor/class teacher
+                    {isCollege ? "Assign a faculty member as the section mentor" : "Assign a staff member as the class mentor/class teacher"}
                   </p>
                 </div>
                 <div className="space-y-2">
@@ -989,7 +1000,7 @@ const AdminClasses = () => {
                     }}
                   />
                   <p className="text-xs text-muted-foreground">
-                    Assign a staff member as the assistant class mentor
+                    {isCollege ? "Assign a faculty member as the assistant section mentor" : "Assign a staff member as the assistant class mentor"}
                   </p>
                 </div>
               </div>
@@ -1048,7 +1059,7 @@ const AdminClasses = () => {
                         <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-end gap-2 w-full min-w-0">
                           <div className="space-y-1 flex-1 min-w-0 w-full">
                             <Label htmlFor={`${cls.id}-name`} className="text-xs">
-                              Class Name
+                              {isCollege ? "Section name" : "Class Name"}
                             </Label>
                             <Input
                               id={`${cls.id}-name`}
@@ -1065,9 +1076,9 @@ const AdminClasses = () => {
                           </h3>
                           <p
                             className="text-[10px] sm:text-[11px] text-muted-foreground line-clamp-2 leading-snug"
-                            title={`${yearLabel} · ${getTermName(cls.termId)} · ${cls.students} students`}
+                            title={`${yearLabel} · ${getTermName(cls.termId)} · ${formatClassStudentCount(cls)}`}
                           >
-                            {yearLabel} · {getTermName(cls.termId)} · {cls.students} students
+                            {yearLabel} · {getTermName(cls.termId)} · {formatClassStudentCount(cls)}
                           </p>
                         </>
                       )}
@@ -1189,7 +1200,7 @@ const AdminClasses = () => {
                       </div>
                       <div className="space-y-1.5 min-w-0">
                         <Label htmlFor={`${cls.id}-students`} className="text-xs">
-                          Number of Students
+                          {isCollege ? "Students" : "Number of Students"}
                         </Label>
                         <Input
                           id={`${cls.id}-students`}
@@ -1216,7 +1227,7 @@ const AdminClasses = () => {
                       </div>
                       ) : null}
                       <div className="space-y-1.5 min-w-0 sm:col-span-2 lg:col-span-1">
-                        <Label className="text-xs">Class Mentor</Label>
+                        <Label className="text-xs">{isCollege ? "Faculty mentor" : "Class Mentor"}</Label>
                         <ClassStaffPicker
                           staffId={form.mentorId}
                           staffName={form.mentorName}
@@ -1383,7 +1394,7 @@ const AdminClasses = () => {
                         </div>
                         <div className="flex-1 grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 min-w-0">
                           <div>
-                            <p className="text-sm text-muted-foreground">Class Name</p>
+                            <p className="text-sm text-muted-foreground">{isCollege ? "Section name" : "Class Name"}</p>
                             <p className="font-semibold">{selectedClass.name}</p>
                           </div>
                           <div>
@@ -1414,7 +1425,7 @@ const AdminClasses = () => {
                           </div>
                           <div>
                             <p className="text-sm text-muted-foreground">Students</p>
-                            <p className="font-semibold">{selectedClass.students}</p>
+                            <p className="font-semibold">{formatClassStudentCount(selectedClass)}</p>
                           </div>
                           {!isCollege ? (
                           <div>
@@ -1423,7 +1434,7 @@ const AdminClasses = () => {
                           </div>
                           ) : null}
                           <div>
-                            <p className="text-sm text-muted-foreground">Class Mentor</p>
+                            <p className="text-sm text-muted-foreground">{isCollege ? "Faculty mentor" : "Class Mentor"}</p>
                             <p className="font-semibold">
                               {displayPersonName(selectedClass.mentorName, "No Mentor")}
                             </p>

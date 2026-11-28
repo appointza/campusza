@@ -7,7 +7,8 @@ namespace Campusza.Services.Campusza
     {
         public static bool IsStaffAdministratorJobRole(string? staffJobRole)
         {
-            return string.Equals(staffJobRole?.Trim(), "administrator", StringComparison.OrdinalIgnoreCase);
+            var normalized = (staffJobRole ?? "").Trim().ToLowerInvariant();
+            return normalized is "administrator" or "admin" or "principal";
         }
 
         /// <summary>

@@ -1,7 +1,12 @@
-export function promotionPlacementLabel(grade?: string, className?: string): string {
+export function promotionPlacementLabel(grade?: string, className?: string, isCollege = false): string {
   const gradeText = (grade || "").trim();
   const classText = (className || "").trim();
-  if (/^semester\b/i.test(gradeText)) return classText || gradeText || "—";
+  if (isCollege || /^semester\b/i.test(gradeText)) {
+    if (gradeText && classText && !classText.toLowerCase().includes(gradeText.toLowerCase())) {
+      return `${gradeText} · ${classText}`;
+    }
+    return classText || gradeText || "—";
+  }
   if (gradeText && classText) return `Grade ${gradeText} · ${classText}`;
   if (gradeText) return `Grade ${gradeText}`;
   return classText || "—";

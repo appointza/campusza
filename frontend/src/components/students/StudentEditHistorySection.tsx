@@ -28,6 +28,7 @@ import {
 } from "@/models/referencevalue.model";
 import { readablePart } from "@/utils/class-label";
 import { ArrowRightLeft, GraduationCap, TrendingUp } from "lucide-react";
+import { useOrgType } from "@/hooks/use-org-type";
 
 type StudentEditHistorySectionProps = {
   studentId: string;
@@ -35,6 +36,7 @@ type StudentEditHistorySectionProps = {
 };
 
 export function StudentEditHistorySection({ studentId, enabled }: StudentEditHistorySectionProps) {
+  const { isCollege } = useOrgType();
   const [loading, setLoading] = useState(false);
   const [enrollments, setEnrollments] = useState<StudentEnrollment[]>([]);
   const [transfers, setTransfers] = useState<StudentTransfer[]>([]);
@@ -87,18 +89,25 @@ export function StudentEditHistorySection({ studentId, enabled }: StudentEditHis
   return (
     <div className="space-y-4">
       <p className="text-xs text-muted-foreground rounded-md border bg-muted/40 p-3">
-        Earlier class placements stay here. A college student keeps one row for each semester they have
-        already studied, and one promotion row for each move to the next semester. Semester 1 is the
-        admission term, so those students have an enrollment and no promotion yet. School grade changes
-        are run from{" "}
-        <Link to="/admin/promotion" className="text-primary underline-offset-4 hover:underline">
-          Promotion
-        </Link>
-        . College batches are promoted from{" "}
-        <Link to="/admin/academic-progress" className="text-primary underline-offset-4 hover:underline">
-          Next semester
-        </Link>
-        .
+        {isCollege ? (
+          <>
+            Earlier section placements stay here. A student keeps one row for each semester they have
+            already studied, and one promotion row for each move to the next semester. Semester 1 is the
+            admission term, so those students have an enrollment and no promotion yet. Advance batches from{" "}
+            <Link to="/admin/academic-progress" className="text-primary underline-offset-4 hover:underline">
+              Next semester
+            </Link>
+            .
+          </>
+        ) : (
+          <>
+            Earlier class placements stay here. Grade changes are run from{" "}
+            <Link to="/admin/promotion" className="text-primary underline-offset-4 hover:underline">
+              Promotion
+            </Link>
+            .
+          </>
+        )}
       </p>
 
       <Card className="border-border/60 shadow-none">
@@ -107,15 +116,17 @@ export function StudentEditHistorySection({ studentId, enabled }: StudentEditHis
             <GraduationCap className="h-4 w-4" />
             Enrollment history
           </CardTitle>
-          <CardDescription>Each class placement, including earlier semesters</CardDescription>
+          <CardDescription>
+            {isCollege ? "Each section placement, including earlier semesters" : "Each class placement"}
+          </CardDescription>
         </CardHeader>
         <CardContent className="overflow-x-auto pt-0">
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>Year</TableHead>
-                <TableHead>Class</TableHead>
-                <TableHead>Section</TableHead>
+                <TableHead>{isCollege ? "Section" : "Class"}</TableHead>
+                <TableHead>{isCollege ? "Letter" : "Section"}</TableHead>
                 <TableHead>Roll</TableHead>
                 <TableHead>Status</TableHead>
               </TableRow>
@@ -162,7 +173,7 @@ export function StudentEditHistorySection({ studentId, enabled }: StudentEditHis
             <ArrowRightLeft className="h-4 w-4" />
             Transfer history
           </CardTitle>
-          <CardDescription>In-school class moves</CardDescription>
+          <CardDescription>{isCollege ? "Section moves within college" : "In-school class moves"}</CardDescription>
         </CardHeader>
         <CardContent className="overflow-x-auto pt-0">
           <Table>
@@ -213,10 +224,14 @@ export function StudentEditHistorySection({ studentId, enabled }: StudentEditHis
               <TrendingUp className="h-4 w-4" />
               Promotion history
             </CardTitle>
-            <CardDescription>Each move from one semester or grade to the next</CardDescription>
+            <CardDescription>
+              {isCollege ? "Each move from one semester to the next" : "Each move from one grade to the next"}
+            </CardDescription>
           </div>
           <Button type="button" variant="outline" size="sm" asChild className="shrink-0">
-            <Link to="/admin/promotion">Run promote</Link>
+            <Link to={isCollege ? "/admin/academic-progress" : "/admin/promotion"}>
+              {isCollege ? "Next semester" : "Run promote"}
+            </Link>
           </Button>
         </CardHeader>
         <CardContent className="overflow-x-auto pt-0">
@@ -243,10 +258,10 @@ export function StudentEditHistorySection({ studentId, enabled }: StudentEditHis
                   <TableRow key={p.id}>
                     <TableCell className="text-sm capitalize">{p.promotionType}</TableCell>
                     <TableCell className="text-sm">
-                      {promotionPlacementLabel(p.fromGrade, p.fromClassName)}
+                      {promotionPlacementLabel(p.fromGrade, p.fromClassName, isCollege)}
                     </TableCell>
                     <TableCell className="text-sm">
-                      {promotionPlacementLabel(p.toGrade, p.toClassName)}
+                      {promotionPlacementLabel(p.toGrade, p.toClassName, isCollege)}
                     </TableCell>
                     <TableCell className="text-sm whitespace-nowrap">
                       {academicYearLabel(p.academicYearFrom, yearNames)} → {academicYearLabel(p.academicYearTo, yearNames)}

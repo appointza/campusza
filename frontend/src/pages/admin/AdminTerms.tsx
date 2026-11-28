@@ -39,15 +39,40 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
+import { useOrgType } from "@/hooks/use-org-type";
 import { termService } from "@/services/term.service";
 import { pageService, mapReferenceValuesFromPage } from "@/services/page.service";
 import type { Term } from "@/models/term.model";
 import { ReferenceValueCategory, getReferenceValuesByCategory, resolveReferenceValueId, resolveReferenceValueName, type ReferenceValue } from "@/models/referencevalue.model";
 import { Calendar, Edit, Plus, Search, Trash2 } from "lucide-react";
 
+function resolveTermDisplayStatus(term: Term, allTerms: Term[]): string {
+  if (term.status !== "active") return term.status;
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const activeTerms = allTerms.filter((t) => t.status === "active");
+  if (activeTerms.length <= 1) {
+    if (term.endDate && term.endDate < todayStr) return "completed";
+    return "active";
+  }
+  const currentSpan = activeTerms.find(
+    (t) => (!t.startDate || t.startDate <= todayStr) && (!t.endDate || t.endDate >= todayStr)
+  );
+  if (currentSpan) {
+    return currentSpan.id === term.id ? "active" : term.endDate && term.endDate < todayStr ? "completed" : "upcoming";
+  }
+  const pastOrPresent = activeTerms
+    .filter((t) => !t.startDate || t.startDate <= todayStr)
+    .sort((a, b) => (b.startDate || "").localeCompare(a.startDate || ""));
+  if (pastOrPresent.length > 0) {
+    return pastOrPresent[0].id === term.id ? "active" : "completed";
+  }
+  return term.id === activeTerms[0].id ? "active" : "upcoming";
+}
+
 const statusOptions: Term["status"][] = ["active", "completed", "upcoming", "cancelled"];
 
 const AdminTerms = () => {
+  const { isCollege } = useOrgType();
   const { toast } = useToast();
   const [terms, setTerms] = useState<Term[]>([]);
   const [referenceValues, setReferenceValues] = useState<ReferenceValue[]>([]);
@@ -173,10 +198,22 @@ const AdminTerms = () => {
         status: formData.status || "active",
         academicYear: resolvedAcademicYear,
       });
-      setTerms((prev) => {
-        const exists = prev.some((t) => t.id === saved.id);
-        return exists ? prev.map((t) => (t.id === saved.id ? saved : t)) : [saved, ...prev];
-      });
+      if ((formData.status || "active") === "active") {
+        const others = terms.filter(
+          (t) => t.id !== saved.id && String(t.status).toLowerCase() === "active"
+        );
+        for (const other of others) {
+          await termService.save({ ...other, status: "completed" });
+        }
+      }
+      const refreshed = await termService.getAll().catch(() => null);
+      if (refreshed) setTerms(refreshed);
+      else {
+        setTerms((prev) => {
+          const exists = prev.some((t) => t.id === saved.id);
+          return exists ? prev.map((t) => (t.id === saved.id ? saved : t)) : [saved, ...prev];
+        });
+      }
       setIsAddDialogOpen(false);
       setIsEditDialogOpen(false);
       setSelectedTerm(null);
@@ -230,20 +267,20 @@ const AdminTerms = () => {
       <div className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-display font-bold text-foreground">Terms</h1>
-            <p className="text-muted-foreground mt-1">Manage academic terms and semesters</p>
+            <h1 className="text-3xl font-display font-bold text-foreground">{isCollege ? "Semesters" : "Terms"}</h1>
+            <p className="text-muted-foreground mt-1">{isCollege ? "Manage academic semesters" : "Manage academic terms and semesters"}</p>
           </div>
           <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
             <DialogTrigger asChild>
               <Button variant="hero" onClick={handleAdd}>
                 <Plus className="w-4 h-4 mr-2" />
-                Add Term
+                {isCollege ? "Add Semester" : "Add Term"}
               </Button>
             </DialogTrigger>
             <DialogContent className="sm:max-w-[500px]">
               <DialogHeader>
-                <DialogTitle>Add Term</DialogTitle>
-                <DialogDescription>Enter the term details.</DialogDescription>
+                <DialogTitle>{isCollege ? "Add Semester" : "Add Term"}</DialogTitle>
+                <DialogDescription>{isCollege ? "Enter the semester details." : "Enter the term details."}</DialogDescription>
               </DialogHeader>
               <div className="grid gap-4 py-4">
                 <div className="space-y-2">
@@ -252,7 +289,7 @@ const AdminTerms = () => {
                     id="term-name"
                     value={formData.name || ""}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    placeholder="Term 1"
+                    placeholder={isCollege ? "Semester 1" : "Term 1"}
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-4">
@@ -381,7 +418,7 @@ const AdminTerms = () => {
                       <TableCell>
                         {term.startDate} - {term.endDate}
                       </TableCell>
-                      <TableCell className="capitalize">{term.status}</TableCell>
+                      <TableCell className="capitalize">{resolveTermDisplayStatus(term, terms)}</TableCell>
                       <TableCell className="text-right space-x-2">
                         <Button variant="ghost" size="sm" onClick={() => handleEdit(term)}>
                           <Edit className="w-4 h-4" />
@@ -401,8 +438,8 @@ const AdminTerms = () => {
         <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
           <DialogContent className="sm:max-w-[500px]">
             <DialogHeader>
-              <DialogTitle>Edit Term</DialogTitle>
-              <DialogDescription>Update the term details.</DialogDescription>
+              <DialogTitle>{isCollege ? "Edit Semester" : "Edit Term"}</DialogTitle>
+              <DialogDescription>{isCollege ? "Update the semester details." : "Update the term details."}</DialogDescription>
             </DialogHeader>
             <div className="grid gap-4 py-4">
               <div className="space-y-2">

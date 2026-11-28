@@ -119,16 +119,22 @@ const COLLEGE_GROUPS: { title: string; description: string; categories: Referenc
 
 const STEP_COUNT = SCHOOL_GROUPS.length + 6; // welcome + staff + groups + rooms + term + class + done
 
-function suggestTermNameForYear(terms: Term[], yearRefId: string, refs: ReferenceValue[]): string {
+function suggestTermNameForYear(
+  terms: Term[],
+  yearRefId: string,
+  refs: ReferenceValue[],
+  isCollege = false
+): string {
+  const noun = isCollege ? "Semester" : "Term";
   const forYear = terms.filter((t) => termMatchesAcademicYear(t, yearRefId, refs));
-  if (forYear.length === 0) return "Term 1";
+  if (forYear.length === 0) return `${noun} 1`;
   const names = new Set(forYear.map((t) => t.name.trim().toLowerCase()));
-  if (!names.has("term 1")) return "Term 1";
+  if (!names.has(`${noun.toLowerCase()} 1`)) return `${noun} 1`;
   for (let i = 2; i <= 12; i++) {
-    const label = `term ${i}`;
-    if (!names.has(label)) return `Term ${i}`;
+    const label = `${noun.toLowerCase()} ${i}`;
+    if (!names.has(label)) return `${noun} ${i}`;
   }
-  return `Term ${forYear.length + 1}`;
+  return `${noun} ${forYear.length + 1}`;
 }
 
 function termNameTakenForYear(
@@ -146,6 +152,11 @@ function termNameTakenForYear(
       termMatchesAcademicYear(t, yearRefId, refs) &&
       t.name.trim().toLowerCase() === needle
   );
+}
+
+function classHasAssignedRoom(room: string | undefined | null): boolean {
+  const value = String(room ?? "").trim();
+  return Boolean(value) && value.toLowerCase() !== "not set";
 }
 
 function CategoryBlock({
@@ -231,8 +242,12 @@ function CategoryBlock({
             </Badge>
           ))}
         </div>
-      ) : (
+      ) : spec.required ? (
         <p className="text-xs text-amber-700 bg-amber-50 rounded-md px-2 py-1">None yet — add at least one to continue.</p>
+      ) : (
+        <p className="text-xs text-muted-foreground rounded-md border bg-muted/40 px-2 py-1">
+          Optional — add later under Settings → References.
+        </p>
       )}
 
       <div className="flex gap-2">
@@ -328,8 +343,10 @@ const AdminOnboarding = () => {
     batch: "2026-29",
     section: "A",
     subject: "Programming in C",
+    roomId: "",
   });
   const [classForm, setClassForm] = useState({ grade: "", section: "", roomId: "" });
+  const [firstPlacementHasRoom, setFirstPlacementHasRoom] = useState(false);
   const [staffList, setStaffList] = useState<Staff[]>([]);
   const [staffForm, setStaffForm] = useState({
     firstName: "",
@@ -363,11 +380,6 @@ const AdminOnboarding = () => {
     } catch {
       setStaffList([]);
     }
-    try {
-      setRooms(await schoolRoomApi.select(true));
-    } catch {
-      setRooms([]);
-    }
     let college = false;
     try {
       const info = await collegeService.institution();
@@ -378,11 +390,24 @@ const AdminOnboarding = () => {
       setResolvedCollege(false);
     }
     let programmeSections: { id: string; name: string }[] = [];
+    let placementHasRoom = false;
+    let roomCount = 0;
+    try {
+      const loadedRooms = await schoolRoomApi.select(true);
+      setRooms(loadedRooms);
+      roomCount = loadedRooms.length;
+    } catch {
+      setRooms([]);
+    }
     try {
       const classes = await classService.getAll();
-      programmeSections = classes
-        .filter((c) => String(c.admissionBatchId || "").trim())
-        .map((c) => ({ id: c.id, name: c.name }));
+      programmeSections = college
+        ? classes
+            .filter((c) => String(c.admissionBatchId || "").trim())
+            .map((c) => ({ id: c.id, name: c.name }))
+        : classes.map((c) => ({ id: c.id, name: c.name }));
+      placementHasRoom = classes.some((c) => classHasAssignedRoom(c.room));
+      setFirstPlacementHasRoom(placementHasRoom);
       if (programmeSections.length > 0) setSetupClasses(programmeSections);
     } catch {
       /* keep existing setupClasses */
@@ -393,6 +418,8 @@ const AdminOnboarding = () => {
       isComplete: Boolean(page.iscomplete),
       college,
       hasProgrammeSection: programmeSections.length > 0,
+      hasRoom: roomCount > 0,
+      hasFirstPlacementRoom: placementHasRoom,
     };
   }, []);
 
@@ -400,9 +427,17 @@ const AdminOnboarding = () => {
     const load = async () => {
       setLoading(true);
       try {
-        const { values, termList, isComplete, college, hasProgrammeSection } = await reload();
-        const status = getOnboardingStatus(values, termList.length, college, hasProgrammeSection);
-        if (isComplete || status.complete) {
+        const { values, termList, isComplete, college, hasProgrammeSection, hasRoom, hasFirstPlacementRoom } =
+          await reload();
+        const nextStatus = getOnboardingStatus(
+          values,
+          termList.length,
+          college,
+          hasProgrammeSection,
+          hasRoom,
+          hasFirstPlacementRoom
+        );
+        if (isComplete || nextStatus.complete) {
           onboardingService.markCompleteLocally();
           navigate("/admin", { replace: true });
         }
@@ -419,6 +454,14 @@ const AdminOnboarding = () => {
     void load();
   }, [navigate, reload, toast]);
 
+  useEffect(() => {
+    if (rooms.length === 0) return;
+    const preferred = rooms.length === 1 ? rooms[0].id : rooms[0]?.id;
+    if (!preferred) return;
+    setClassForm((f) => (f.roomId ? f : { ...f, roomId: preferred }));
+    setProgrammeForm((f) => (f.roomId ? f : { ...f, roomId: preferred }));
+  }, [rooms]);
+
   const counts = useMemo(() => countByCategory(refs), [refs]);
   const GROUPS = isCollege ? COLLEGE_GROUPS : SCHOOL_GROUPS;
   const categories = useMemo(
@@ -429,9 +472,20 @@ const AdminOnboarding = () => {
     [isCollege],
   );
   const hasProgrammeSection = setupClasses.length > 0;
+  const hasRoom = rooms.length > 0;
+  const hasPlacementRoom =
+    firstPlacementHasRoom || Boolean(classForm.roomId || programmeForm.roomId);
   const status = useMemo(
-    () => getOnboardingStatus(refs, terms.length, isCollege, hasProgrammeSection),
-    [refs, terms.length, isCollege, hasProgrammeSection],
+    () =>
+      getOnboardingStatus(
+        refs,
+        terms.length,
+        isCollege,
+        hasProgrammeSection,
+        hasRoom,
+        hasProgrammeSection ? firstPlacementHasRoom || hasPlacementRoom : false
+      ),
+    [refs, terms.length, isCollege, hasProgrammeSection, hasRoom, firstPlacementHasRoom, hasPlacementRoom],
   );
   const academicYears = useMemo(
     () => getReferenceValuesByCategory(refs, ReferenceValueCategory.ACADEMIC_YEAR),
@@ -455,9 +509,9 @@ const AdminOnboarding = () => {
       academicYears.find((y) => y.status === "active") ??
       academicYears[0];
     if (!def) return;
-    const nextName = suggestTermNameForYear(terms, def.id, refs);
+    const nextName = suggestTermNameForYear(terms, def.id, refs, isCollege);
     setTermForm((f) => ({ ...f, academicYear: def.id, name: nextName }));
-  }, [academicYears, termForm.academicYear, refs, terms]);
+  }, [academicYears, termForm.academicYear, refs, terms, isCollege]);
   const departmentOptions = useMemo(
     () => getReferenceValuesByCategory(refs, ReferenceValueCategory.DEPARTMENT),
     [refs]
@@ -659,8 +713,35 @@ const AdminOnboarding = () => {
     }
     setBusy(true);
     try {
-      await schoolRoomApi.save({ name, capacity, isActive: true });
-      setRooms(await schoolRoomApi.select(true));
+      const saved = await schoolRoomApi.save({ name, capacity, isActive: true });
+      const nextRooms = await schoolRoomApi.select(true);
+      setRooms(nextRooms);
+      const roomId = saved.id || nextRooms.find((r) => r.name === name)?.id || nextRooms[0]?.id || "";
+      if (roomId) {
+        setClassForm((f) => (f.roomId ? f : { ...f, roomId }));
+        setProgrammeForm((f) => (f.roomId ? f : { ...f, roomId }));
+        try {
+          const allClasses = await classService.getAll({ listallyears: true });
+          const unassigned = allClasses.filter((c) => !classHasAssignedRoom(c.room));
+          for (const cls of unassigned) {
+            await classService.update({
+              ...cls,
+              room: roomId,
+              capacity: Number(capacity) || cls.capacity || 40,
+            });
+            try {
+              await schoolRoomApi.save({ ...saved, linkedClassId: cls.id });
+            } catch {
+              /* best effort */
+            }
+          }
+          if (unassigned.length > 0) {
+            setFirstPlacementHasRoom(true);
+          }
+        } catch {
+          /* best effort class room auto-assignment */
+        }
+      }
       setRoomForm({ name: "", capacity: "40" });
       toast({ title: "Room saved", description: name });
     } catch {
@@ -709,7 +790,7 @@ const AdminOnboarding = () => {
       });
       const nextTerms = [saved, ...terms.filter((t) => t.id !== saved.id)];
       setTerms(nextTerms);
-      const nextName = suggestTermNameForYear(nextTerms, termForm.academicYear, refs);
+      const nextName = suggestTermNameForYear(nextTerms, termForm.academicYear, refs, isCollege);
       setTermForm((f) => ({
         ...f,
         name: nextName,
@@ -725,7 +806,10 @@ const AdminOnboarding = () => {
           /* finish() will retry */
         }
       }
-      toast({ title: "Term created", description: `${saved.name} is ready to use.` });
+      toast({
+        title: isCollege ? "Semester created" : "Term created",
+        description: `${saved.name} is ready to use.`,
+      });
     } catch {
       toast({
         title: "Could not save term",
@@ -738,8 +822,62 @@ const AdminOnboarding = () => {
   };
 
   const finish = async () => {
-    const latest = getOnboardingStatus(refs, terms.length, isCollege, setupClasses.length > 0);
+    try {
+      const allClasses = await classService.getAll({ listallyears: true });
+      const unassigned = allClasses.filter((c) => !classHasAssignedRoom(c.room));
+      if (unassigned.length > 0) {
+        const roomToAssign = rooms.find((r) => r.id === (programmeForm.roomId || classForm.roomId)) || rooms[0];
+        if (roomToAssign?.id) {
+          for (const cls of unassigned) {
+            await classService.update({
+              ...cls,
+              room: roomToAssign.id,
+              capacity: Number(roomToAssign.capacity) || cls.capacity || 40,
+            });
+            try {
+              await schoolRoomApi.save({ ...roomToAssign, linkedClassId: cls.id });
+            } catch {
+              /* best effort */
+            }
+          }
+          setFirstPlacementHasRoom(true);
+        } else {
+          toast({
+            title: isCollege ? "Assign a room to the first section" : "Assign a room to the first class",
+            description: isCollege
+              ? "Create a room in the Rooms step and assign it before finishing."
+              : "Create a room in the Rooms step and assign it before finishing.",
+            variant: "destructive",
+          });
+          return;
+        }
+      }
+    } catch {
+      /* continue to status evaluation */
+    }
+
+    const hasRoom = rooms.length > 0;
+    const hasPlacement =
+      setupClasses.length > 0 && (firstPlacementHasRoom || Boolean(classForm.roomId || programmeForm.roomId));
+    const latest = getOnboardingStatus(
+      refs,
+      terms.length,
+      isCollege,
+      setupClasses.length > 0,
+      hasRoom,
+      hasPlacement
+    );
     if (!latest.complete) {
+      if (!hasRoom || !hasPlacement) {
+        toast({
+          title: isCollege ? "Assign a room to the first section" : "Assign a room to the first class",
+          description: isCollege
+            ? "Create a room in the Rooms step and pick it when you save the programme."
+            : "Create a room in the Rooms step and pick it when you save the first class.",
+          variant: "destructive",
+        });
+        return;
+      }
       toast({
         title: "Setup is incomplete",
         description: isCollege
@@ -778,10 +916,24 @@ const AdminOnboarding = () => {
     const batch = programmeForm.batch.trim();
     const section = programmeForm.section.trim() || "A";
     const years = Number(programmeForm.years) || 3;
+    const roomId =
+      programmeForm.roomId ||
+      (rooms.length === 1 ? rooms[0].id : "") ||
+      rooms[0]?.id ||
+      "";
+    const room = rooms.find((item) => item.id === roomId);
     if (!code || !name || !batch || !termForm.academicYear) {
       toast({
         title: "Programme needs a code, name, and batch",
         description: "Create the academic year and term first.",
+        variant: "destructive",
+      });
+      return;
+    }
+    if (!room) {
+      toast({
+        title: "Assign a room to the first section",
+        description: "Create a room in the Rooms step and pick it here.",
         variant: "destructive",
       });
       return;
@@ -819,11 +971,45 @@ const AdminOnboarding = () => {
       const active = progress.find((row) => row.admissionbatchid === savedBatch.id && row.status === "active")
         ?? progress.find((row) => row.admissionbatchid === savedBatch.id);
       if (active && section.toUpperCase() !== "A") await collegeService.addSection(active.id, section);
+
+      const allClasses = await classService.getAll({ listallyears: true });
+      const sectionKey = section.trim().toLowerCase();
+      const sectionClasses = allClasses.filter(
+        (c) =>
+          String(c.admissionBatchId || "").trim() === savedBatch.id &&
+          (!sectionKey ||
+            String(c.section || "").trim().toLowerCase() === sectionKey ||
+            String(c.name || "").toLowerCase().includes(` ${sectionKey}`) ||
+            String(c.name || "").toLowerCase().endsWith(`-${sectionKey}`))
+      );
+      let targets = sectionClasses.length > 0 ? sectionClasses : allClasses.filter((c) => String(c.admissionBatchId || "").trim() === savedBatch.id);
+      if (targets.length === 0) {
+        targets = allClasses.filter(
+          (c) =>
+            (c.name && c.name.includes(code) && c.name.includes(batch)) ||
+            (!classHasAssignedRoom(c.room))
+        );
+      }
+      let linkedClassId = "";
+      for (const cls of targets) {
+        const updated = await classService.update({
+          ...cls,
+          room: room.id,
+          capacity: Number(room.capacity) || cls.capacity || 40,
+        });
+        linkedClassId = updated.id || cls.id;
+      }
+      if (linkedClassId) {
+        await schoolRoomApi.save({ ...room, linkedClassId });
+      }
+
       const label = `${name} · ${batch} · ${section}`;
       setSetupClasses((current) => {
-        const next = [{ id: savedBatch.id, name: label }, ...current.filter((item) => item.id !== savedBatch.id)];
+        const next = [{ id: linkedClassId || savedBatch.id, name: label }, ...current.filter((item) => item.id !== savedBatch.id && item.id !== linkedClassId)];
         return next;
       });
+      setFirstPlacementHasRoom(true);
+      setProgrammeForm((f) => ({ ...f, roomId: room.id }));
       onboardingService.markCompleteLocally();
       toast({ title: "Programme saved", description: `${label} is the section students join.` });
     } catch (error) {
@@ -840,7 +1026,8 @@ const AdminOnboarding = () => {
   const saveClass = async () => {
     const grade = getReferenceValuesByCategory(refs, ReferenceValueCategory.GRADE).find((item) => item.id === classForm.grade);
     const section = getReferenceValuesByCategory(refs, ReferenceValueCategory.CLASS_SECTION).find((item) => item.id === classForm.section);
-    const room = rooms.find((item) => item.id === classForm.roomId);
+    const roomId = classForm.roomId || (rooms.length === 1 ? rooms[0].id : "") || rooms[0]?.id || "";
+    const room = rooms.find((item) => item.id === roomId);
     const yearId = termForm.academicYear || academicYears[0]?.id || "";
     const yearName = academicYears.find((item) => item.id === yearId)?.name || "";
     const term = terms.find((item) => termMatchesAcademicYear(item, yearId, refs));
@@ -888,15 +1075,21 @@ const AdminOnboarding = () => {
         name: `${grade.name}-${section.name}`,
         grade: grade.id,
         section: section.id,
-        room: room.name,
+        room: room.id,
         capacity: Number(room.capacity) || 40,
         academicYear: yearName,
         termId: term.id,
         status: "active",
         subjects: classSubjects,
       });
+      try {
+        await schoolRoomApi.save({ ...room, linkedClassId: created.id });
+      } catch {
+        /* room link is best-effort */
+      }
       setSetupClasses((current) => [{ id: created.id, name: created.name || `${grade.name}-${section.name}` }, ...current]);
-      setClassForm({ grade: "", section: "", roomId: "" });
+      setFirstPlacementHasRoom(true);
+      setClassForm({ grade: "", section: "", roomId: rooms.length === 1 ? rooms[0].id : room.id });
       toast({
         title: "Class created",
         description:
@@ -975,6 +1168,16 @@ const AdminOnboarding = () => {
         });
         return;
       }
+      if (!firstPlacementHasRoom) {
+        toast({
+          title: isCollege ? "Assign a room to the first section" : "Assign a room to the first class",
+          description: isCollege
+            ? "Pick a room when you save the programme."
+            : "Pick a room when you save the first class.",
+          variant: "destructive",
+        });
+        return;
+      }
       onboardingService.markCompleteLocally();
       setStep(step + 1);
     }
@@ -1035,7 +1238,9 @@ const AdminOnboarding = () => {
                     <span className="font-medium">{isCollege ? "Faculty team" : "Staff team"}</span>
                     <span className="text-xs text-muted-foreground"> · start here</span>
                     <p className="text-muted-foreground text-xs">
-                      Add roles, departments, and your first teachers or admin users.
+                      {isCollege
+                        ? "Add roles, departments, and your first faculty or admin users."
+                        : "Add roles, departments, and your first teachers or admin users."}
                     </p>
                   </div>
                 </li>
@@ -1070,7 +1275,9 @@ const AdminOnboarding = () => {
                     <span className="font-medium">Rooms</span>
                     <span className="text-xs text-muted-foreground"> · required</span>
                     <p className="text-muted-foreground text-xs">
-                      Add at least one room, such as Room 101. The first class needs a room.
+                      {isCollege
+                        ? "Add at least one room, such as Room 101. The first section needs a room."
+                        : "Add at least one room, such as Room 101. The first class needs a room."}
                     </p>
                   </div>
                 </li>
@@ -1081,10 +1288,12 @@ const AdminOnboarding = () => {
                     <Circle className="h-5 w-5 text-muted-foreground shrink-0" />
                   )}
                   <div>
-                    <span className="font-medium">First academic term</span>
+                    <span className="font-medium">{isCollege ? "First academic semester" : "First academic term"}</span>
                     <span className="text-xs text-muted-foreground"> · required</span>
                     <p className="text-muted-foreground text-xs">
-                      Classes, attendance, fees, and grades attach to a term.
+                      {isCollege
+                        ? "Sections, attendance, fees, and grades attach to a semester."
+                        : "Classes, attendance, fees, and grades attach to a term."}
                     </p>
                   </div>
                 </li>
@@ -1392,7 +1601,7 @@ const AdminOnboarding = () => {
                 <Select
                   value={termForm.academicYear}
                   onValueChange={(v) => {
-                    const nextName = suggestTermNameForYear(terms, v, refs);
+                    const nextName = suggestTermNameForYear(terms, v, refs, isCollege);
                     setTermForm({ ...termForm, academicYear: v, name: nextName });
                   }}
                 >
@@ -1541,6 +1750,20 @@ const AdminOnboarding = () => {
                 <Label>First semester subject</Label>
                 <Input value={programmeForm.subject} onChange={(e) => setProgrammeForm({ ...programmeForm, subject: e.target.value })} placeholder="Programming in C" />
               </div>
+              <div className="space-y-2">
+                <Label>Room *</Label>
+                <Select
+                  value={programmeForm.roomId}
+                  onValueChange={(roomId) => setProgrammeForm({ ...programmeForm, roomId })}
+                >
+                  <SelectTrigger><SelectValue placeholder="Choose a room" /></SelectTrigger>
+                  <SelectContent>
+                    {rooms.map((room) => (
+                      <SelectItem key={room.id} value={room.id}>{room.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
               <Button variant="hero" className="w-full" onClick={() => void saveProgramme()} disabled={busy}>
                 {busy ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Plus className="h-4 w-4 mr-2" />}
                 {busy ? "Saving programme…" : "Save programme"}
@@ -1550,7 +1773,7 @@ const AdminOnboarding = () => {
                   <ArrowLeft className="h-4 w-4 mr-2" />
                   Back
                 </Button>
-                <Button variant="hero" onClick={goNext} disabled={busy || setupClasses.length === 0}>
+                <Button variant="hero" onClick={goNext} disabled={busy || setupClasses.length === 0 || !firstPlacementHasRoom}>
                   Continue
                   <ArrowRight className="h-4 w-4 ml-2" />
                 </Button>
@@ -1618,7 +1841,7 @@ const AdminOnboarding = () => {
                   <ArrowLeft className="h-4 w-4 mr-2" />
                   Back
                 </Button>
-                <Button variant="hero" onClick={goNext} disabled={busy || setupClasses.length === 0}>
+                <Button variant="hero" onClick={goNext} disabled={busy || setupClasses.length === 0 || !firstPlacementHasRoom}>
                   Continue
                   <ArrowRight className="h-4 w-4 ml-2" />
                 </Button>

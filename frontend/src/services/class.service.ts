@@ -72,7 +72,7 @@ class ClassService {
             updatedAt: data?.updatedat,
             createdBy: data?.createdby,
             updatedBy: data?.updatedby,
-            admissionBatchId: data?.admissionbatchid || "",
+            admissionBatchId: data?.admissionbatchid || data?.admission_batch_id || "",
         } as Class;
     }
 
@@ -96,12 +96,13 @@ class ClassService {
             schedule_json: JSON.stringify(data.schedule || []),
             status: data.status || 'active',
             organizationid: data.organizationId || this.getOrganizationId(),
+            admissionbatchid: data.admissionBatchId || '',
             createdby: data.createdBy || actor,
             updatedby: data.updatedBy || actor,
         };
     }
 
-    public async getAll(req?: { organizationid?: string }): Promise<Class[]> {
+    public async getAll(req?: { organizationid?: string; listallyears?: boolean }): Promise<Class[]> {
         const response = await apiClient.post<ActionRes<Class[]>>(`${this.endpoint}/Select`, {
             item: {
                 id: '',
@@ -110,6 +111,7 @@ class ClassService {
                 termid: '',
                 classteacherid: '',
                 status: '',
+                listallyears: req?.listallyears ?? true,
             }
         });
         return response.data.item.map(this.mapFromServer);

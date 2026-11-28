@@ -45,11 +45,14 @@ import {
 import { withGradeSubjectIdsForScope } from "@/utils/grade-period-scope";
 import { classService } from "@/services/class.service";
 import { formatDateRange, formatShortDate } from "@/utils/date";
+import { describeApiError } from "@/utils/api-error";
 import { orgTerms } from "@/utils/org-terminology";
-import { ArrowLeft, CalendarDays } from "lucide-react";
+import { ArrowLeft, CalendarDays, Loader2 } from "lucide-react";
+import { ExamValidationSummaryDialog } from "@/components/exams/ExamValidationSummaryDialog";
+import { collegeService } from "@/services/college.service";
 
 function isSubjectNotConfiguredMessage(msg: string): boolean {
-  return /not configured for this class or grade/i.test(msg);
+  return /not configured for this (class or grade|section or semester)/i.test(msg);
 }
 
 type ClassOption = {
@@ -70,6 +73,9 @@ const AdminExamSeriesDetail = () => {
   const { seriesId = "" } = useParams();
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
+  const [publishBusy, setPublishBusy] = useState(false);
+  const [publishDialogOpen, setPublishDialogOpen] = useState(false);
+  const [publishErrors, setPublishErrors] = useState<string[]>([]);
   const [series, setSeries] = useState<ExamSeries | null>(null);
   const [sessions, setSessions] = useState<ExamSession[]>([]);
   const [classOptions, setClassOptions] = useState<ClassOption[]>([]);
@@ -256,7 +262,7 @@ const AdminExamSeriesDetail = () => {
     let cancelled = false;
     classService
       .getById(selectedSectionId)
-      .then((cls) => {
+      .then(async (cls) => {
         if (cancelled) return;
         const names: Record<string, string> = {};
         const ids = (cls.subjects || [])
@@ -266,6 +272,35 @@ const AdminExamSeriesDetail = () => {
             return id;
           })
           .filter(Boolean);
+
+        // If no subjects explicitly attached on class, fetch semester subjects from college structure
+        if (ids.length === 0) {
+          try {
+            const [progressList, coursesList] = await Promise.all([
+              collegeService.progress().catch(() => []),
+              collegeService.courses().catch(() => []),
+            ]);
+            if (cancelled) return;
+            const prog = progressList.find((p) => p.classes?.some((c) => c.id === selectedSectionId));
+            if (prog) {
+              for (const course of coursesList) {
+                const sem = course.semesters?.find((s) => s.id === prog.coursesemesterid);
+                if (sem && Array.isArray(sem.subjects)) {
+                  for (const sub of sem.subjects) {
+                    const sid = String(sub.id || "").trim();
+                    if (sid && !ids.includes(sid)) {
+                      ids.push(sid);
+                      names[sid] = sub.subjectname || sub.subjectcode || sid;
+                    }
+                  }
+                }
+              }
+            }
+          } catch {
+            /* ignore */
+          }
+        }
+
         setSectionSubjectIds(ids);
         setSectionSubjectNames(names);
         setSubjectNamesById((prev) => ({ ...prev, ...names }));
@@ -306,6 +341,7 @@ const AdminExamSeriesDetail = () => {
           sessions,
           sectionSubjectNames,
           seriesExamTypeName,
+          { fallbackToAllSubjects: false },
         )
       );
       return;
@@ -321,6 +357,7 @@ const AdminExamSeriesDetail = () => {
         gradeClassIds,
         sessions,
         seriesExamTypeName,
+        { fallbackToAllSubjects: false },
       )
     );
   }, [
@@ -337,6 +374,59 @@ const AdminExamSeriesDetail = () => {
 
   const seriesEditable =
     series?.status !== "Published" && series?.status !== "Cancelled";
+  const seriesStatus = String(series?.status || "").trim().toLowerCase();
+  const canPublishDates =
+    sessions.length > 0 && (seriesStatus === "draft" || seriesStatus === "scheduled");
+  const publishDisabledReason =
+    seriesStatus === "published"
+      ? "Exam dates are already published"
+      : seriesStatus === "cancelled"
+      ? "Cannot publish dates for a cancelled series"
+      : sessions.length === 0
+      ? "Add exam sessions to the timetable first"
+      : undefined;
+
+  const startPublishExamDates = async () => {
+    if (!seriesId || !canPublishDates) return;
+    setPublishBusy(true);
+    try {
+      const result = await examService.validateSeries(seriesId);
+      const errors = result.errors ?? [];
+      setPublishErrors(errors);
+      setPublishDialogOpen(true);
+    } catch {
+      toast({ title: "Could not validate series", variant: "destructive" });
+    } finally {
+      setPublishBusy(false);
+    }
+  };
+
+  const confirmPublishExamDates = async () => {
+    if (!seriesId) return;
+    setPublishBusy(true);
+    try {
+      if (seriesStatus === "draft") {
+        await examService.scheduleSeries(seriesId);
+      }
+      await examService.publishSeries(seriesId);
+      toast({
+        title: "Exam dates published",
+        description: "Students can see these exams on their timetable.",
+      });
+      setPublishDialogOpen(false);
+      const allSeries = await examService.selectSeries();
+      setSeries(allSeries.find((s) => s.id === seriesId) ?? null);
+      setSessions(await examService.selectSessions(seriesId));
+    } catch (error: unknown) {
+      toast({
+        title: "Publish failed",
+        description: describeApiError(error, "See server message."),
+        variant: "destructive",
+      });
+    } finally {
+      setPublishBusy(false);
+    }
+  };
 
   const applySlotToAllRows = (start: string, end: string) => {
     setGradeStartTime(start);
@@ -514,7 +604,7 @@ const AdminExamSeriesDetail = () => {
               : error instanceof Error
                 ? error.message
                 : "Save failed";
-          if (!isCollegeExamMode && isSubjectNotConfiguredMessage(msg)) {
+          if (isSubjectNotConfiguredMessage(msg)) {
             gaps.push({ subjectId: row.subjectId, subjectName: row.subjectName });
           } else {
             errors.push(`${row.subjectName}: ${msg || "Could not save"}`);
@@ -583,22 +673,33 @@ const AdminExamSeriesDetail = () => {
   return (
     <DashboardLayout role="admin">
       <div className="space-y-6">
-        <div className="flex items-center gap-3">
-          <Button variant="ghost" size="icon" asChild>
-            <Link to="/admin/exams">
-              <ArrowLeft className="h-5 w-5" />
-            </Link>
-          </Button>
-          <div>
-            <h1 className="text-2xl font-display font-bold">{series?.name || "Exam series"}</h1>
-            <p className="text-muted-foreground text-sm">
-              {series?.startDate && series?.endDate
-                ? formatDateRange(series.startDate, series.endDate)
-                : ""}
-              {series?.status ? ` · ${series.status}` : ""}
-              {orgReady ? ` · ${examTerms.planByGrade}` : ""}
-            </p>
+        <div className="flex flex-wrap items-center gap-3 justify-between">
+          <div className="flex items-center gap-3 min-w-0">
+            <Button variant="ghost" size="icon" asChild>
+              <Link to="/admin/exams">
+                <ArrowLeft className="h-5 w-5" />
+              </Link>
+            </Button>
+            <div className="min-w-0">
+              <h1 className="text-2xl font-display font-bold truncate">{series?.name || "Exam series"}</h1>
+              <p className="text-muted-foreground text-sm">
+                {series?.startDate && series?.endDate
+                  ? formatDateRange(series.startDate, series.endDate)
+                  : ""}
+                {series?.status ? ` · ${series.status}` : ""}
+                {orgReady ? ` · ${examTerms.planByGrade}` : ""}
+              </p>
+            </div>
           </div>
+          <Button
+            type="button"
+            disabled={!canPublishDates || publishBusy}
+            title={publishDisabledReason}
+            onClick={() => void startPublishExamDates()}
+          >
+            {publishBusy ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
+            Publish exam dates
+          </Button>
         </div>
 
         <Card id="grade-planner">
@@ -610,7 +711,7 @@ const AdminExamSeriesDetail = () => {
             <CardDescription>
               Same day with morning and evening papers: give each subject its own start and end time (times must not
               overlap for the same students). Subjects come from{" "}
-              {isCollegeExamMode ? "the section" : "Admin → Schedule"}.
+              {isCollegeExamMode ? "the section/semester" : "Admin → Schedule"}.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -739,11 +840,29 @@ const AdminExamSeriesDetail = () => {
             {(isCollegeExamMode ? selectedSectionId : selectedGrade) &&
             gradePlannerRows.length === 0 &&
             classesForSelectedGrade.length > 0 ? (
-              <p className="text-sm text-muted-foreground">
-                {isCollegeExamMode
-                  ? "No subjects on this section yet. Add semester subjects on the programme, then open Courses → Sections."
-                  : "No subjects on this grade. Open Admin → Schedule, select this grade, and save grade subjects first."}
-              </p>
+              isCollegeExamMode ? (
+                <div className="space-y-1 rounded-md border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-900 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-100">
+                  <p>
+                    No subjects are linked to this section/semester yet. Link subjects on{" "}
+                    <Link to="/admin/college" className="font-medium underline underline-offset-2">
+                      College Programmes
+                    </Link>{" "}
+                    or{" "}
+                    <Link to="/admin/classes" className="font-medium underline underline-offset-2">
+                      Sections
+                    </Link>{" "}
+                    before scheduling exams.
+                  </p>
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  No subjects on this grade. Open{" "}
+                  <Link to="/admin/schedule" className="font-medium underline underline-offset-2 text-foreground">
+                    Admin → Schedule
+                  </Link>
+                  , select this grade, and save grade subjects first.
+                </p>
+              )
             ) : null}
 
             {gradePlannerRows.length > 0 ? (
@@ -833,21 +952,45 @@ const AdminExamSeriesDetail = () => {
                   Example: Maths and English both on 5 Dec — set Maths 09:00–11:00 and English 14:00–16:00. Overlapping
                   times on the same date for the same {examTerms.grade.toLowerCase()} will fail validation.
                 </p>
-                {eligibilityGaps.length > 0 && selectedGrade ? (
+                {eligibilityGaps.length > 0 ? (
                   <div className="space-y-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
                     {eligibilityGaps.map((gap) => (
                       <p key={gap.subjectId}>
-                        {gap.subjectName} isn&apos;t added to {selectedGrade.name} yet —{" "}
-                        <button
-                          type="button"
-                          className="font-medium underline underline-offset-2 disabled:opacity-60"
-                          disabled={addingSubjectId === gap.subjectId}
-                          onClick={() => void addSubjectToGradeNow(gap.subjectId, gap.subjectName)}
-                        >
-                          {addingSubjectId === gap.subjectId ? "Adding…" : "Add it now"}
-                        </button>
+                        {gap.subjectName} isn&apos;t added to {isCollegeExamMode ? "this section/semester" : (selectedGrade?.name || "this grade")} yet —{" "}
+                        {isCollegeExamMode ? (
+                          <Link
+                            to="/admin/college"
+                            className="font-medium underline underline-offset-2"
+                          >
+                            Link subject on College Programmes
+                          </Link>
+                        ) : (
+                          <button
+                            type="button"
+                            className="font-medium underline underline-offset-2 disabled:opacity-60"
+                            disabled={addingSubjectId === gap.subjectId}
+                            onClick={() => void addSubjectToGradeNow(gap.subjectId, gap.subjectName)}
+                          >
+                            {addingSubjectId === gap.subjectId ? "Adding…" : "Add it now"}
+                          </button>
+                        )}
                       </p>
                     ))}
+                  </div>
+                ) : null}
+                {isCollegeExamMode && selectedSectionId && sectionSubjectIds.length === 0 ? (
+                  <div className="space-y-1 rounded-md border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-900 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-100">
+                    <p>
+                      No subjects are linked to this section yet. Link subjects on{" "}
+                      <Link to="/admin/college" className="font-medium underline underline-offset-2">
+                        College Programmes
+                      </Link>{" "}
+                      or{" "}
+                      <Link to="/admin/classes" className="font-medium underline underline-offset-2">
+                        Sections
+                      </Link>{" "}
+                      before scheduling exams.
+                    </p>
                   </div>
                 ) : null}
                 <Button onClick={saveGradePlanner} disabled={!seriesEditable || gradeSaveBusy}>
@@ -926,6 +1069,21 @@ const AdminExamSeriesDetail = () => {
           </CardContent>
         </Card>
       </div>
+
+      <ExamValidationSummaryDialog
+        open={publishDialogOpen}
+        onOpenChange={setPublishDialogOpen}
+        title="Publish exam dates?"
+        description={
+          publishErrors.length
+            ? "Fix validation issues before continuing."
+            : "Validation passed. This publishes the exam dates for students (schedules first if still Draft)."
+        }
+        errors={publishErrors}
+        confirmLabel="Publish exam dates"
+        onConfirm={() => void confirmPublishExamDates()}
+        confirming={publishBusy}
+      />
     </DashboardLayout>
   );
 };

@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { feeBillingService } from "@/services/fee-billing.service";
+import { Loader2 } from "lucide-react";
 
 export type FeePaymentSummary = {
   studentName: string;
@@ -139,7 +140,10 @@ export function RecordFeePaymentDialog({
               <Button type="button" onClick={() => onOpenChange(false)}>Done</Button>
             </>
           ) : (
-            <Button type="button" disabled={busy || !feeId} onClick={() => void save()}>{busy ? "Saving…" : "Save payment"}</Button>
+            <Button type="button" disabled={busy || !feeId} onClick={() => void save()}>
+              {busy ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
+              {busy ? "Saving…" : "Save payment"}
+            </Button>
           )}
         </DialogFooter>
       </DialogContent>

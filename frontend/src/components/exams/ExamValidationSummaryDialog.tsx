@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Loader2 } from "lucide-react";
 
 type Props = {
   open: boolean;
@@ -23,6 +24,7 @@ type Props = {
   requireReason?: boolean;
   reason?: string;
   onReasonChange?: (value: string) => void;
+  confirming?: boolean;
 };
 
 /** Validation summary or confirm-before-action dialog for exam lifecycle. */
@@ -38,12 +40,13 @@ export function ExamValidationSummaryDialog({
   requireReason,
   reason = "",
   onReasonChange,
+  confirming = false,
 }: Props) {
   const hasErrors = errors.length > 0;
   const canConfirm = !hasErrors && (!requireReason || reason.trim().length > 0);
 
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
+    <AlertDialog open={open} onOpenChange={(next) => !confirming && onOpenChange(next)}>
       <AlertDialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
@@ -66,20 +69,23 @@ export function ExamValidationSummaryDialog({
               value={reason}
               onChange={(e) => onReasonChange?.(e.target.value)}
               placeholder="Required"
+              disabled={confirming}
             />
           </div>
         ) : null}
         <AlertDialogFooter>
-          <AlertDialogCancel type="button">Close</AlertDialogCancel>
+          <AlertDialogCancel type="button" disabled={confirming}>Close</AlertDialogCancel>
           {canConfirm ? (
             <AlertDialogAction
               type="button"
+              disabled={confirming}
               className={destructive ? "bg-destructive text-destructive-foreground hover:bg-destructive/90" : undefined}
-              onClick={() => {
+              onClick={(e) => {
+                e.preventDefault();
                 onConfirm();
-                onOpenChange(false);
               }}
             >
+              {confirming ? <Loader2 className="h-4 w-4 mr-2 animate-spin inline" /> : null}
               {confirmLabel}
             </AlertDialogAction>
           ) : null}

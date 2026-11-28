@@ -960,11 +960,6 @@ namespace Campusza.Services.Campusza
         {
             var orgId = ResolveOrganizationId(req.organizationid);
 
-            var refs = MapReferenceValues(await referenceValueService.Select(new ReferenceValueSelectReq
-            {
-                organizationid = orgId,
-            }));
-
             var pageSize = req.pagesize <= 0 ? 50 : Math.Clamp(req.pagesize, 1, 100);
             var pageNo = req.page <= 0 ? 1 : req.page;
             var classFilter = string.Equals(req.classid, "all", StringComparison.OrdinalIgnoreCase) ? "" : req.classid ?? "";
@@ -980,10 +975,20 @@ namespace Campusza.Services.Campusza
                 page = pageNo,
                 pagesize = pageSize,
             };
-            var totalStudents = await studentEnrollmentService.CountWithProfile(enrollmentReq);
-            var enrollments = await studentEnrollmentService.SelectWithProfile(enrollmentReq);
 
-            var classes = await classService.Select(new ClassSelectReq { organizationid = orgId });
+            var refsTask = referenceValueService.Select(new ReferenceValueSelectReq
+            {
+                organizationid = orgId,
+            });
+            var totalTask = studentEnrollmentService.CountWithProfile(enrollmentReq);
+            var enrollmentsTask = studentEnrollmentService.SelectWithProfile(enrollmentReq);
+            var classesTask = classService.Select(new ClassSelectReq { organizationid = orgId });
+            await Task.WhenAll(refsTask, totalTask, enrollmentsTask, classesTask);
+
+            var refs = MapReferenceValues(await refsTask);
+            var totalStudents = await totalTask;
+            var enrollments = await enrollmentsTask;
+            var classes = await classesTask;
 
             var rows = enrollments.Select(e =>
             {
@@ -1047,12 +1052,15 @@ namespace Campusza.Services.Campusza
         {
             var orgId = ResolveOrganizationId(req.organizationid);
 
-            var refs = MapReferenceValues(await referenceValueService.Select(new ReferenceValueSelectReq
+            var refsTask = referenceValueService.Select(new ReferenceValueSelectReq
             {
                 organizationid = orgId,
-            }));
+            });
+            var staffTask = staffService.Select(new StaffSelectReq { organizationid = orgId });
+            await Task.WhenAll(refsTask, staffTask);
 
-            var staffList = await staffService.Select(new StaffSelectReq { organizationid = orgId });
+            var refs = MapReferenceValues(await refsTask);
+            var staffList = await staffTask;
 
             var staffRows = staffList.Select(s => new AdminStaffRowItem
             {
@@ -1083,12 +1091,15 @@ namespace Campusza.Services.Campusza
         {
             var orgId = ResolveOrganizationId(req.organizationid);
 
-            var refs = MapReferenceValues(await referenceValueService.Select(new ReferenceValueSelectReq
+            var refsTask = referenceValueService.Select(new ReferenceValueSelectReq
             {
                 organizationid = orgId,
-            }));
+            });
+            var termsTask = termService.Select(new TermSelectReq { organizationid = orgId });
+            await Task.WhenAll(refsTask, termsTask);
 
-            var terms = await termService.Select(new TermSelectReq { organizationid = orgId });
+            var refs = MapReferenceValues(await refsTask);
+            var terms = await termsTask;
 
             var rows = terms.Select(t => new AdminTermRowItem
             {
@@ -1117,21 +1128,29 @@ namespace Campusza.Services.Campusza
         {
             var orgId = ResolveOrganizationId(req.organizationid);
 
-            var refs = MapReferenceValues(await referenceValueService.Select(new ReferenceValueSelectReq
+            var refsTask = referenceValueService.Select(new ReferenceValueSelectReq
             {
                 organizationid = orgId,
-            }));
+            });
+            var termsTask = termService.Select(new TermSelectReq { organizationid = orgId });
+            var classesTask = classService.Select(new ClassSelectReq { organizationid = orgId });
+            var seriesTask = examSeriesService.Select(new ExamSeriesSelectReq { organizationid = orgId });
+            var sessionsTask = examSessionService.Select(new ExamSessionSelectReq { organizationid = orgId });
+            await Task.WhenAll(refsTask, termsTask, classesTask, seriesTask, sessionsTask);
 
-            var terms = await termService.Select(new TermSelectReq { organizationid = orgId });
+            var refs = MapReferenceValues(await refsTask);
+            var terms = await termsTask;
             var termOptions = terms.Select(t => new AdminTermOptionItem
             {
                 id = t.id ?? "",
                 name = t.name ?? "",
                 academicyear = t.academicyear ?? "",
                 academicyearname = ResolveRefName(refs, "academic_year", t.academicyear),
+                startdate = t.startdate,
+                enddate = t.enddate,
             }).ToList();
 
-            var classes = await classService.Select(new ClassSelectReq { organizationid = orgId });
+            var classes = await classesTask;
             var classOptions = classes.Select(c => new AdminClassOptionItem
             {
                 id = c.id ?? "",
@@ -1143,8 +1162,8 @@ namespace Campusza.Services.Campusza
                 admissionbatchid = c.admissionbatchid ?? "",
             }).ToList();
 
-            var seriesList = await examSeriesService.Select(new ExamSeriesSelectReq { organizationid = orgId });
-            var sessions = await examSessionService.Select(new ExamSessionSelectReq { organizationid = orgId });
+            var seriesList = await seriesTask;
+            var sessions = await sessionsTask;
             var sessionCountBySeries = sessions
                 .GroupBy(s => s.examseriesid ?? "", StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(g => g.Key, g => g.Count(), StringComparer.OrdinalIgnoreCase);
@@ -1260,22 +1279,33 @@ namespace Campusza.Services.Campusza
         {
             var orgId = ResolveOrganizationId(req.organizationid);
 
-            var refs = MapReferenceValues(await referenceValueService.Select(new ReferenceValueSelectReq
+            var refsTask = referenceValueService.Select(new ReferenceValueSelectReq
             {
                 organizationid = orgId,
-            }));
+            });
+            var classesTask = classService.Select(new ClassSelectReq { organizationid = orgId });
+            var staffTask = staffService.Select(new StaffSelectReq { organizationid = orgId });
+            var termsTask = termService.Select(new TermSelectReq { organizationid = orgId });
+            await Task.WhenAll(refsTask, classesTask, staffTask, termsTask);
 
-            var classes = await classService.Select(new ClassSelectReq { organizationid = orgId });
-            var staffList = await staffService.Select(new StaffSelectReq { organizationid = orgId });
-            var terms = await termService.Select(new TermSelectReq { organizationid = orgId });
+            var refs = MapReferenceValues(await refsTask);
+            var classes = await classesTask;
+            var staffList = await staffTask;
+            var terms = await termsTask;
 
             var classIds = classes
                 .Select(c => c.id)
                 .Where(id => !string.IsNullOrWhiteSpace(id))
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-            var enrollments = await GetCurrentEnrollmentsForClasses(orgId, classIds);
-            var studentsByClass = enrollments
+            var enrollmentsTask = GetCurrentEnrollmentsForClasses(orgId, classIds);
+            var historicalTask = GetAllEnrollmentsForClasses(orgId, classIds);
+            await Task.WhenAll(enrollmentsTask, historicalTask);
+
+            var studentsByClass = (await enrollmentsTask)
+                .GroupBy(e => e.classid ?? "", StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.Count(), StringComparer.OrdinalIgnoreCase);
+            var historicalByClass = (await historicalTask)
                 .GroupBy(e => e.classid ?? "", StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(g => g.Key, g => g.Count(), StringComparer.OrdinalIgnoreCase);
 
@@ -1289,6 +1319,12 @@ namespace Campusza.Services.Campusza
                 staffById.TryGetValue(c.classteacherid ?? "", out var teacherName);
                 staffById.TryGetValue(c.classteacherid ?? "", out var mentorName);
                 staffById.TryGetValue(c.assistantmentorid ?? "", out var assistantName);
+                var current = studentsByClass.TryGetValue(c.id ?? "", out var count)
+                    ? count
+                    : c.currentenrollment;
+                var historical = historicalByClass.TryGetValue(c.id ?? "", out var hist)
+                    ? hist
+                    : 0;
 
                 return new AdminClassRowItem
                 {
@@ -1296,9 +1332,8 @@ namespace Campusza.Services.Campusza
                     name = c.name ?? "",
                     subject = "All Subjects",
                     teacher = !string.IsNullOrWhiteSpace(c.classteachername) ? c.classteachername : teacherName ?? "Not Assigned",
-                    students = studentsByClass.TryGetValue(c.id ?? "", out var count)
-                        ? count
-                        : c.currentenrollment,
+                    students = current,
+                    historicalstudents = historical,
                     room = c.room ?? "",
                     schedule = "Mon-Fri, 8:00 AM - 3:00 PM",
                     mentorid = c.classteacherid ?? "",
@@ -1731,6 +1766,20 @@ namespace Campusza.Services.Campusza
             {
                 organizationid = orgId,
                 iscurrent = true,
+            });
+
+            return all.Where(e => classIds.Contains(e.classid ?? "")).ToList();
+        }
+
+        private async Task<List<StudentEnrollmentWithProfile>> GetAllEnrollmentsForClasses(string orgId, HashSet<string> classIds)
+        {
+            if (classIds.Count == 0)
+                return new List<StudentEnrollmentWithProfile>();
+
+            var all = await studentEnrollmentService.SelectWithProfile(new StudentEnrollmentSelectReq
+            {
+                organizationid = orgId,
+                listallyears = true,
             });
 
             return all.Where(e => classIds.Contains(e.classid ?? "")).ToList();

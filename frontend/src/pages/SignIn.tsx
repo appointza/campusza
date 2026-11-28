@@ -13,6 +13,7 @@ import { onboardingService } from "@/services/onboarding.service";
 import { collegeService } from "@/services/college.service";
 import { rememberInstitutionType } from "@/utils/org-terminology";
 import { parseIndiaDob } from "@/utils/date";
+import { useOrgType } from "@/hooks/use-org-type";
 import { clearMustChooseSecret } from "@/utils/auth-session";
 import { describeApiError } from "@/utils/api-error";
 import { authenticationService } from "@/services/authentication.service";
@@ -38,6 +39,7 @@ const SIGNIN_COPY = {
 type StaffEmailStatus = "none" | "ready" | "setup_required";
 
 const SignIn = () => {
+  const { isCollege } = useOrgType();
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
@@ -360,7 +362,9 @@ const SignIn = () => {
               </TabsList>
 
               <TabsContent value="staff" className="mt-0 space-y-4">
-                <p className="text-sm text-muted-foreground">{SIGNIN_COPY.inviteHint}</p>
+                <p className="text-sm text-muted-foreground">
+                  {isCollege ? "Faculty: use the invite email you received" : "Teachers: use the invite email you received"}
+                </p>
                 <div className="space-y-2">
                   <Label htmlFor="signin-email">Email</Label>
                   <Input

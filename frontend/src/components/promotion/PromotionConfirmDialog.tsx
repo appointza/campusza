@@ -8,6 +8,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Loader2 } from "lucide-react";
 
 export type PromotionConfirmDetails = {
   count: number;
@@ -87,6 +88,7 @@ export function PromotionConfirmDialog({
               onConfirm();
             }}
           >
+            {confirming ? <Loader2 className="h-4 w-4 mr-2 animate-spin inline" /> : null}
             {confirming ? "Promoting…" : actionLabel}
           </AlertDialogAction>
         </AlertDialogFooter>

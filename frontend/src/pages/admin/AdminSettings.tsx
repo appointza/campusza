@@ -62,6 +62,7 @@ import {
   normalizeReferenceValueCategory,
   REFERENCE_MANAGED_SIDEBAR_ENTRIES,
   REFERENCE_MANAGED_SIDEBAR_ID,
+  getReferenceManagedSidebarEntries,
   isManagedSidebarReferenceCategory,
   getManagedSidebarReferenceEntry,
   getReferenceSidebarCategoryLabel,
@@ -529,10 +530,15 @@ const AdminSettings = () => {
     );
   }, []);
 
+  const managedSidebarEntries = useMemo(
+    () => getReferenceManagedSidebarEntries(Boolean(isCollege)),
+    [isCollege]
+  );
+
   const sidebarCategories = useMemo(() => {
-    const managedIds = REFERENCE_MANAGED_SIDEBAR_ENTRIES.map((e) => e.id);
+    const managedIds = managedSidebarEntries.map((e) => e.id);
     return [...managedIds, ...sortedCategories];
-  }, [sortedCategories]);
+  }, [sortedCategories, managedSidebarEntries]);
 
   const managedSidebarCount = useCallback(
     (categoryId: string) => {
@@ -547,9 +553,9 @@ const AdminSettings = () => {
     const q = categorySidebarSearch.trim().toLowerCase();
     if (!q) return sidebarCategories;
     return sidebarCategories.filter((c) =>
-      getReferenceSidebarCategoryLabel(c).toLowerCase().includes(q)
+      getReferenceSidebarCategoryLabel(c, Boolean(isCollege)).toLowerCase().includes(q)
     );
-  }, [sidebarCategories, categorySidebarSearch]);
+  }, [sidebarCategories, categorySidebarSearch, isCollege]);
 
   useEffect(() => {
     if (sidebarCategories.length === 0) return;
@@ -949,9 +955,9 @@ const AdminSettings = () => {
                               ? managedSidebarCount(cat)
                               : countByCategory.get(cat) ?? 0;
                             const label = isManagedSidebarReferenceCategory(cat)
-                              ? getReferenceSidebarCategoryLabel(cat)
-                              : onboardingCategoryLabel(cat as ReferenceValueCategory) ||
-                                getReferenceSidebarCategoryLabel(cat);
+                              ? getReferenceSidebarCategoryLabel(cat, Boolean(isCollege))
+                              : onboardingCategoryLabel(cat as ReferenceValueCategory, Boolean(isCollege)) ||
+                                getReferenceSidebarCategoryLabel(cat, Boolean(isCollege));
                             const selected = selectedRefCategory === cat;
                             return (
                               <li key={cat}>
@@ -988,7 +994,7 @@ const AdminSettings = () => {
                       <div className="min-w-0">
                         <h3 className="truncate text-lg font-semibold font-display text-foreground">
                           {selectedRefCategory
-                            ? getReferenceSidebarCategoryLabel(selectedRefCategory)
+                            ? getReferenceSidebarCategoryLabel(selectedRefCategory, Boolean(isCollege))
                             : "Select a category"}
                         </h3>
                         <p className="mt-0.5 text-xs text-muted-foreground">
@@ -1028,7 +1034,7 @@ const AdminSettings = () => {
                         <Input
                           placeholder={
                             selectedRefCategory && !isManagedCategorySelected
-                              ? `Search ${getReferenceSidebarCategoryLabel(selectedRefCategory)}...`
+                              ? `Search ${getReferenceSidebarCategoryLabel(selectedRefCategory, Boolean(isCollege))}...`
                               : "Search..."
                           }
                           value={refValueSearchTerm}
@@ -1179,7 +1185,7 @@ const AdminSettings = () => {
                       <SelectContent>
                         {SETTINGS_REFERENCES_LOOKUP_CATEGORIES.map((value) => (
                           <SelectItem key={value} value={value}>
-                            {onboardingCategoryLabel(value)}
+                            {onboardingCategoryLabel(value, Boolean(isCollege))}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -1303,7 +1309,7 @@ const AdminSettings = () => {
                       <SelectContent>
                         {SETTINGS_REFERENCES_LOOKUP_CATEGORIES.map((value) => (
                           <SelectItem key={value} value={value}>
-                            {onboardingCategoryLabel(value)}
+                            {onboardingCategoryLabel(value, Boolean(isCollege))}
                           </SelectItem>
                         ))}
                       </SelectContent>

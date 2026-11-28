@@ -10,6 +10,7 @@ CONN = {
 }
 
 STATEMENTS = [
+    "ALTER TABLE staff DROP CONSTRAINT IF EXISTS staff_role_check;",
     "ALTER TABLE students ADD COLUMN IF NOT EXISTS extended_profile JSONB NOT NULL DEFAULT '{}'::jsonb;",
     "ALTER TABLE users ADD COLUMN IF NOT EXISTS mobile VARCHAR(20);",
     "ALTER TABLE users ADD COLUMN IF NOT EXISTS otp_expires_at TIMESTAMP;",

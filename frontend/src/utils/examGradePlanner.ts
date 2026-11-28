@@ -120,13 +120,17 @@ export function buildPlannerRowsForSubjects(
   sessions: ExamSession[],
   subjectNames?: Record<string, string>,
   examTypeName?: string | null,
+  options?: { fallbackToAllSubjects?: boolean },
 ): GradePlannerRow[] {
   const subjects = getReferenceValuesByCategory(referenceValues, ReferenceValueCategory.SUBJECT);
   const byId = new Map(subjects.map((s) => [s.id, s]));
+  const fallback = options?.fallbackToAllSubjects !== false;
   const orderedIds =
     subjectIds.length > 0
       ? subjectIds
-      : subjects.map((s) => s.id);
+      : fallback
+        ? subjects.map((s) => s.id)
+        : [];
   const defaults = defaultMarksForExamType(examTypeName);
 
   return orderedIds.map((subjectId) => {
@@ -164,6 +168,7 @@ export function buildGradePlannerRows(
   classIds: string[],
   sessions: ExamSession[],
   examTypeName?: string | null,
+  options?: { fallbackToAllSubjects?: boolean },
 ): GradePlannerRow[] {
   return buildPlannerRowsForSubjects(
     getGradeSubjectIds(grade),
@@ -172,6 +177,7 @@ export function buildGradePlannerRows(
     sessions,
     undefined,
     examTypeName,
+    options,
   );
 }
 

@@ -135,6 +135,19 @@ namespace Campusza.Services.Campusza
             db.AddParameter(command, "updated_by", DbTypes.Types.String).Value = term.updatedby ?? "";
 
             await db.ExecuteNonQuery(command);
+
+            if (string.Equals(term.status, "active", StringComparison.OrdinalIgnoreCase))
+            {
+                var demoteCmd = db.GetCommand(@"
+                    UPDATE terms
+                    SET status = 'completed', updated_at = @now, updated_by = @actor
+                    WHERE organization_id = @organization_id AND id <> @id AND status = 'active' AND is_active = true");
+                db.AddParameter(demoteCmd, "now", DbTypes.Types.DateTime).Value = now;
+                db.AddParameter(demoteCmd, "actor", DbTypes.Types.String).Value = term.updatedby ?? "";
+                db.AddParameter(demoteCmd, "organization_id", DbTypes.Types.String).Value = term.organizationid ?? "";
+                db.AddParameter(demoteCmd, "id", DbTypes.Types.String).Value = term.id;
+                await db.ExecuteNonQuery(demoteCmd);
+            }
         }
 
         public async Task<Term> Update(Term term)
@@ -184,6 +197,18 @@ namespace Campusza.Services.Campusza
             if (await db.ExecuteNonQuery(command) > 0)
             {
                 result = true;
+                if (string.Equals(term.status, "active", StringComparison.OrdinalIgnoreCase))
+                {
+                    var demoteCmd = db.GetCommand(@"
+                        UPDATE terms
+                        SET status = 'completed', updated_at = @now, updated_by = @actor
+                        WHERE organization_id = @organization_id AND id <> @id AND status = 'active' AND is_active = true");
+                    db.AddParameter(demoteCmd, "now", DbTypes.Types.DateTime).Value = term.updatedat;
+                    db.AddParameter(demoteCmd, "actor", DbTypes.Types.String).Value = term.updatedby ?? "";
+                    db.AddParameter(demoteCmd, "organization_id", DbTypes.Types.String).Value = term.organizationid ?? "";
+                    db.AddParameter(demoteCmd, "id", DbTypes.Types.String).Value = term.id ?? "";
+                    await db.ExecuteNonQuery(demoteCmd);
+                }
             }
             return result;
         }

@@ -42,11 +42,13 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { formatDateRange, formatShortDate } from "@/utils/date";
+import { describeApiError } from "@/utils/api-error";
 import { pageService, mapReferenceValuesFromPage } from "@/services/page.service";
 import { examService } from "@/services/exam.service";
 import { useOrgType } from "@/hooks/use-org-type";
 import { orgTerms } from "@/utils/org-terminology";
 import type { ExamSeries } from "@/models/exam.model";
+import { Loader2 } from "lucide-react";
 import {
   ReferenceValueCategory,
   getReferenceValuesByCategory,
@@ -77,7 +79,7 @@ type SeriesRow = {
   sessionCount: number;
 };
 
-type TermOption = { id: string; name: string; academicYear: string };
+type TermOption = { id: string; name: string; academicYear: string; startDate?: string; endDate?: string };
 
 type LifecycleAction = "schedule" | "publish" | "cancel";
 type ExamsListLayout = "table" | "cards";
@@ -138,9 +140,10 @@ type ExamSeriesActionsProps = {
   onValidate: () => void;
   onLifecycle: (action: LifecycleAction) => void;
   layout: ExamsListLayout;
+  openingPublish?: boolean;
 };
 
-function ExamSeriesActions({ row, onEdit, onValidate, onLifecycle, layout }: ExamSeriesActionsProps) {
+function ExamSeriesActions({ row, onEdit, onValidate, onLifecycle, layout, openingPublish }: ExamSeriesActionsProps) {
   const { st, canPublishDates } = seriesLifecycleFlags(row);
   const publishDatesTitle = canPublishDates
     ? st === "draft"
@@ -155,11 +158,12 @@ function ExamSeriesActions({ row, onEdit, onValidate, onLifecycle, layout }: Exa
   const workflowButtons = (
     <Button
       size="sm"
-      disabled={!canPublishDates}
+      disabled={!canPublishDates || openingPublish}
       title={publishDatesTitle}
       onClick={() => onLifecycle("publish")}
       className={layout === "cards" ? "flex-1 min-w-[7rem]" : undefined}
     >
+      {openingPublish ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
       Publish exam dates
     </Button>
   );
@@ -249,6 +253,9 @@ const AdminExams = () => {
   const [listLayout, setListLayout] = useState<ExamsListLayout>(() => readExamsLayout());
   const { isCollege: orgIsCollege } = useOrgType();
   const [hasCollegeBatches, setHasCollegeBatches] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [actionBusy, setActionBusy] = useState(false);
+  const [openingPublishId, setOpeningPublishId] = useState<string | null>(null);
   const isCollege = orgIsCollege || hasCollegeBatches;
   const examTerms = orgTerms(isCollege);
 
@@ -319,10 +326,14 @@ const AdminExams = () => {
       setTerms(
         (Array.isArray(page.termoptions) ? page.termoptions : []).map((row) => {
           const item = row as Record<string, unknown>;
+          const start = item.startdate ? String(item.startdate).slice(0, 10) : undefined;
+          const end = item.enddate ? String(item.enddate).slice(0, 10) : undefined;
           return {
             id: String(item.id ?? ""),
             name: String(item.name ?? ""),
             academicYear: String(item.academicyear ?? ""),
+            startDate: start && start !== "0001-01-01" ? start : undefined,
+            endDate: end && end !== "0001-01-01" ? end : undefined,
           };
         })
       );
@@ -352,7 +363,17 @@ const AdminExams = () => {
 
   const openCreate = () => {
     setEditRow(null);
-    setForm({ name: "", termId: "", startDate: "", endDate: "", examTypeRefId: "", instructions: "" });
+    const firstTerm = terms[0];
+    const defaultAssessment = assessments[0]?.id ?? "";
+    setForm({
+      name: "",
+      termId: firstTerm?.id ?? "",
+      academicYear: firstTerm?.academicYear ?? "",
+      startDate: firstTerm?.startDate ?? "",
+      endDate: firstTerm?.endDate ?? "",
+      examTypeRefId: defaultAssessment,
+      instructions: "",
+    });
     setDialogOpen(true);
   };
 
@@ -366,7 +387,7 @@ const AdminExams = () => {
       academicYear: row.academicYear,
       startDate: row.startDate,
       endDate: row.endDate,
-      examTypeRefId: full?.examTypeRefId ?? "",
+      examTypeRefId: full?.examTypeRefId || assessments[0]?.id || "",
       instructions: full?.instructions ?? "",
     });
     setDialogOpen(true);
@@ -374,14 +395,60 @@ const AdminExams = () => {
 
   const onTermChange = (termId: string) => {
     const term = terms.find((t) => t.id === termId);
-    setForm((prev) => ({
-      ...prev,
-      termId,
-      academicYear: term?.academicYear ?? prev.academicYear,
-    }));
+    setForm((prev) => {
+      const termStart = term?.startDate;
+      const termEnd = term?.endDate;
+      let start = prev.startDate;
+      let end = prev.endDate;
+      if (termStart && termEnd) {
+        if (!start || start < termStart || start > termEnd) start = termStart;
+        if (!end || end > termEnd || end < termStart) end = termEnd;
+      }
+      return {
+        ...prev,
+        termId,
+        academicYear: term?.academicYear ?? prev.academicYear,
+        startDate: start,
+        endDate: end,
+      };
+    });
   };
 
   const saveSeries = async (openTimetableAfter = false) => {
+    if (!form.name.trim()) {
+      toast({ title: "Name required", description: "Please enter an exam series name.", variant: "destructive" });
+      return;
+    }
+    if (!form.termId) {
+      toast({ title: "Term required", description: "Please select a term.", variant: "destructive" });
+      return;
+    }
+    if (!form.examTypeRefId || form.examTypeRefId === "From reference values (assessment)") {
+      toast({ title: "Assessment type required", description: "Please select an assessment type.", variant: "destructive" });
+      return;
+    }
+    if (!form.startDate || !form.endDate) {
+      toast({ title: "Dates required", description: "Please enter both start and end dates.", variant: "destructive" });
+      return;
+    }
+    if (form.endDate < form.startDate) {
+      toast({ title: "Invalid date range", description: "End date must be on or after start date.", variant: "destructive" });
+      return;
+    }
+
+    const selectedTerm = terms.find((t) => t.id === form.termId);
+    if (selectedTerm?.startDate && selectedTerm?.endDate) {
+      if (form.startDate < selectedTerm.startDate || form.endDate > selectedTerm.endDate) {
+        toast({
+          title: "Dates outside term",
+          description: `Exam series dates must fall within the selected term (${formatShortDate(selectedTerm.startDate)} – ${formatShortDate(selectedTerm.endDate)}).`,
+          variant: "destructive",
+        });
+        return;
+      }
+    }
+
+    setSaving(true);
     try {
       const saved = await examService.saveSeries(form);
       setDialogOpen(false);
@@ -397,15 +464,13 @@ const AdminExams = () => {
       }
       toast({ title: "Exam series updated" });
     } catch (error: unknown) {
-      const msg =
-        error && typeof error === "object" && "response" in error
-          ? String((error as { response?: { data?: { message?: string } } }).response?.data?.message ?? "")
-          : "";
       toast({
         title: "Could not save series",
-        description: msg || (error instanceof Error ? error.message : "Check dates and term."),
+        description: describeApiError(error, "Check dates and term."),
         variant: "destructive",
       });
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -423,6 +488,9 @@ const AdminExams = () => {
   };
 
   const startLifecycle = async (id: string, action: LifecycleAction) => {
+    if (action === "publish") {
+      setOpeningPublishId(id);
+    }
     try {
       const result = await examService.validateSeries(id);
       const errors = action === "cancel" ? [] : (result.errors ?? []);
@@ -448,11 +516,14 @@ const AdminExams = () => {
       setValidationOpen(true);
     } catch {
       toast({ title: "Could not validate series", variant: "destructive" });
+    } finally {
+      setOpeningPublishId(null);
     }
   };
 
   const confirmLifecycle = async () => {
     if (!pendingAction) return;
+    setActionBusy(true);
     try {
       if (pendingAction.action === "schedule") {
         await examService.scheduleSeries(pendingAction.id);
@@ -480,12 +551,16 @@ const AdminExams = () => {
         toast({ title: "Series cancelled" });
       }
       await load();
+      setValidationOpen(false);
+      setPendingAction(null);
     } catch (error: unknown) {
       toast({
         title: "Action failed",
-        description: error instanceof Error ? error.message : "See server message.",
+        description: describeApiError(error, "See server message."),
         variant: "destructive",
       });
+    } finally {
+      setActionBusy(false);
     }
   };
 
@@ -494,6 +569,8 @@ const AdminExams = () => {
     setDialogOpen(false);
     void startLifecycle(editRow.id, action);
   };
+
+  const selectedTerm = terms.find((t) => t.id === form.termId);
 
   return (
     <DashboardLayout role="admin">
@@ -544,57 +621,96 @@ const AdminExams = () => {
                   />
                 </div>
                 <div>
-                  <Label>Term</Label>
+                  <Label>Term *</Label>
                   <Select value={form.termId} onValueChange={onTermChange}>
                     <SelectTrigger aria-label="Term">
                       <SelectValue placeholder="Select term" />
                     </SelectTrigger>
                     <SelectContent>
-                      {terms.map((t) => (
-                        <SelectItem key={t.id} value={t.id}>
-                          {termOptionLabel(t)}
+                      {terms.length === 0 ? (
+                        <SelectItem value="no-terms" disabled>
+                          No terms available
                         </SelectItem>
-                      ))}
+                      ) : (
+                        terms.map((t) => (
+                          <SelectItem key={t.id} value={t.id}>
+                            {termOptionLabel(t)}
+                          </SelectItem>
+                        ))
+                      )}
                     </SelectContent>
                   </Select>
+                  {selectedTerm?.startDate && selectedTerm?.endDate ? (
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Term dates: {formatShortDate(selectedTerm.startDate)} – {formatShortDate(selectedTerm.endDate)}.{" "}
+                      <Link to="/admin/terms" className="underline font-medium hover:text-foreground">
+                        Add term
+                      </Link>
+                    </p>
+                  ) : (
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Need another term?{" "}
+                      <Link to="/admin/terms" className="underline font-medium hover:text-foreground">
+                        Add term
+                      </Link>
+                    </p>
+                  )}
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <Label htmlFor="series-start">Start date</Label>
+                    <Label htmlFor="series-start">Start date *</Label>
                     <Input
                       id="series-start"
                       type="date"
                       value={form.startDate}
+                      min={selectedTerm?.startDate}
+                      max={selectedTerm?.endDate || form.endDate || undefined}
                       onChange={(e) => setForm({ ...form, startDate: e.target.value })}
                     />
                   </div>
                   <div>
-                    <Label htmlFor="series-end">End date</Label>
+                    <Label htmlFor="series-end">End date *</Label>
                     <Input
                       id="series-end"
                       type="date"
                       value={form.endDate}
+                      min={form.startDate || selectedTerm?.startDate || undefined}
+                      max={selectedTerm?.endDate}
                       onChange={(e) => setForm({ ...form, endDate: e.target.value })}
                     />
                   </div>
                 </div>
                 <div>
-                  <Label>Assessment type</Label>
+                  <Label>Assessment type *</Label>
                   <Select
                     value={form.examTypeRefId}
                     onValueChange={(v) => setForm({ ...form, examTypeRefId: v })}
                   >
                     <SelectTrigger aria-label="Assessment type">
-                      <SelectValue placeholder="From reference values (assessment)" />
+                      <SelectValue placeholder="Select assessment type" />
                     </SelectTrigger>
                     <SelectContent>
-                      {assessments.map((a) => (
-                        <SelectItem key={a.id} value={a.id}>
-                          {a.name}
+                      {assessments.length === 0 ? (
+                        <SelectItem value="no-assessments" disabled>
+                          No assessment types found in Settings
                         </SelectItem>
-                      ))}
+                      ) : (
+                        assessments.map((a) => (
+                          <SelectItem key={a.id} value={a.id}>
+                            {a.name}
+                          </SelectItem>
+                        ))
+                      )}
                     </SelectContent>
                   </Select>
+                  {assessments.length === 0 ? (
+                    <p className="text-xs text-muted-foreground mt-1">
+                      No assessment types yet.{" "}
+                      <Link to="/admin/settings" className="underline font-medium hover:text-foreground">
+                        Add assessment types in Settings
+                      </Link>
+                    </p>
+                  ) : null}
                 </div>
                 <div>
                   <Label htmlFor="series-instructions">Instructions</Label>
@@ -620,21 +736,29 @@ const AdminExams = () => {
                   {editRow &&
                   ((normalizeSeriesStatus(editRow.status) === "draft" && editRow.sessionCount > 0) ||
                     normalizeSeriesStatus(editRow.status) === "scheduled") ? (
-                    <Button type="button" onClick={() => openLifecycleFromEdit("publish")}>
+                    <Button
+                      type="button"
+                      disabled={actionBusy || saving}
+                      onClick={() => openLifecycleFromEdit("publish")}
+                    >
+                      {actionBusy ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
                       Publish exam dates
                     </Button>
                   ) : null}
                   {editRow ? (
                     <>
-                      <Button type="button" variant="secondary" onClick={() => saveSeries(false)}>
+                      <Button type="button" variant="secondary" disabled={saving || actionBusy} onClick={() => void saveSeries(false)}>
+                        {saving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
                         Save details
                       </Button>
-                      <Button type="button" onClick={() => saveSeries(true)}>
+                      <Button type="button" disabled={saving || actionBusy} onClick={() => void saveSeries(true)}>
+                        {saving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
                         Save & open timetable
                       </Button>
                     </>
                   ) : (
-                    <Button type="button" onClick={() => saveSeries(true)}>
+                    <Button type="button" disabled={saving || actionBusy} onClick={() => void saveSeries(true)}>
+                      {saving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
                       Save & open timetable
                     </Button>
                   )}
@@ -758,6 +882,7 @@ const AdminExams = () => {
                           onEdit={() => void openEdit(row)}
                           onValidate={() => void runValidateOnly(row.id)}
                           onLifecycle={(action) => void startLifecycle(row.id, action)}
+                          openingPublish={openingPublishId === row.id}
                         />
                       </CardContent>
                     </Card>
@@ -816,6 +941,7 @@ const AdminExams = () => {
                               onEdit={() => void openEdit(row)}
                               onValidate={() => void runValidateOnly(row.id)}
                               onLifecycle={(action) => void startLifecycle(row.id, action)}
+                              openingPublish={openingPublishId === row.id}
                             />
                           </TableCell>
                         </TableRow>
@@ -846,7 +972,8 @@ const AdminExams = () => {
         requireReason={pendingAction?.action === "cancel"}
         reason={cancelReason}
         onReasonChange={setCancelReason}
-        onConfirm={confirmLifecycle}
+        onConfirm={() => void confirmLifecycle()}
+        confirming={actionBusy}
       />
     </DashboardLayout>
   );

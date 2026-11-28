@@ -186,17 +186,26 @@ export const getStaffStatusLabel = (status: StaffStatus): string => {
   return labels[status];
 };
 
-export const getStaffRoleLabel = (role: StaffRole): string => {
-  const labels: Record<StaffRole, string> = {
-    teacher: "Teacher",
+export const getStaffRoleLabel = (role: StaffRole | string, isCollege = false): string => {
+  const key = String(role || "").trim().toLowerCase();
+  if (isCollege) {
+    if (key === "teacher" || key === "faculty") return "Faculty";
+    if (key === "hod" || key === "head_of_department") return "HOD";
+    if (key === "section_advisor" || key === "sectionadvisor") return "Section advisor";
+  }
+  const labels: Record<string, string> = {
+    teacher: isCollege ? "Faculty" : "Teacher",
     administrator: "Administrator",
     counselor: "Counselor",
     coach: "Coach",
     librarian: "Librarian",
     nurse: "Nurse",
     other: "Other",
+    faculty: "Faculty",
+    hod: "HOD",
+    section_advisor: "Section advisor",
   };
-  return labels[role];
+  return labels[key] || (role ? String(role).charAt(0).toUpperCase() + String(role).slice(1) : "—");
 };
 
 export const getLeaveStatusColor = (status: LeaveStatus): string => {

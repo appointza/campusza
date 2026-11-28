@@ -124,7 +124,7 @@ const COLLEGE_TERMS: OrgTerms = {
   studentEmailPlaceholder: "student@college.edu",
   adminEmailPlaceholder: "admin@yourinstitution.edu",
   websitePlaceholder: "https://www.yourinstitution.edu",
-  staffEmailPlaceholder: "faculty@college.edu",
+  staffEmailPlaceholder: "name@college.edu",
   searchStudentsPlaceholder: "Search students by name, ID, section, or year...",
   allClassesInYear: "All sections in this year",
   loadFromClassConfig: "Load from section config",

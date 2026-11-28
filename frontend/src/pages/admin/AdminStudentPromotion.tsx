@@ -260,7 +260,7 @@ const AdminStudentPromotion = () => {
     const init: typeof promoteSelections = {};
     promoteCandidates.forEach((s, i) => {
       init[s.internalId] = {
-        selected: false,
+        selected: true,
         outcome: "promote",
         rollNumber: s.rollNumber ?? i + 1,
       };
@@ -663,7 +663,7 @@ const AdminStudentPromotion = () => {
                       ) : (
                         promoteCandidates.map((s) => {
                           const sel = promoteSelections[s.internalId] ?? {
-                            selected: false,
+                            selected: true,
                             outcome: "promote" as PromotionOutcome,
                             rollNumber: 1,
                           };

@@ -105,6 +105,27 @@ export const REFERENCE_MANAGED_SIDEBAR_ENTRIES: ReadonlyArray<{
   },
 ];
 
+export function getReferenceManagedSidebarEntries(isCollege = false): typeof REFERENCE_MANAGED_SIDEBAR_ENTRIES {
+  if (!isCollege) return REFERENCE_MANAGED_SIDEBAR_ENTRIES;
+  return REFERENCE_MANAGED_SIDEBAR_ENTRIES.map((entry) => {
+    if (entry.id === REFERENCE_MANAGED_SIDEBAR_ID.SCHOOL_ROOMS) {
+      return {
+        ...entry,
+        screenLabel: "Rooms",
+        description: "Section rooms, timetable periods, and exam seating.",
+      };
+    }
+    if (entry.id === REFERENCE_MANAGED_SIDEBAR_ID.ACADEMIC_TERMS) {
+      return {
+        ...entry,
+        screenLabel: "Academic semesters",
+        description: "Semester names, start/end dates, and status for each academic year.",
+      };
+    }
+    return entry;
+  });
+}
+
 /** @deprecated Use REFERENCE_MANAGED_SIDEBAR_ENTRIES */
 export const REFERENCE_MANAGED_ON_OTHER_SCREENS = REFERENCE_MANAGED_SIDEBAR_ENTRIES.map(
   ({ id, route, screenLabel, description }) => ({
@@ -127,10 +148,10 @@ export function getManagedSidebarReferenceEntry(category: string | undefined | n
 }
 
 /** Label for References sidebar + header (reference category or managed entry). */
-export function getReferenceSidebarCategoryLabel(category: string): string {
-  const managed = getManagedSidebarReferenceEntry(category);
+export function getReferenceSidebarCategoryLabel(category: string, isCollege = false): string {
+  const managed = getReferenceManagedSidebarEntries(isCollege).find((e) => e.id === category);
   if (managed) return managed.screenLabel;
-  return getReferenceValueCategoryLabel(category);
+  return getReferenceValueCategoryLabel(category, isCollege);
 }
 
 export function getReferenceCategoryManagedElsewhere(
@@ -295,19 +316,22 @@ export const getReferenceValueStatusColor = (status: ReferenceValueStatus): stri
   }
 };
 
-export const getReferenceValueCategoryLabel = (category: ReferenceValueCategory | string): string => {
+export const getReferenceValueCategoryLabel = (
+  category: ReferenceValueCategory | string,
+  isCollege = false
+): string => {
   const labels: Record<string, string> = {
     [ReferenceValueCategory.DEPARTMENT]: "Department",
     [ReferenceValueCategory.SUBJECT]: "Subject",
-    [ReferenceValueCategory.GRADE]: "Grade",
-    [ReferenceValueCategory.CLASS_SECTION]: "Class Section",
+    [ReferenceValueCategory.GRADE]: isCollege ? "Year/Level" : "Grade",
+    [ReferenceValueCategory.CLASS_SECTION]: isCollege ? "Section" : "Class Section",
     [ReferenceValueCategory.COUNTRY]: "Country",
     [ReferenceValueCategory.STATE]: "State",
     [ReferenceValueCategory.CITY]: "City",
     [ReferenceValueCategory.BLOOD_GROUP]: "Blood Group",
     [ReferenceValueCategory.GENDER]: "Gender",
     [ReferenceValueCategory.RELATIONSHIP]: "Relationship",
-    [ReferenceValueCategory.STAFF_ROLE]: "Staff Role",
+    [ReferenceValueCategory.STAFF_ROLE]: isCollege ? "Faculty role" : "Staff Role",
     [ReferenceValueCategory.LEAVE_TYPE]: "Leave Type",
     [ReferenceValueCategory.PAYMENT_MODE]: "Payment Mode",
     [ReferenceValueCategory.FEE_TYPE]: "Fee Type",
@@ -316,13 +340,13 @@ export const getReferenceValueCategoryLabel = (category: ReferenceValueCategory 
     [ReferenceValueCategory.SEMESTER_TYPE]: "Semester Type",
     [ReferenceValueCategory.ACADEMIC_YEAR]: "Academic Year",
     [ReferenceValueCategory.ASSESSMENT]: "Exam / test types",
-    [ReferenceValueCategory.ASSESSMENT_COMPONENT]: "Grade columns",
+    [ReferenceValueCategory.ASSESSMENT_COMPONENT]: isCollege ? "Mark columns" : "Grade columns",
     [ReferenceValueCategory.ASSESSMENT_TYPE]: "Assessment Type",
     [ReferenceValueCategory.ASSESSMENT_STATUS]: "Assessment Status",
     [ReferenceValueCategory.ATTENDANCE_STATUS]: "Attendance Status",
     [ReferenceValueCategory.STUDENT_STATUS]: "Student Status",
     [ReferenceValueCategory.STAFF_STATUS]: "Staff Status",
-    [ReferenceValueCategory.TERM_STATUS]: "Term Status",
+    [ReferenceValueCategory.TERM_STATUS]: isCollege ? "Semester Status" : "Term Status",
     [ReferenceValueCategory.FEE_STATUS]: "Fee Status",
     [ReferenceValueCategory.CERTIFICATE_STATUS]: "Certificate Status",
     [ReferenceValueCategory.GRADE_STATUS]: "Grade Status",
@@ -332,7 +356,7 @@ export const getReferenceValueCategoryLabel = (category: ReferenceValueCategory 
     [ReferenceValueCategory.SUBSCRIPTION_PLAN]: "Subscription Plan",
     [ReferenceValueCategory.USER_ROLE]: "User Role",
     [ReferenceValueCategory.USER_STATUS]: "User Status",
-    [ReferenceValueCategory.ROOM_NUMBER]: "Room Number",
+    [ReferenceValueCategory.ROOM_NUMBER]: isCollege ? "Rooms" : "Room Number",
     [ReferenceValueCategory.PERIOD]: "Period / Time Slot",
     [ReferenceValueCategory.OTHER]: "Other",
   };

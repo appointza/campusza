@@ -28,6 +28,7 @@ import {
   type ReferenceValue,
 } from "@/models/referencevalue.model";
 import { academicYearsMatch } from "@/utils/academic-year-match";
+import { cn } from "@/lib/utils";
 import { readablePart } from "@/utils/class-label";
 import { orgTerms } from "@/utils/org-terminology";
 import type { Term } from "@/models/term.model";
@@ -89,6 +90,7 @@ export function CreateStudentFeesDialog({
   const [shareClassesAcrossTerms, setShareClassesAcrossTerms] = useState(true);
   const [isCollege, setIsCollege] = useState(false);
   const feeTerms = orgTerms(isCollege);
+  const [feeTargetType, setFeeTargetType] = useState<"class" | "individual">("class");
   const [formYearId, setFormYearId] = useState("");
   const [formTermId, setFormTermId] = useState(OPTIONAL);
   const [formClassId, setFormClassId] = useState(OPTIONAL);
@@ -133,6 +135,7 @@ export function CreateStudentFeesDialog({
     setFormTermId(initialTermId && initialTermId !== "all" ? initialTermId : OPTIONAL);
     setFormClassId(initialClassId && initialClassId !== "all" ? initialClassId : OPTIONAL);
     setFormStudentId(OPTIONAL);
+    setFeeTargetType("class");
     setDraft({
       title: "",
       totalAmount: "",
@@ -213,8 +216,12 @@ export function CreateStudentFeesDialog({
     } else {
       parts.push(`${classesForForm.length} ${feeTerms.classOrClasses}`);
     }
-    if (formStudentId !== OPTIONAL) parts.push("one student");
-    else parts.push("all enrolled students in scope");
+    if (feeTargetType === "individual") {
+      const student = classStudents.find((s) => s.id === formStudentId);
+      parts.push(student ? (student.fullName || student.firstName) : "one student (select below)");
+    } else {
+      parts.push("all enrolled students in scope");
+    }
     return parts.join(" · ");
   }, [
     formYearId,
@@ -222,6 +229,8 @@ export function CreateStudentFeesDialog({
     formTermId,
     formClassId,
     formStudentId,
+    feeTargetType,
+    classStudents,
     terms,
     allClasses,
     classesForForm.length,
@@ -285,6 +294,16 @@ export function CreateStudentFeesDialog({
     if (!draft.title.trim() || Number.isNaN(total) || total < 0) {
       toast({ title: "Title and valid amount required", variant: "destructive" });
       return;
+    }
+    if (feeTargetType === "individual") {
+      if (formClassId === OPTIONAL) {
+        toast({ title: `Select a ${feeTerms.classSingularLower} for the student`, variant: "destructive" });
+        return;
+      }
+      if (formStudentId === OPTIONAL) {
+        toast({ title: "Select a student", description: "Choose a student for this one-off fee.", variant: "destructive" });
+        return;
+      }
     }
     const targets = classesForForm;
     if (formStudentId !== OPTIONAL) {
@@ -367,14 +386,50 @@ export function CreateStudentFeesDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="font-display">Create student fees</DialogTitle>
+          <DialogTitle className="font-display">Add fee</DialogTitle>
           <DialogDescription>
-            Academic year is required. Term and {feeTerms.classSingularLower} are optional — leave blank to include
-            all {feeTerms.classesLower} in the year (or all {feeTerms.classesLower} in the term if you pick one).
+            {feeTargetType === "class"
+              ? `Generate fee ledger rows for an entire ${feeTerms.classSingularLower} or all ${feeTerms.classesLower} in the academic year.`
+              : "Create a one-off fee ledger row for an individual student."}
           </DialogDescription>
         </DialogHeader>
 
         <div className="grid gap-4 py-2">
+          <div className="grid grid-cols-2 gap-1 p-1 bg-muted/60 rounded-lg border text-sm">
+            <button
+              type="button"
+              className={cn(
+                "py-1.5 px-3 rounded-md font-medium text-xs sm:text-sm transition-colors text-center",
+                feeTargetType === "class"
+                  ? "bg-background text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+              onClick={() => {
+                setFeeTargetType("class");
+                setFormStudentId(OPTIONAL);
+              }}
+            >
+              For a whole {feeTerms.classSingularLower}
+            </button>
+            <button
+              type="button"
+              className={cn(
+                "py-1.5 px-3 rounded-md font-medium text-xs sm:text-sm transition-colors text-center",
+                feeTargetType === "individual"
+                  ? "bg-background text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+              onClick={() => {
+                setFeeTargetType("individual");
+                if (formClassId === OPTIONAL && classPickerOptions.length > 0) {
+                  setFormClassId(classPickerOptions[0].id);
+                }
+              }}
+            >
+              One-off student fee
+            </button>
+          </div>
+
           <div className="rounded-md border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
             <span className="font-medium text-foreground">Scope: </span>
             {scopeSummary}
@@ -415,7 +470,7 @@ export function CreateStudentFeesDialog({
               </Select>
             </div>
             <div className="space-y-2">
-              <Label>{feeTerms.classNoun} (optional)</Label>
+              <Label>{feeTerms.classNoun} {feeTargetType === "individual" ? <span className="text-destructive">*</span> : "(optional)"}</Label>
               <Select
                 value={formClassId}
                 onValueChange={(v) => {
@@ -428,7 +483,9 @@ export function CreateStudentFeesDialog({
                   <SelectValue placeholder={feeTerms.allClasses} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={OPTIONAL}>All {feeTerms.classesLower} in scope</SelectItem>
+                  {feeTargetType === "class" ? (
+                    <SelectItem value={OPTIONAL}>All {feeTerms.classesLower} in scope</SelectItem>
+                  ) : null}
                   {classPickerOptions.map((c) => (
                     <SelectItem key={c.id} value={c.id}>
                       {c.name}
@@ -438,34 +495,35 @@ export function CreateStudentFeesDialog({
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-2 sm:col-span-2">
-              <Label>Student (optional)</Label>
-              <Select
-                value={formStudentId}
-                onValueChange={setFormStudentId}
-                disabled={formClassId === OPTIONAL || classStudents.length === 0}
-              >
-                <SelectTrigger className="h-9">
-                  <SelectValue
-                    placeholder={
-                      formClassId === OPTIONAL
-                        ? "Select a class first"
-                        : classStudents.length
-                          ? "All students in class"
-                          : "No students in class"
-                    }
-                  />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={OPTIONAL}>All students in scope</SelectItem>
-                  {classStudents.map((s) => (
-                    <SelectItem key={s.id} value={s.id}>
-                      {s.fullName || `${s.firstName} ${s.lastName}`.trim()} ({s.studentId})
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+            {feeTargetType === "individual" ? (
+              <div className="space-y-2 sm:col-span-2">
+                <Label>Student <span className="text-destructive">*</span></Label>
+                <Select
+                  value={formStudentId}
+                  onValueChange={setFormStudentId}
+                  disabled={formClassId === OPTIONAL || classStudents.length === 0}
+                >
+                  <SelectTrigger className="h-9">
+                    <SelectValue
+                      placeholder={
+                        formClassId === OPTIONAL
+                          ? `Select a ${feeTerms.classSingularLower} first`
+                          : classStudents.length
+                            ? "Select student"
+                            : `No students in this ${feeTerms.classSingularLower}`
+                      }
+                    />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {classStudents.map((s) => (
+                      <SelectItem key={s.id} value={s.id}>
+                        {s.fullName || `${s.firstName} ${s.lastName}`.trim()} ({s.studentId})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            ) : null}
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2 border-t pt-4">
@@ -542,7 +600,7 @@ export function CreateStudentFeesDialog({
             {feeTerms.loadFromClassConfig}
           </Button>
           <Button type="button" onClick={() => void handleSubmit()} disabled={creating || !formYearId}>
-            {creating ? "Creating…" : "Create fees"}
+            {creating ? "Adding…" : "Add fee"}
           </Button>
         </DialogFooter>
       </DialogContent>

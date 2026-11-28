@@ -336,7 +336,7 @@ const AdminDashboard = () => {
               </Button>
               <Button variant="outline" className="h-20 flex-col gap-2" onClick={() => navigate("/admin/staff/new")}>
                 <Users className="w-6 h-6 text-secondary" />
-                <span>Add Staff</span>
+                <span>{isCollege ? "Add Faculty" : "Add Staff"}</span>
               </Button>
               <Button variant="outline" className="h-20 flex-col gap-2" onClick={() => navigate("/admin/reports")}>
                 <FileText className="w-6 h-6 text-accent" />

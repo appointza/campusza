@@ -166,9 +166,9 @@ export function countByCategory(values: ReferenceValue[]): Record<string, number
 export function collegeOnboardingSpec(spec: OnboardingCategorySpec): OnboardingCategorySpec {
   switch (spec.category) {
     case ReferenceValueCategory.GRADE:
-      return { ...spec, label: "Semester labels", required: false, why: "A college uses a programme and a batch. School grades are not used.", suggestions: [] };
+      return { ...spec, label: "Year/Level", required: false, why: "A college uses a programme and a batch. School grades are not used.", suggestions: [] };
     case ReferenceValueCategory.CLASS_SECTION:
-      return { ...spec, label: "Section letter", why: "A section is one group in a batch, such as A or B.", suggestions: spec.suggestions };
+      return { ...spec, label: "Section", why: "A section is one group in a batch, such as A or B.", suggestions: spec.suggestions };
     case ReferenceValueCategory.ASSESSMENT_COMPONENT:
       return { ...spec, label: "Mark columns", why: "Columns on the marks register, such as Internal and External.", suggestions: spec.suggestions };
     case ReferenceValueCategory.DEPARTMENT:
@@ -215,9 +215,12 @@ export function collegeOnboardingSpec(spec: OnboardingCategorySpec): OnboardingC
         why: "Semester subjects, such as Programming in C, are added on the programme.",
         suggestions: [
           { code: "PROG_C", name: "Programming in C" },
-          { code: "ENG", name: "English" },
+          { code: "DS", name: "Data Structures" },
+          { code: "DBMS", name: "Database Management Systems" },
           { code: "MATH", name: "Mathematics" },
-          { code: "ACC", name: "Accountancy" },
+          { code: "ENG", name: "English" },
+          { code: "ACC", name: "Financial Accounting" },
+          { code: "ECO", name: "Business Economics" },
         ],
       };
     default:
@@ -230,6 +233,10 @@ export function getOnboardingStatus(
   termCount: number,
   college = false,
   hasProgrammeSection = true,
+  /** At least one school room exists. */
+  hasRoom = true,
+  /** First class/section has a room assigned (not empty / Not set). */
+  hasFirstPlacementRoom = true,
 ): OnboardingStatus {
   const counts = countByCategory(values);
   const specs = college ? ONBOARDING_CATEGORIES.map(collegeOnboardingSpec) : ONBOARDING_CATEGORIES;
@@ -241,7 +248,12 @@ export function getOnboardingStatus(
   const hasTerm = termCount > 0;
   const programmeOk = !college || hasProgrammeSection;
   return {
-    complete: missingCategories.length === 0 && hasTerm && programmeOk,
+    complete:
+      missingCategories.length === 0 &&
+      hasTerm &&
+      programmeOk &&
+      hasRoom &&
+      hasFirstPlacementRoom,
     missingCategories,
     hasTerm,
     counts,
@@ -252,9 +264,11 @@ export function categoryHasValues(counts: Record<string, number>, category: Refe
   return (counts[category] ?? 0) > 0;
 }
 
-export function onboardingCategoryLabel(category: ReferenceValueCategory): string {
-  return ONBOARDING_CATEGORIES.find((c) => c.category === category)?.label
-    ?? getReferenceValueCategoryLabel(category);
+export function onboardingCategoryLabel(category: ReferenceValueCategory, isCollege = false): string {
+  const base = ONBOARDING_CATEGORIES.find((c) => c.category === category);
+  if (!base) return getReferenceValueCategoryLabel(category, isCollege);
+  if (!isCollege) return base.label;
+  return collegeOnboardingSpec(base).label;
 }
 
 /** Lookup categories editable under Admin → Settings → References (excludes rooms/terms panels). */

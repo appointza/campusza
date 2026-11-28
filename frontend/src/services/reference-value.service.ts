@@ -2,11 +2,21 @@ import apiClient, { ActionRes } from './api.service';
 import { ReferenceValue, normalizeReferenceValueCategory } from '@/models/referencevalue.model';
 import { staffService } from './staff.service';
 
+type RefCacheEntry = { at: number; items: ReferenceValue[] };
+
 class ReferenceValueService {
     private static instance: ReferenceValueService;
     private readonly endpoint = '/campusza/referencevalue';
+    private readonly cacheTtlMs = 30_000;
+    private allCache: RefCacheEntry | null = null;
+    private categoryCache = new Map<string, RefCacheEntry>();
 
     private constructor() { }
+
+    private invalidateCache() {
+        this.allCache = null;
+        this.categoryCache.clear();
+    }
 
     public static getInstance(): ReferenceValueService {
         if (!ReferenceValueService.instance) {
@@ -113,27 +123,44 @@ class ReferenceValueService {
     }
 
     public async getAll(): Promise<ReferenceValue[]> {
+        const orgId = this.getOrganizationId();
+        const now = Date.now();
+        if (this.allCache && now - this.allCache.at < this.cacheTtlMs) {
+            return this.allCache.items;
+        }
         const response = await apiClient.post<ActionRes<ReferenceValue[]>>(`${this.endpoint}/Select`, {
             item: {
                 id: '',
                 category: '',
                 code: '',
                 status: '',
-                organizationid: this.getOrganizationId(),
+                organizationid: orgId,
             }
         });
-        return this.forThisOrganization(response.data.item.map(this.mapFromServer));
+        const items = this.forThisOrganization(response.data.item.map(this.mapFromServer));
+        this.allCache = { at: now, items };
+        return items;
     }
 
     public async getByCategory(category: string): Promise<ReferenceValue[]> {
+        const orgId = this.getOrganizationId();
+        const key = `${orgId}::${normalizeReferenceValueCategory(category)}`;
+        const now = Date.now();
+        const cached = this.categoryCache.get(key);
+        if (cached && now - cached.at < this.cacheTtlMs) {
+            return cached.items;
+        }
         const response = await apiClient.post<ActionRes<ReferenceValue[]>>(`${this.endpoint}/Select`, {
-            item: { category: category, organizationid: this.getOrganizationId() }
+            item: { category: category, organizationid: orgId }
         });
-        return this.forThisOrganization(response.data.item.map(this.mapFromServer));
+        const items = this.forThisOrganization(response.data.item.map(this.mapFromServer));
+        this.categoryCache.set(key, { at: now, items });
+        return items;
     }
 
     public async create(data: Partial<ReferenceValue>): Promise<ReferenceValue> {
         const response = await apiClient.post<ActionRes<ReferenceValue>>(`${this.endpoint}/Save`, { item: this.mapToServer(data, 'create') });
+        this.invalidateCache();
         return this.mapFromServer(response.data.item);
     }
 
@@ -142,6 +169,7 @@ class ReferenceValueService {
             throw new Error('System reference values cannot be changed.');
         }
         const response = await apiClient.post<ActionRes<ReferenceValue>>(`${this.endpoint}/Save`, { item: this.mapToServer(data, 'update') });
+        this.invalidateCache();
         return this.mapFromServer(response.data.item);
     }
 
@@ -149,6 +177,7 @@ class ReferenceValueService {
         const response = await apiClient.post<ActionRes<boolean>>(`${this.endpoint}/Delete`, {
             item: { id, organizationid: this.getOrganizationId(), updatedby: this.getUserId() }
         });
+        this.invalidateCache();
         return response.data.item;
     }
 }

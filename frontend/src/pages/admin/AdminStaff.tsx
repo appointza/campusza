@@ -39,8 +39,9 @@ import {
   resolveReferenceValueName,
   type ReferenceValue,
 } from "@/models/referencevalue.model";
+import { useOrgType } from "@/hooks/use-org-type";
 
-const ROLE_OPTIONS: { value: StaffRole; label: string }[] = [
+const BASE_ROLE_OPTIONS: { value: StaffRole; label: string }[] = [
   { value: "teacher", label: "Teacher" },
   { value: "administrator", label: "Administrator" },
   { value: "counselor", label: "Counselor" },
@@ -48,6 +49,12 @@ const ROLE_OPTIONS: { value: StaffRole; label: string }[] = [
   { value: "librarian", label: "Librarian" },
   { value: "nurse", label: "Nurse" },
   { value: "other", label: "Other" },
+];
+
+const COLLEGE_EXTRA_ROLES: { value: string; label: string }[] = [
+  { value: "faculty", label: "Faculty" },
+  { value: "hod", label: "HOD" },
+  { value: "section_advisor", label: "Section advisor" },
 ];
 
 const STATUS_OPTIONS: { value: StaffStatus; label: string }[] = [
@@ -68,8 +75,8 @@ type StaffEditForm = {
   subjects: string[];
 };
 
-function asRole(value: string | undefined): StaffRole {
-  return ROLE_OPTIONS.some((option) => option.value === value) ? (value as StaffRole) : "teacher";
+function asRole(value: string | undefined, roleOptions: { value: string }[]): StaffRole {
+  return roleOptions.some((option) => option.value === value) ? (value as StaffRole) : "teacher";
 }
 
 function asStatus(value: string | undefined): StaffStatus {
@@ -86,13 +93,17 @@ function departmentValidationMessage(department: string, options: { id: string }
   return null;
 }
 
-function staffToEditForm(staff: Staff, referenceValues: ReferenceValue[]): StaffEditForm {
+function staffToEditForm(
+  staff: Staff,
+  referenceValues: ReferenceValue[],
+  roleOptions: { value: string }[]
+): StaffEditForm {
   return {
     firstName: staff.firstName || "",
     lastName: staff.lastName || "",
     email: staff.email || "",
     phone: staff.phone || "",
-    role: asRole(staff.role),
+    role: asRole(staff.role, roleOptions),
     department: resolveReferenceValueId(referenceValues, ReferenceValueCategory.DEPARTMENT, staff.department),
     status: asStatus(staff.status),
     subjects: normalizeReferenceValueIds(
@@ -178,10 +189,10 @@ function StaffField({ label, children }: { label: string; children: ReactNode })
   );
 }
 
-function formatRole(role: string) {
+function formatRole(role: string, isCollege = false) {
   if (!role) return "—";
   try {
-    return getStaffRoleLabel(role as StaffRole);
+    return getStaffRoleLabel(role as StaffRole, isCollege);
   } catch {
     return role.charAt(0).toUpperCase() + role.slice(1);
   }
@@ -199,6 +210,7 @@ function formatStatus(status: string) {
 const AdminStaff = () => {
   const { toast } = useToast();
   const navigate = useNavigate();
+  const { isCollege } = useOrgType();
   const [staffData, setStaffData] = useState<Staff[]>([]);
   const [referenceValues, setReferenceValues] = useState<ReferenceValue[]>([]);
   const [loading, setLoading] = useState(false);
@@ -219,6 +231,34 @@ const AdminStaff = () => {
     () => getReferenceValuesByCategory(referenceValues, ReferenceValueCategory.SUBJECT),
     [referenceValues]
   );
+  const roleOptions = useMemo(() => {
+    const college = Boolean(isCollege);
+    const fromRefs = getReferenceValuesByCategory(referenceValues, ReferenceValueCategory.STAFF_ROLE)
+      .map((r) => {
+        let value = (r.code || r.name || "").trim().toLowerCase().replace(/[\s-]+/g, "_") || r.id;
+        if (college && value === "teacher") {
+          value = "faculty";
+        }
+        return {
+          value,
+          label: getStaffRoleLabel(r.name || r.code, college),
+        };
+      })
+      .filter((r) => r.value);
+    const base = college
+      ? [
+          ...COLLEGE_EXTRA_ROLES,
+          ...BASE_ROLE_OPTIONS.filter((o) => o.value !== "teacher"),
+        ]
+      : BASE_ROLE_OPTIONS;
+    const merged: { value: string; label: string }[] = [];
+    for (const opt of [...base, ...fromRefs]) {
+      if (!merged.some((m) => m.value === opt.value)) {
+        merged.push(opt);
+      }
+    }
+    return merged.length > 0 ? merged : base;
+  }, [referenceValues, isCollege]);
 
   useEffect(() => {
     const loadStaff = async () => {
@@ -276,7 +316,7 @@ const AdminStaff = () => {
   const startEdit = (staff: Staff) => {
     setDepartmentError(null);
     setEditingStaffId(staff.id);
-    setEditForm(staffToEditForm(staff, referenceValues));
+    setEditForm(staffToEditForm(staff, referenceValues, roleOptions));
   };
 
   const cancelEdit = () => {
@@ -360,13 +400,17 @@ const AdminStaff = () => {
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h1 className="text-2xl font-display font-semibold tracking-tight text-foreground">
-              Staff <span className="gradient-text">Management</span>
+              {isCollege ? "Faculty" : "Staff"} <span className="gradient-text">Management</span>
             </h1>
-            <p className="mt-0.5 text-sm text-muted-foreground">Manage staff, roles, departments, and subjects</p>
+            <p className="mt-0.5 text-sm text-muted-foreground">
+              {isCollege
+                ? "Manage faculty, roles, departments, and subjects"
+                : "Manage staff, roles, departments, and subjects"}
+            </p>
           </div>
           <Button variant="hero" size="sm" className="shrink-0" onClick={() => navigate("/admin/staff/new")}>
             <Plus className="mr-1.5 h-4 w-4" />
-            Add Staff
+            {isCollege ? "Add Faculty" : "Add Staff"}
           </Button>
         </div>
 
@@ -398,7 +442,7 @@ const AdminStaff = () => {
               const subjectNames = getSubjectNames(staff.subjects);
               const saving = savingId === staff.id;
               const accent = index % cardAccentBars.length;
-              const roleKey = asRole(staff.role);
+              const roleKey = asRole(staff.role, roleOptions);
               const roleChip = roleChipColors[roleKey] || roleChipColors.other;
 
               return (
@@ -428,7 +472,7 @@ const AdminStaff = () => {
                           </h3>
                           <div className="mt-1 flex flex-wrap items-center gap-1.5">
                             <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-medium", roleChip)}>
-                              {formatRole(staff.role)}
+                              {formatRole(staff.role, Boolean(isCollege))}
                             </span>
                             <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
                               {staff.appInviteStatus === "active" ? "Active" : staff.appInviteStatus === "invited" ? "Invited" : "Not invited"}
@@ -537,7 +581,7 @@ const AdminStaff = () => {
                                 <SelectValue />
                               </SelectTrigger>
                               <SelectContent>
-                                {ROLE_OPTIONS.map((option) => (
+                                {roleOptions.map((option) => (
                                   <SelectItem key={option.value} value={option.value}>
                                     {option.label}
                                   </SelectItem>
@@ -668,14 +712,16 @@ const AdminStaff = () => {
                             <span className="break-all">{staff.email || "—"}</span>
                           </StaffField>
                           <StaffField label="Phone">{staff.phone || "—"}</StaffField>
-                          <StaffField label="Role">{formatRole(staff.role)}</StaffField>
+                          <StaffField label="Role">{formatRole(staff.role, Boolean(isCollege))}</StaffField>
                           <StaffField label="Department">{departmentName || "—"}</StaffField>
                         </div>
 
                         {staff.appInviteStatus === "active" ? null : (
                           <div className="space-y-2">
                             <p className="text-xs text-muted-foreground">
-                              The teacher receives an email with a link to choose a password. No text message is sent.
+                              {isCollege
+                                ? "The faculty member receives an email with a link to choose a password. No text message is sent."
+                                : "The teacher receives an email with a link to choose a password. No text message is sent."}
                             </p>
                             <Button
                               type="button"
