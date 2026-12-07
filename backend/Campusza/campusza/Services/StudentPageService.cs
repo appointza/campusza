@@ -63,6 +63,89 @@ namespace Campusza.Services.Campusza
                 db, student.organizationId, student.studentId, enrollment, classConfigurationService, studentFeeService);
         }
 
+        public async Task<StudentProfilePageRes> GetStudentProfilePageAsync(StudentPageReq req)
+        {
+            using IDb db = await dbprovider.GetDb();
+            await db.Connect();
+
+            var student = await parentAccessGuard.RequireStudentPortalAsync(
+                db, req.email, req.organizationid, req.studentid);
+            var studentId = student.studentId;
+            var orgId = student.organizationId;
+
+            var enrollment = await LoadEnrollmentAsync(studentId, orgId);
+
+            var res = new StudentProfilePageRes
+            {
+                studentid = studentId,
+            };
+
+            if (enrollment != null)
+            {
+                res.studentname = ResolveStudentName(enrollment);
+                res.admissionnumber = enrollment.admissionnumber ?? "";
+                res.classname = enrollment.classname ?? "";
+                res.grade = enrollment.grade ?? "";
+                res.section = enrollment.section ?? "";
+                res.rollnumber = enrollment.rollnumber;
+            }
+
+            const string sql = @"
+                SELECT s.photo_url, s.date_of_birth, u.mobile,
+                       CASE WHEN u.password_hash IS NOT NULL 
+                            AND NOT EXISTS (
+                                SELECT 1 FROM students s2 
+                                WHERE s2.id = s.id 
+                                  AND s2.date_of_birth IS NOT NULL
+                                  AND u.password_hash = @test_hash_placeholder
+                            )
+                            THEN true 
+                            ELSE false 
+                       END AS uses_pin
+                FROM students s
+                LEFT JOIN users u ON u.profile_id = s.id AND u.role = 'student' AND u.is_active = true
+                WHERE s.id = @id AND s.organization_id = @organization_id
+                LIMIT 1";
+            var cmd = db.GetCommand(sql);
+            db.AddParameter(cmd, "id", DbTypes.Types.String).Value = studentId;
+            db.AddParameter(cmd, "organization_id", DbTypes.Types.String).Value = orgId;
+            db.AddParameter(cmd, "test_hash_placeholder", DbTypes.Types.String).Value = "";
+            using var reader = await db.Execute(cmd);
+            if (await reader.ReadAsync())
+            {
+                res.photourl = reader["photo_url"]?.ToString()?.Trim() ?? "";
+                if (reader["date_of_birth"] != DBNull.Value)
+                {
+                    var dob = Convert.ToDateTime(reader["date_of_birth"]);
+                    res.dateofbirth = dob.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                }
+                res.mobile = reader["mobile"]?.ToString()?.Trim() ?? "";
+                res.usespin = reader["uses_pin"] != DBNull.Value && Convert.ToBoolean(reader["uses_pin"]);
+            }
+
+            const string guardianSql = @"
+                SELECT name, relationship, phone
+                FROM student_guardians
+                WHERE student_id = @student_id AND organization_id = @organization_id AND is_active = true
+                ORDER BY display_order, created_at
+                LIMIT 10";
+            var guardianCmd = db.GetCommand(guardianSql);
+            db.AddParameter(guardianCmd, "student_id", DbTypes.Types.String).Value = studentId;
+            db.AddParameter(guardianCmd, "organization_id", DbTypes.Types.String).Value = orgId;
+            using var guardianReader = await db.Execute(guardianCmd);
+            while (await guardianReader.ReadAsync())
+            {
+                res.guardians.Add(new StudentGuardianInfo
+                {
+                    name = guardianReader["name"]?.ToString()?.Trim() ?? "",
+                    relation = guardianReader["relationship"]?.ToString()?.Trim() ?? "",
+                    mobile = guardianReader["phone"]?.ToString()?.Trim() ?? "",
+                });
+            }
+
+            return res;
+        }
+
         public async Task<StudentDashboardPageRes> GetStudentDashboardPageAsync(StudentPageReq req)
         {
             using IDb db = await dbprovider.GetDb();
