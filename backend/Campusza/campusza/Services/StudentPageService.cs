@@ -494,6 +494,10 @@ namespace Campusza.Services.Campusza
         {
             if (string.IsNullOrWhiteSpace(examDateYmd))
                 return false;
+            
+            var examDateStr = examDateYmd.Trim();
+            if (examDateStr.Length < 10)
+                return false;
             if (!DateTime.TryParse(examDateYmd, CultureInfo.InvariantCulture, DateTimeStyles.None, out var d))
                 return false;
             return d.Date >= localToday.Date;

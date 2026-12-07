@@ -349,6 +349,7 @@ const AdminStudents = () => {
 
   const resetAddForm = useCallback(() => {
     setAddAttempted(false);
+    const defaultYear = selectedYearId || (academicYearOptions.length > 0 ? academicYearOptions[0].id : "");
     setAddFormData({
       studentId: "",
       firstName: "",
@@ -364,10 +365,10 @@ const AdminStudents = () => {
       },
       classId: "",
       rollNumber: undefined,
-      currentAcademicYear: selectedYearId || "",
+      currentAcademicYear: defaultYear,
       status: "active",
     });
-  }, [selectedYearId]);
+  }, [selectedYearId, academicYearOptions]);
 
   const handleAddStudent = async () => {
     setAddAttempted(true);

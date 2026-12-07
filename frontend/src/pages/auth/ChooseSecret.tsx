@@ -8,12 +8,14 @@ import { useToast } from "@/hooks/use-toast";
 import { userService } from "@/services/user.service";
 import { clearMustChooseSecret, readAuthSessionOrClear } from "@/utils/auth-session";
 import { describeApiError } from "@/utils/api-error";
+import { validatePin } from "@/utils/pin-validation";
 
 export default function ChooseSecretPage() {
   const navigate = useNavigate();
   const { toast } = useToast();
   const session = readAuthSessionOrClear();
   const [pin, setPin] = useState("");
+  const [confirmPin, setConfirmPin] = useState("");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
@@ -30,9 +32,26 @@ export default function ChooseSecretPage() {
       navigate("/signin");
       return;
     }
+    
+    const pinTrimmed = pin.trim();
+    const passwordTrimmed = password.trim();
+    
+    if (pinTrimmed && !passwordTrimmed) {
+      if (pinTrimmed !== confirmPin.trim()) {
+        toast({ title: "PINs don't match", description: "Please enter the same PIN in both fields.", variant: "destructive" });
+        return;
+      }
+      
+      const validation = validatePin(pinTrimmed);
+      if (!validation.valid) {
+        toast({ title: "Invalid PIN", description: validation.message, variant: "destructive" });
+        return;
+      }
+    }
+    
     setBusy(true);
     try {
-      await userService.setFamilySecret(session.userId, pin.trim(), password.trim());
+      await userService.setFamilySecret(session.userId, pinTrimmed, passwordTrimmed);
       finish();
     } catch (error) {
       toast({ title: "Could not save", description: describeApiError(error, "Try a PIN of 4 to 6 digits."), variant: "destructive" });
@@ -85,6 +104,10 @@ export default function ChooseSecretPage() {
               <div className="space-y-1">
                 <Label>PIN</Label>
                 <Input value={pin} onChange={(event) => setPin(event.target.value)} inputMode="numeric" placeholder="4 to 6 digits" />
+              </div>
+              <div className="space-y-1">
+                <Label>Confirm PIN</Label>
+                <Input value={confirmPin} onChange={(event) => setConfirmPin(event.target.value)} inputMode="numeric" placeholder="Enter PIN again" />
               </div>
               <div className="space-y-1">
                 <Label>Or a password</Label>

@@ -109,8 +109,15 @@ function normalizeSeriesStatus(status: string) {
 function seriesEndDatePassed(row: SeriesRow) {
   const end = (row.endDate || "").trim().slice(0, 10);
   if (!end) return false;
-  const today = localDateYmd(new Date());
-  return end < today;
+  try {
+    const today = localDateYmd(new Date());
+    const endDate = new Date(end);
+    const todayDate = new Date(today);
+    // Compare as Date objects to handle timezone issues
+    return endDate < todayDate;
+  } catch {
+    return false;
+  }
 }
 
 function seriesStatusBadgeLabel(row: SeriesRow) {
@@ -126,10 +133,12 @@ function seriesStatusBadgeLabel(row: SeriesRow) {
 
 function seriesLifecycleFlags(row: SeriesRow) {
   const st = normalizeSeriesStatus(row.status);
+  const isPublished = st === "published" || st === "dates published" || st === "scheduled";
+  const isCompleted = (st === "published" || st === "scheduled") && seriesEndDatePassed(row);
   const canSchedule = st === "draft" && row.sessionCount > 0;
   const canPublish = st === "scheduled";
-  // Hide once exam dates are published (or series already past).
-  const canPublishDates = (canSchedule || canPublish) && st !== "published";
+  // Hide "Publish exam dates" once published OR completed OR results published
+  const canPublishDates = (canSchedule || canPublish) && !isPublished && !isCompleted && st !== "results published" && st !== "resultspublished";
   return {
     st,
     canSchedule,
