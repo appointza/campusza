@@ -1,59 +1,63 @@
 /**
- * Indian-friendly date formatting utilities (issue #12)
- * Standard format: 07 Dec 2026
+ * Format dates for Indian users in a consistent, readable format.
+ * Example: '07 Dec 2026'
  */
 
-const MONTH_NAMES_SHORT = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
-];
+const INDIA_DATE_FORMAT: Intl.DateTimeFormatOptions = {
+  day: "2-digit",
+  month: "short",
+  year: "numeric",
+};
 
-const MONTH_NAMES_FULL = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December'
-];
-
-export function formatDateIndian(dateStr: string | Date | undefined): string {
-  if (!dateStr) return '—';
+/**
+ * Format a date string (YYYY-MM-DD or ISO) for display to Indian users.
+ * @param date - Date string in YYYY-MM-DD or ISO format, or Date object
+ * @returns Formatted date string like '07 Dec 2026'
+ */
+export function formatDateIndia(date: string | Date | null | undefined): string {
+  if (!date) return "";
   
   try {
-    const date = typeof dateStr === 'string' ? new Date(dateStr) : dateStr;
-    if (isNaN(date.getTime())) return '—';
+    const dateObj = typeof date === "string" ? parseDateSafe(date) : date;
+    if (!dateObj || isNaN(dateObj.getTime())) return String(date);
     
-    const day = date.getDate().toString().padStart(2, '0');
-    const month = MONTH_NAMES_SHORT[date.getMonth()];
-    const year = date.getFullYear();
-    
-    return `${day} ${month} ${year}`;
+    return dateObj.toLocaleDateString("en-GB", INDIA_DATE_FORMAT);
   } catch {
-    return '—';
+    return String(date);
   }
 }
 
-export function formatDateIndianLong(dateStr: string | Date | undefined): string {
-  if (!dateStr) return '—';
+/**
+ * Parse a date string safely, handling YYYY-MM-DD format without timezone shifts
+ */
+function parseDateSafe(dateStr: string): Date | null {
+  if (!dateStr) return null;
   
-  try {
-    const date = typeof dateStr === 'string' ? new Date(dateStr) : dateStr;
-    if (isNaN(date.getTime())) return '—';
-    
-    const day = date.getDate();
-    const month = MONTH_NAMES_FULL[date.getMonth()];
-    const year = date.getFullYear();
-    
-    return `${day} ${month} ${year}`;
-  } catch {
-    return '—';
+  // Extract YYYY-MM-DD from ISO strings or date-only strings
+  const match = dateStr.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (match) {
+    const [, year, month, day] = match;
+    return new Date(Number(year), Number(month) - 1, Number(day));
   }
+  
+  const parsed = new Date(dateStr);
+  return isNaN(parsed.getTime()) ? null : parsed;
 }
 
-export function formatDateRangeIndian(startStr: string | undefined, endStr: string | undefined): string {
-  if (!startStr && !endStr) return '—';
-  if (!startStr) return formatDateIndian(endStr);
-  if (!endStr) return formatDateIndian(startStr);
+/**
+ * Format a date range for display
+ * @param startDate - Start date
+ * @param endDate - End date
+ * @returns Formatted range like '01 Jun 2026 – 31 Mar 2027' or single date if same
+ */
+export function formatDateRangeIndia(
+  startDate: string | Date | null | undefined,
+  endDate: string | Date | null | undefined
+): string {
+  if (!startDate || !endDate) return "";
   
-  const start = formatDateIndian(startStr);
-  const end = formatDateIndian(endStr);
+  const start = formatDateIndia(startDate);
+  const end = formatDateIndia(endDate);
   
   if (start === end) return start;
   return `${start} – ${end}`;

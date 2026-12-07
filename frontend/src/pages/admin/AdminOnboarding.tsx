@@ -29,6 +29,7 @@ import { rememberInstitutionType } from "@/utils/org-terminology";
 import { useAdminAcademicYear } from "@/contexts/AdminAcademicYearContext";
 import { shortYear } from "@/utils/class-label";
 import { formatShortDate } from "@/utils/date";
+import { formatDateIndia } from "@/utils/format-date-india";
 import { orgTerms } from "@/utils/org-terminology";
 import { writeAcademicYearId } from "@/utils/academic-year-session";
 import { withGradeSubjectIdsForScope } from "@/utils/grade-period-scope";
@@ -86,10 +87,9 @@ const SCHOOL_GROUPS: { title: string; description: string; categories: Reference
   },
   {
     title: "Teaching setup",
-    description: "Subjects and departments for staff and the timetable.",
+    description: "Subjects for the timetable and class schedules.",
     categories: [
       ReferenceValueCategory.SUBJECT,
-      ReferenceValueCategory.DEPARTMENT,
     ],
   },
   {
@@ -107,8 +107,8 @@ const COLLEGE_GROUPS: { title: string; description: string; categories: Referenc
   },
   {
     title: "Teaching setup",
-    description: "Subjects and departments for faculty and the timetable.",
-    categories: [ReferenceValueCategory.SUBJECT, ReferenceValueCategory.DEPARTMENT],
+    description: "Subjects for the timetable and semester schedules.",
+    categories: [ReferenceValueCategory.SUBJECT],
   },
   {
     title: "Exams and marks",
@@ -312,10 +312,10 @@ function CategoryBlock({
             size="sm"
             className="h-7 text-xs"
             disabled={busy}
-            onClick={() => void onAddSuggested(missingSuggested)}
+            onClick={() => void onAddSuggested(missingSuggested.slice(0, 12))}
           >
             <Sparkles className="h-3 w-3 mr-1" />
-            Add suggested
+            Add suggested ({Math.min(missingSuggested.length, 12)})
           </Button>
           {missingSuggested.slice(0, 12).map((s) => (
             <span
@@ -1194,17 +1194,9 @@ const AdminOnboarding = () => {
         setRefs((prev) => prev.map((r) => (r.id === updatedGrade.id ? updatedGrade : r)));
       }
 
-      const classSubjects: ClassSubject[] = subjectRefs.map((s) => ({
-        id: crypto.randomUUID(),
-        subjectId: s.id,
-        subjectName: s.name,
-        teacherId: "",
-        teacherName: "",
-        weeklyHours: 0,
-        isOptional: false,
-        organizationId: "",
-        isActive: true,
-      }));
+      // Don't auto-assign all subjects to every class during setup.
+      // Owner can configure subjects later under Classes or Bell Schedule.
+      const classSubjects: ClassSubject[] = [];
 
       const created = await classService.create({
         name: `${grade.name}-${section.name}`,
@@ -1227,10 +1219,7 @@ const AdminOnboarding = () => {
       setClassForm({ grade: "", section: "", roomId: rooms.length === 1 ? rooms[0].id : room.id });
       toast({
         title: "Class created",
-        description:
-          subjectIds.length > 0
-            ? `${grade.name}-${section.name} is ready with ${subjectIds.length} subject(s) for exams.`
-            : `${grade.name}-${section.name} is ready.`,
+        description: `${grade.name}-${section.name} is ready. Add subjects under Classes or Bell Schedule.`,
       });
     } catch {
       toast({ title: "Could not create the class", description: "Check the room and term, then try again.", variant: "destructive" });
@@ -1894,7 +1883,7 @@ const AdminOnboarding = () => {
                     {termsForSelectedYear.map((t) => (
                       <li key={t.id}>
                         {t.name}
-                        {t.startDate && t.endDate ? ` (${formatShortDate(t.startDate)} → ${formatShortDate(t.endDate)})` : ""}
+                        {t.startDate && t.endDate ? ` (${formatDateIndia(t.startDate)} → ${formatDateIndia(t.endDate)})` : ""}
                       </li>
                     ))}
                   </ul>
@@ -2102,8 +2091,8 @@ const AdminOnboarding = () => {
               <CardTitle className="font-display text-center">You’re ready to use Campusza</CardTitle>
               <CardDescription className="text-center">
                 {isCollege
-                  ? "Reference lists and a term are in place. Next, add sections, faculty, and students."
-                  : "Reference lists and a term are in place. Next, add classes, staff, and students."}
+                  ? "Reference lists and a term are in place. Add more sections, faculty, and students."
+                  : "Reference lists and a term are in place. Add more classes, staff, and students."}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">

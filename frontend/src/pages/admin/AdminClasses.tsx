@@ -582,21 +582,25 @@ const AdminClasses = () => {
     return terms.find((t) => t.id === termId)?.name || termId;
   };
 
-  const formatClassStudentCount = (cls: Pick<ClassData, "students" | "historicalStudents">) => {
-    const current = Number(cls.students) || 0;
+  const formatClassStudentCount = (cls: Pick<ClassData, "students" | "capacity" | "historicalStudents">) => {
+    const enrolled = Number(cls.students) || 0;
+    const capacity = Number(cls.capacity) || 0;
     const historical = Number(cls.historicalStudents) || 0;
-    if (current === 0 && historical > 0) {
+    
+    if (enrolled === 0 && historical > 0) {
       return `${historical} student${historical === 1 ? "" : "s"} completed`;
     }
-    if (current > 0 && historical > current) {
-      return `${current} student${current === 1 ? "" : "s"} · ${historical - current} completed`;
+    
+    if (capacity > 0) {
+      return `${enrolled} enrolled / ${capacity} seats`;
     }
-    return `${current} student${current === 1 ? "" : "s"}`;
+    
+    return `${enrolled} enrolled`;
   };
 
   const displayRoom = (roomId?: string) => {
     const name = getRoomName(roomId)?.trim();
-    return name || "Not set";
+    return name || "Not assigned";
   };
 
   const filteredClasses = classesData.filter((cls) => {
@@ -714,7 +718,7 @@ const AdminClasses = () => {
     if (!addFormData.grade || !addFormData.section || !addFormData.academicYear || !addFormData.termId || !addFormData.capacity) {
       toast({
         title: "Missing fields",
-        description: "Grade, section, academic year, term, and capacity are required. Room can be Not set.",
+        description: "Grade, section, academic year, term, and capacity are required. Room can be Not assigned.",
         variant: "destructive",
       });
       return;
@@ -1247,14 +1251,8 @@ const AdminClasses = () => {
                     </div>
                   ) : (
                     <dl className="mt-2 grid grid-cols-1 min-[360px]:grid-cols-2 gap-x-2 gap-y-1.5 text-xs border-t border-border/50 pt-2 min-w-0">
-                      {isCollege && cls.subject && cls.subject !== "All Subjects" ? (
-                      <div className="min-w-0 col-span-2">
-                        <dt className="text-muted-foreground">Subject</dt>
-                        <dd className="font-medium truncate">{cls.subject}</dd>
-                      </div>
-                      ) : null}
                       <div className="min-w-0">
-                        <dt className="text-muted-foreground">{isCollege ? "Mentor" : "Teacher"}</dt>
+                        <dt className="text-muted-foreground">{isCollege ? "Mentor" : "Class teacher"}</dt>
                         <dd
                           className="font-medium truncate"
                           title={displayPersonName(cls.mentorName || cls.teacher, "Not assigned")}
@@ -1266,24 +1264,6 @@ const AdminClasses = () => {
                         <dt className="text-muted-foreground">Room</dt>
                         <dd className="font-medium truncate">{displayRoom(cls.room)}</dd>
                       </div>
-                      {!isCollege ? (
-                      <div className="min-w-0 col-span-2">
-                        <dt className="text-muted-foreground">Schedule</dt>
-                        <dd className="font-medium truncate" title={cls.schedule || "—"}>
-                          {cls.schedule || "—"}
-                        </dd>
-                      </div>
-                      ) : (
-                      <div className="min-w-0">
-                        <dt className="text-muted-foreground">Asst. mentor</dt>
-                        <dd
-                          className="font-medium truncate"
-                          title={displayPersonName(cls.assistantMentorName, "Not assigned")}
-                        >
-                          {displayPersonName(cls.assistantMentorName, "Not assigned")}
-                        </dd>
-                      </div>
-                      )}
                     </dl>
                   )}
 
