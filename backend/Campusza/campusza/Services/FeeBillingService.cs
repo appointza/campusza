@@ -797,11 +797,11 @@ namespace Campusza.Services.Campusza
                 var notice = db.GetCommand(@"
                     INSERT INTO school_notices (
                         id, organization_id, academic_year, title, body, audience,
-                        class_id, class_name, publish_from, publish_to, is_active,
+                        student_id, class_id, class_name, publish_from, publish_to, is_active,
                         created_at, updated_at, created_by, updated_by
                     ) VALUES (
                         @id, @organization_id, @academic_year, @title, @body, 'parent',
-                        @class_id, @class_name, @publish_from, NULL, true,
+                        @student_id, @class_id, @class_name, @publish_from, NULL, true,
                         @created_at, @updated_at, @actor, @actor
                     )
                     ON CONFLICT (id) DO NOTHING");
@@ -810,6 +810,7 @@ namespace Campusza.Services.Campusza
                 db.AddParameter(notice, "academic_year", DbTypes.Types.String).Value = academicYear;
                 db.AddParameter(notice, "title", DbTypes.Types.String).Value = title;
                 db.AddParameter(notice, "body", DbTypes.Types.String).Value = body;
+                db.AddParameter(notice, "student_id", DbTypes.Types.String).Value = row.studentid ?? "";
                 db.AddParameter(notice, "class_id", DbTypes.Types.String).Value = req.classid ?? "";
                 db.AddParameter(notice, "class_name", DbTypes.Types.String).Value = row.classname ?? "";
                 db.AddParameter(notice, "publish_from", DbTypes.Types.Date).Value = DateTime.UtcNow.Date;

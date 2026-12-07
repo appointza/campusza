@@ -48,6 +48,7 @@ import {
 import { FeeDesk } from "@/components/admin/FeeDesk";
 import { RecordFeePaymentDialog } from "@/components/admin/RecordFeePaymentDialog";
 import { useAdminAcademicYear } from "@/contexts/AdminAcademicYearContext";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 export function StudentFeesWorkspace() {
   const { toast } = useToast();
@@ -203,7 +204,7 @@ export function StudentFeesWorkspace() {
           <h2 className="text-2xl font-display font-bold">Student fees</h2>
           <p className="text-sm text-muted-foreground">
             Ledger for <strong className="font-medium text-foreground">{selectedYearName || "—"}</strong> (sidebar).
-            Use <strong className="font-medium">Add fee</strong> to assign a fee plan to a whole {termsMap.classSingularLower} or create a one-off fee for selected students.
+            Use <strong className="font-medium">Add fee</strong> to create fees for a {termsMap.classSingularLower} or selected students.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -218,103 +219,111 @@ export function StudentFeesWorkspace() {
         </div>
       </div>
 
-      <Card className="border-border/50 shadow-sm">
-        <CardContent className="pt-6 pb-6">
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-12 md:items-end">
-            <div className="space-y-2 md:col-span-12 lg:col-span-5">
-              <Label htmlFor="fees-search" className="text-xs font-medium text-muted-foreground">
-                Search
-              </Label>
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  id="fees-search"
-                  className="h-9 pl-10"
-                  placeholder={`Student, title, or ${termsMap.classSingularLower}…`}
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                />
+      <Tabs defaultValue="fees" className="w-full">
+        <TabsList className="grid w-full grid-cols-3 lg:w-auto lg:inline-flex">
+          <TabsTrigger value="fees">Fees</TabsTrigger>
+          <TabsTrigger value="dues">Dues &amp; Reminders</TabsTrigger>
+          <TabsTrigger value="setup">Setup</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="fees" className="space-y-4">
+          <Card className="border-border/50 shadow-sm">
+            <CardContent className="pt-6 pb-6">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-12 md:items-end">
+                <div className="space-y-2 md:col-span-12 lg:col-span-5">
+                  <Label htmlFor="fees-search" className="text-xs font-medium text-muted-foreground">
+                    Search
+                  </Label>
+                  <div className="relative">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      id="fees-search"
+                      className="h-9 pl-10"
+                      placeholder={`Student, title, or ${termsMap.classSingularLower}…`}
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                    />
+                  </div>
+                </div>
+                <div className="space-y-2 md:col-span-4 lg:col-span-3">
+                  <Label className="text-xs font-medium text-muted-foreground">Term</Label>
+                  <Select value={filterTermId} onValueChange={setFilterTermId}>
+                    <SelectTrigger className="h-9 w-full">
+                      <SelectValue placeholder="All terms" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All terms</SelectItem>
+                      {termsForYear.map((t) => (
+                        <SelectItem key={t.id} value={t.id}>
+                          {t.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2 md:col-span-4 lg:col-span-3">
+                  <Label className="text-xs font-medium text-muted-foreground">
+                    {isCollege === null ? "…" : termsMap.classNoun}
+                  </Label>
+                  <Select
+                    value={filterClassId}
+                    onValueChange={setFilterClassId}
+                    disabled={!yearSelected || isCollege === null}
+                  >
+                    <SelectTrigger className="h-9 w-full">
+                      <SelectValue
+                        placeholder={
+                          yearSelected
+                            ? !classesReady
+                              ? `Loading ${termsMap.classesLower}…`
+                              : classesForScope.length
+                              ? termsMap.allClasses
+                              : `No ${termsMap.classesLower} for this year`
+                            : "Select academic year"
+                        }
+                      />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">
+                        {filterTermId === "all"
+                          ? termsMap.allClassesInYear
+                          : `All ${termsMap.classesLower} in this term`}
+                      </SelectItem>
+                      {classesForScope.map((c) => (
+                        <SelectItem key={c.id} value={c.id}>
+                          {c.name}
+                          {readablePart(c.section) ? ` · ${readablePart(c.section)}` : ""}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {yearSelected && classesReady ? (
+                    <p className="text-[11px] text-muted-foreground">
+                      {classesForScope.length} {classesForScope.length === 1 ? termsMap.classSingularLower : termsMap.classesLower}
+                      {filterTermId !== "all" ? " for this term" : " in this academic year"}
+                    </p>
+                  ) : (
+                    <p className="text-[11px] text-muted-foreground">
+                      Pick an academic year to list {termsMap.classesLower}
+                    </p>
+                  )}
+                </div>
               </div>
-            </div>
-            <div className="space-y-2 md:col-span-4 lg:col-span-3">
-              <Label className="text-xs font-medium text-muted-foreground">Term</Label>
-              <Select value={filterTermId} onValueChange={setFilterTermId}>
-                <SelectTrigger className="h-9 w-full">
-                  <SelectValue placeholder="All terms" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All terms</SelectItem>
-                  {termsForYear.map((t) => (
-                    <SelectItem key={t.id} value={t.id}>
-                      {t.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2 md:col-span-4 lg:col-span-3">
-              <Label className="text-xs font-medium text-muted-foreground">
-                {isCollege === null ? "…" : termsMap.classNoun}
-              </Label>
-              <Select
-                value={filterClassId}
-                onValueChange={setFilterClassId}
-                disabled={!yearSelected || isCollege === null}
-              >
-                <SelectTrigger className="h-9 w-full">
-                  <SelectValue
-                    placeholder={
-                      yearSelected
-                        ? !classesReady
-                          ? `Loading ${termsMap.classesLower}…`
-                          : classesForScope.length
-                          ? termsMap.allClasses
-                          : `No ${termsMap.classesLower} for this year`
-                        : "Select academic year"
-                    }
-                  />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">
-                    {filterTermId === "all"
-                      ? termsMap.allClassesInYear
-                      : `All ${termsMap.classesLower} in this term`}
-                  </SelectItem>
-                  {classesForScope.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>
-                      {c.name}
-                      {readablePart(c.section) ? ` · ${readablePart(c.section)}` : ""}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {yearSelected && classesReady ? (
-                <p className="text-[11px] text-muted-foreground">
-                  {classesForScope.length} {classesForScope.length === 1 ? termsMap.classSingularLower : termsMap.classesLower}
-                  {filterTermId !== "all" ? " for this term" : " in this academic year"}
-                </p>
-              ) : (
-                <p className="text-[11px] text-muted-foreground">
-                  Pick an academic year to list {termsMap.classesLower}
-                </p>
-              )}
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+            </CardContent>
+          </Card>
 
-      <p className="text-xs text-muted-foreground">
-        {loading || !classesReady ? (
-          "Loading fees…"
-        ) : (
-          <>
-            {totals.count} record{totals.count === 1 ? "" : "s"} · pending total approx.{" "}
-            <strong className="text-foreground">{totals.pending.toFixed(2)}</strong> (mixed currencies not split)
-          </>
-        )}
-      </p>
+          <p className="text-xs text-muted-foreground">
+            {loading || !classesReady ? (
+              "Loading fees…"
+            ) : (
+              <>
+                {totals.count} record{totals.count === 1 ? "" : "s"} · pending total approx.{" "}
+                <strong className="text-foreground">{totals.pending.toFixed(2)}</strong> (mixed currencies not split)
+              </>
+            )}
+          </p>
 
-      <Card className="border-border/50 shadow-lg overflow-hidden">
+          <Card className="border-border/50 shadow-lg overflow-hidden">
         <CardContent className="p-0 overflow-x-auto">
           <Table>
             <TableHeader>
@@ -398,8 +407,29 @@ export function StudentFeesWorkspace() {
             </div>
           </CardContent>
         </Card>
+        </TabsContent>
 
-      <FeeDesk classes={classesForScope} yearId={filterYearId} />
+        <TabsContent value="dues" className="space-y-4">
+          <FeeDesk classes={classesForScope} yearId={filterYearId} onPaymentRecorded={() => void loadFees()} />
+        </TabsContent>
+
+        <TabsContent value="setup" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>Fee plans &amp; concessions</CardTitle>
+              <CardDescription>
+                Use <strong className="font-medium">Add fee</strong> above to create fee plans or one-off fees. Concessions (sibling discounts, scholarships) are entered before assigning a plan.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <p className="text-sm text-muted-foreground">
+                Fee setup is managed via the <strong className="font-medium">Add fee</strong> button. Advanced configuration will be added in a future update.
+              </p>
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
+
       <RecordFeePaymentDialog
         feeId={payFeeId}
         summary={(() => {
