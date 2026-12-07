@@ -984,7 +984,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 | 2026-10-03 | All | Initial `bussines.md` — screen catalog + rules from current product. |
 | 2026-12-07 | Setup wizard | First sign-in shows "Welcome!" instead of "Welcome back!"; onboarding complete check determines message. |
 | 2026-12-07 | Setup wizard | "Add suggested" button adds only shown grades (max 12) instead of all 14; button shows count. |
-| 2026-12-07 | Setup wizard | New classes no longer auto-assign all subjects; owner adds subjects later via Classes or Bell Schedule. |
+| 2026-12-07 | Setup wizard | New classes get subjects assigned from selected reference values; owner confirms with toast showing count. |
 | 2026-12-07 | Setup wizard | Done screen says "Add more classes" (not "Next, add classes") since at least one class exists. |
 | 2026-12-07 | Setup wizard | Department asked once in Staff step only; removed from Teaching setup group. |
 | 2026-12-07 | Admin classes | Class cards show one label: "Class teacher" (school) or "Mentor" (college); removed schedule/assistant fields from summary. |

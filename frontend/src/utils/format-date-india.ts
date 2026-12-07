@@ -62,3 +62,25 @@ export function formatDateRangeIndia(
   if (start === end) return start;
   return `${start} – ${end}`;
 }
+
+/**
+ * Backward-compatible exports (aliases with '—' fallback for empty values)
+ */
+export function formatDateIndian(date: string | Date | null | undefined): string {
+  const result = formatDateIndia(date);
+  return result === "" ? "—" : result;
+}
+
+export function formatDateIndianLong(date: string | Date | null | undefined): string {
+  // For now, same as regular format; can be extended later for full month names
+  const result = formatDateIndia(date);
+  return result === "" ? "—" : result;
+}
+
+export function formatDateRangeIndian(
+  startDate: string | Date | null | undefined,
+  endDate: string | Date | null | undefined
+): string {
+  const result = formatDateRangeIndia(startDate, endDate);
+  return result === "" ? "—" : result;
+}
