@@ -152,7 +152,6 @@ const StaffStudentDetail = () => {
                 <div><p className="text-sm text-muted-foreground">Date of Birth</p><p className="font-medium">{student.dateOfBirth ? formatShortDate(student.dateOfBirth) : "—"}</p></div>
                 <div><p className="text-sm text-muted-foreground">Gender</p><p className="font-medium capitalize">{student.gender}</p></div>
                 <div><p className="text-sm text-muted-foreground">Email</p><p className="font-medium">{student.email || "—"}</p></div>
-                <div><p className="text-sm text-muted-foreground">Phone</p><p className="font-medium">{student.phone}</p></div>
                 <div><p className="text-sm text-muted-foreground">Admission Date</p><p className="font-medium">{student.admissionDate ? formatShortDate(student.admissionDate) : "—"}</p></div>
                 <div><p className="text-sm text-muted-foreground">Blood Group</p><p className="font-medium">{student.bloodGroup || "—"}</p></div>
               </CardContent>

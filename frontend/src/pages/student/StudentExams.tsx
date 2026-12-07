@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { pageService } from "@/services/page.service";
-import { formatDisplayDate } from "@/utils/date";
+import { formatDisplayDate, localDateYmd } from "@/utils/date";
 import { sessionClassExtras, studentClassLine } from "@/utils/class-label";
 import { CalendarClock } from "lucide-react";
 
@@ -84,6 +84,15 @@ const StudentExams = () => {
     load();
   }, []);
 
+  const today = localDateYmd();
+  const upcoming = useMemo(
+    () =>
+      exams
+        .filter((e) => (e.examDate || "").slice(0, 10) >= today)
+        .sort((a, b) => a.examDate.localeCompare(b.examDate)),
+    [exams, today]
+  );
+
   return (
     <DashboardLayout role="student" userName={userName}>
       <div className="space-y-6">
@@ -101,12 +110,15 @@ const StudentExams = () => {
           </CardHeader>
           <CardContent>
             {loading ? (
-              <p className="text-sm text-muted-foreground">Loading…</p>
-            ) : exams.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No published exams scheduled for your class yet.</p>
+              <div className="space-y-3" aria-busy="true" aria-label="Loading exams">
+                <div className="h-20 animate-pulse rounded-lg bg-muted" />
+                <div className="h-20 animate-pulse rounded-lg bg-muted" />
+              </div>
+            ) : upcoming.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No upcoming exams for your class.</p>
             ) : (
               <ul className="space-y-4">
-                {exams.map((exam) => (
+                {upcoming.map((exam) => (
                   <li key={exam.sessionId} className="rounded-lg border p-4">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>

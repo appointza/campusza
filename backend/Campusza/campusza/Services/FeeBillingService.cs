@@ -3,6 +3,8 @@ using System.Net;
 using Campusza.Models.Campusza;
 using Campusza.Utils;
 using ClosedXML.Excel;
+using PdfSharpCore.Drawing;
+using PdfSharpCore.Pdf;
 
 namespace Campusza.Services.Campusza
 {
@@ -78,9 +80,28 @@ namespace Campusza.Services.Campusza
         public string email { get; set; } = "";
         public string academicyear { get; set; } = "";
         public string classid { get; set; } = "";
+        public string studentid { get; set; } = "";
         public string feehead { get; set; } = "";
+        public string search { get; set; } = "";
         public int overduedays { get; set; }
         public string date { get; set; } = "";
+    }
+
+    public class FeeReceiptRow
+    {
+        public string receiptid { get; set; } = "";
+        public string receiptnumber { get; set; } = "";
+        public string studentid { get; set; } = "";
+        public string studentname { get; set; } = "";
+        public string classname { get; set; } = "";
+        public string rollnumber { get; set; } = "";
+        public string feeheads { get; set; } = "";
+        public string paymentmode { get; set; } = "";
+        public string paymentreference { get; set; } = "";
+        public string paidon { get; set; } = "";
+        public decimal amount { get; set; }
+        public string status { get; set; } = "issued";
+        public string cashier { get; set; } = "";
     }
 
     public class FeeDueRow
@@ -370,7 +391,8 @@ namespace Campusza.Services.Campusza
                 db.AddParameter(insert, "payment_mode", DbTypes.Types.String).Value = mode;
                 db.AddParameter(insert, "payment_reference", DbTypes.Types.String).Value = req.reference ?? "";
                 db.AddParameter(insert, "paid_on", DbTypes.Types.Date).Value = paidOn;
-                db.AddParameter(insert, "cashier", DbTypes.Types.String).Value = req.email ?? "";
+                var cashierName = await ResolvePersonNameAsync(db, org, req.email);
+                db.AddParameter(insert, "cashier", DbTypes.Types.String).Value = cashierName;
                 db.AddParameter(insert, "created_at", DbTypes.Types.DateTime).Value = DateTime.UtcNow;
                 db.AddParameter(insert, "actor", DbTypes.Types.String).Value = req.email ?? "";
                 await db.ExecuteNonQuery(insert);
@@ -389,7 +411,7 @@ namespace Campusza.Services.Campusza
                 db.AddParameter(pay, "payment_mode", DbTypes.Types.String).Value = mode;
                 db.AddParameter(pay, "payment_reference", DbTypes.Types.String).Value = req.reference ?? "";
                 db.AddParameter(pay, "paid_on", DbTypes.Types.Date).Value = paidOn;
-                db.AddParameter(pay, "cashier", DbTypes.Types.String).Value = req.email ?? "";
+                db.AddParameter(pay, "cashier", DbTypes.Types.String).Value = cashierName;
                 db.AddParameter(pay, "created_at", DbTypes.Types.DateTime).Value = DateTime.UtcNow;
                 db.AddParameter(pay, "actor", DbTypes.Types.String).Value = req.email ?? "";
                 await db.ExecuteNonQuery(pay);
@@ -498,20 +520,215 @@ namespace Campusza.Services.Campusza
             using var reader = await db.Execute(cmd);
             if (!await reader.ReadAsync())
                 throw new AppException(AppException.ErrorCodes.BadRequest, "Receipt not found.");
+            var receiptStudentId = reader["student_id"]?.ToString() ?? "";
+            var receiptNumber = reader["receipt_number"]?.ToString() ?? "";
+            var receiptSchoolName = reader["school_name"]?.ToString() ?? "";
+            var receiptStatus = reader["status"]?.ToString() ?? "";
+            var receiptCancelReason = reader["cancel_reason"]?.ToString() ?? "";
+            var receiptStudentName = reader["student_name"]?.ToString() ?? "";
+            var receiptClassName = reader["class_name"]?.ToString() ?? "";
+            var receiptRoll = reader["roll_number"]?.ToString() ?? "";
+            var receiptParentName = reader["parent_name"]?.ToString() ?? "";
+            var receiptFeeHeads = reader["fee_heads"]?.ToString() ?? "";
+            var receiptAmount = Convert.ToDecimal(reader["amount"]);
+            var receiptAmountWords = reader["amount_words"]?.ToString() ?? "";
+            var receiptMode = reader["payment_mode"]?.ToString() ?? "";
+            var receiptRef = reader["payment_reference"]?.ToString() ?? "";
+            var receiptPaidOn = Convert.ToDateTime(reader["paid_on"]);
+            var receiptCashier = reader["cashier"]?.ToString() ?? "";
+            reader.Close();
+
+            await EnsureCallerCanReadReceiptAsync(db, org, req.email, receiptStudentId);
+            receiptCashier = await DisplayCashierNameAsync(db, org, receiptCashier);
+            if (string.IsNullOrWhiteSpace(receiptRoll))
+                receiptRoll = await LookupStudentRollAsync(db, org, receiptStudentId) ?? "";
+
             var size = string.Equals(req.papersize, "A5", StringComparison.OrdinalIgnoreCase) ? "A5" : "A4";
-            var cancelled = string.Equals(reader["status"]?.ToString(), "cancelled", StringComparison.OrdinalIgnoreCase);
-            var stamp = cancelled ? "<p class=\"cancel\">Cancelled. " + WebUtility.HtmlEncode(reader["cancel_reason"]?.ToString() ?? "") + "</p>" : "";
-            return "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>Receipt " + WebUtility.HtmlEncode(reader["receipt_number"]?.ToString() ?? "") +
+            var cancelled = string.Equals(receiptStatus, "cancelled", StringComparison.OrdinalIgnoreCase);
+            var stamp = cancelled ? "<p class=\"cancel\">Cancelled. " + WebUtility.HtmlEncode(receiptCancelReason) + "</p>" : "";
+            var rollLabel = string.IsNullOrWhiteSpace(receiptRoll) ? "" : " · Roll " + WebUtility.HtmlEncode(receiptRoll);
+            return "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>Receipt " + WebUtility.HtmlEncode(receiptNumber) +
                 "</title><style>@page{size:" + size + ";margin:16mm}body{font-family:Georgia,serif;color:#111}h1{font-size:22px;margin:0}p{margin:4px 0}.cancel{color:#9b1c1c;font-weight:bold}table{width:100%;border-collapse:collapse;margin-top:12px}td{padding:6px 0;border-bottom:1px solid #ddd}</style></head><body>" +
-                logoHtml + "<h1>" + WebUtility.HtmlEncode(reader["school_name"]?.ToString() ?? "") + "</h1><p>Fee receipt " + WebUtility.HtmlEncode(reader["receipt_number"]?.ToString() ?? "") + "</p>" + stamp +
-                "<p>" + WebUtility.HtmlEncode(reader["student_name"]?.ToString() ?? "") + " · " + WebUtility.HtmlEncode(reader["class_name"]?.ToString() ?? "") +
-                " · Roll " + WebUtility.HtmlEncode(reader["roll_number"]?.ToString() ?? "") + "</p><p>Parent: " + WebUtility.HtmlEncode(reader["parent_name"]?.ToString() ?? "") + "</p>" +
-                "<table><tr><td>" + WebUtility.HtmlEncode(reader["fee_heads"]?.ToString() ?? "") + "</td><td>INR " + Convert.ToDecimal(reader["amount"]).ToString("0.00", CultureInfo.InvariantCulture) + "</td></tr></table>" +
-                "<p>Amount in words: " + WebUtility.HtmlEncode(reader["amount_words"]?.ToString() ?? "") + "</p>" +
-                "<p>Paid by " + WebUtility.HtmlEncode(ModeLabel(reader["payment_mode"]?.ToString() ?? "")) +
-                (string.IsNullOrWhiteSpace(reader["payment_reference"]?.ToString()) ? "" : " · " + WebUtility.HtmlEncode(reader["payment_reference"]?.ToString() ?? "")) +
-                " on " + Convert.ToDateTime(reader["paid_on"]).ToString("d MMM yyyy", CultureInfo.InvariantCulture) + "</p>" +
-                "<p>Cashier: " + WebUtility.HtmlEncode(reader["cashier"]?.ToString() ?? "") + "</p></body></html>";
+                logoHtml + "<h1>" + WebUtility.HtmlEncode(receiptSchoolName) + "</h1><p>Fee receipt " + WebUtility.HtmlEncode(receiptNumber) + "</p>" + stamp +
+                "<p>" + WebUtility.HtmlEncode(receiptStudentName) + " · " + WebUtility.HtmlEncode(receiptClassName) +
+                rollLabel + "</p><p>Parent: " + WebUtility.HtmlEncode(receiptParentName) + "</p>" +
+                "<table><tr><td>" + WebUtility.HtmlEncode(receiptFeeHeads) + "</td><td>INR " + receiptAmount.ToString("0.00", CultureInfo.InvariantCulture) + "</td></tr></table>" +
+                "<p>Amount in words: " + WebUtility.HtmlEncode(receiptAmountWords) + "</p>" +
+                "<p>Paid by " + WebUtility.HtmlEncode(ModeLabel(receiptMode)) +
+                (string.IsNullOrWhiteSpace(receiptRef) ? "" : " · " + WebUtility.HtmlEncode(receiptRef)) +
+                " on " + receiptPaidOn.ToString("d MMM yyyy", CultureInfo.InvariantCulture) + "</p>" +
+                "<p>Cashier: " + WebUtility.HtmlEncode(receiptCashier) + "</p></body></html>";
+        }
+
+        public async Task<byte[]> ReceiptPdf(FeeReceiptReq req)
+        {
+            var org = await organizationIdResolver.RequireTrustedAsync(req.organizationid, req.email);
+            using IDb db = await dbprovider.GetDb();
+            await db.Connect();
+            var cmd = db.GetCommand("SELECT * FROM fee_receipts WHERE id = @id AND organization_id = @organization_id");
+            db.AddParameter(cmd, "id", DbTypes.Types.String).Value = req.receiptid;
+            db.AddParameter(cmd, "organization_id", DbTypes.Types.String).Value = org;
+            using var reader = await db.Execute(cmd);
+            if (!await reader.ReadAsync())
+                throw new AppException(AppException.ErrorCodes.BadRequest, "Receipt not found. Refresh the list and try again.");
+            var receiptStudentId = reader["student_id"]?.ToString() ?? "";
+            var receiptNumber = reader["receipt_number"]?.ToString() ?? "";
+            var receiptSchoolName = reader["school_name"]?.ToString() ?? "";
+            var receiptStatus = reader["status"]?.ToString() ?? "";
+            var receiptCancelReason = reader["cancel_reason"]?.ToString() ?? "";
+            var receiptStudentName = reader["student_name"]?.ToString() ?? "";
+            var receiptClassName = reader["class_name"]?.ToString() ?? "";
+            var receiptRoll = reader["roll_number"]?.ToString() ?? "";
+            var receiptParentName = reader["parent_name"]?.ToString() ?? "";
+            var receiptFeeHeads = reader["fee_heads"]?.ToString() ?? "";
+            var receiptAmount = Convert.ToDecimal(reader["amount"]);
+            var receiptAmountWords = reader["amount_words"]?.ToString() ?? "";
+            var receiptMode = reader["payment_mode"]?.ToString() ?? "";
+            var receiptRef = reader["payment_reference"]?.ToString() ?? "";
+            var receiptPaidOn = Convert.ToDateTime(reader["paid_on"]);
+            var receiptCashier = reader["cashier"]?.ToString() ?? "";
+            reader.Close();
+
+            await EnsureCallerCanReadReceiptAsync(db, org, req.email, receiptStudentId);
+            receiptCashier = await DisplayCashierNameAsync(db, org, receiptCashier);
+            if (string.IsNullOrWhiteSpace(receiptRoll))
+                receiptRoll = await LookupStudentRollAsync(db, org, receiptStudentId) ?? "";
+
+            var document = new PdfDocument();
+            var page = document.AddPage();
+            page.Size = PdfSharpCore.PageSize.A4;
+            var gfx = XGraphics.FromPdfPage(page);
+            var titleFont = new XFont("Arial", 16, XFontStyle.Bold);
+            var bodyFont = new XFont("Arial", 11, XFontStyle.Regular);
+            double y = 40;
+            void Line(string text, XFont? font = null)
+            {
+                gfx.DrawString(text, font ?? bodyFont, XBrushes.Black, new XRect(40, y, page.Width - 80, 20), XStringFormats.TopLeft);
+                y += 18;
+            }
+            Line(receiptSchoolName, titleFont);
+            y += 6;
+            Line($"Fee receipt {receiptNumber}", titleFont);
+            if (string.Equals(receiptStatus, "cancelled", StringComparison.OrdinalIgnoreCase))
+                Line($"Cancelled. {receiptCancelReason}");
+            y += 6;
+            Line($"{receiptStudentName} · {receiptClassName}" + (string.IsNullOrWhiteSpace(receiptRoll) ? "" : $" · Roll {receiptRoll}"));
+            Line($"Parent: {receiptParentName}");
+            Line($"{receiptFeeHeads}: INR {receiptAmount.ToString("0.00", CultureInfo.InvariantCulture)}");
+            Line($"Amount in words: {receiptAmountWords}");
+            Line($"Paid by {ModeLabel(receiptMode)}" + (string.IsNullOrWhiteSpace(receiptRef) ? "" : $" · {receiptRef}") +
+                 $" on {receiptPaidOn.ToString("d MMM yyyy", CultureInfo.InvariantCulture)}");
+            Line($"Cashier: {receiptCashier}");
+            using var stream = new MemoryStream();
+            document.Save(stream, false);
+            return stream.ToArray();
+        }
+
+        public async Task<List<FeeReceiptRow>> Receipts(FeeDuesReq req)
+        {
+            var org = await organizationIdResolver.RequireTrustedAsync(req.organizationid, req.email);
+            using IDb db = await dbprovider.GetDb();
+            await db.Connect();
+            var sql = @"
+                SELECT id, receipt_number, student_id, student_name, class_name, COALESCE(roll_number, '') AS roll_number, fee_heads,
+                       payment_mode, payment_reference, paid_on, amount, status, cashier
+                FROM fee_receipts
+                WHERE organization_id = @organization_id";
+            if (!string.IsNullOrWhiteSpace(req.studentid))
+                sql += " AND student_id = @student_id";
+            if (!string.IsNullOrWhiteSpace(req.search))
+                sql += @" AND (
+                    LOWER(receipt_number) LIKE @q
+                    OR LOWER(student_name) LIKE @q
+                    OR LOWER(class_name) LIKE @q
+                    OR LOWER(fee_heads) LIKE @q
+                    OR LOWER(COALESCE(payment_reference, '')) LIKE @q
+                )";
+            sql += " ORDER BY paid_on DESC, created_at DESC LIMIT 200";
+            var cmd = db.GetCommand(sql);
+            db.AddParameter(cmd, "organization_id", DbTypes.Types.String).Value = org;
+            if (!string.IsNullOrWhiteSpace(req.studentid))
+                db.AddParameter(cmd, "student_id", DbTypes.Types.String).Value = req.studentid.Trim();
+            if (!string.IsNullOrWhiteSpace(req.search))
+                db.AddParameter(cmd, "q", DbTypes.Types.String).Value = $"%{req.search.Trim().ToLowerInvariant()}%";
+
+            var rows = new List<FeeReceiptRow>();
+            using var reader = await db.Execute(cmd);
+            while (await reader.ReadAsync())
+            {
+                rows.Add(new FeeReceiptRow
+                {
+                    receiptid = reader["id"]?.ToString() ?? "",
+                    receiptnumber = reader["receipt_number"]?.ToString() ?? "",
+                    studentid = reader["student_id"]?.ToString() ?? "",
+                    studentname = reader["student_name"]?.ToString() ?? "",
+                    classname = reader["class_name"]?.ToString() ?? "",
+                    rollnumber = reader["roll_number"]?.ToString() ?? "",
+                    feeheads = reader["fee_heads"]?.ToString() ?? "",
+                    paymentmode = ModeLabel(reader["payment_mode"]?.ToString() ?? ""),
+                    paymentreference = reader["payment_reference"]?.ToString() ?? "",
+                    paidon = reader["paid_on"] == DBNull.Value
+                        ? ""
+                        : Convert.ToDateTime(reader["paid_on"]).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                    amount = reader["amount"] == DBNull.Value ? 0m : Convert.ToDecimal(reader["amount"]),
+                    status = reader["status"]?.ToString() ?? "issued",
+                    cashier = reader["cashier"]?.ToString() ?? "",
+                });
+            }
+            foreach (var row in rows)
+                row.cashier = await DisplayCashierNameAsync(db, org, row.cashier);
+            return rows;
+        }
+
+        private static async Task EnsureCallerCanReadReceiptAsync(IDb db, string orgId, string? email, string receiptStudentId)
+        {
+            var trimmedEmail = (email ?? "").Trim();
+            if (string.IsNullOrWhiteSpace(trimmedEmail))
+                return;
+
+            var cmd = db.GetCommand(@"
+                SELECT role, profile_id
+                FROM users
+                WHERE lower(email) = lower(@email)
+                  AND organization_id = @organization_id
+                  AND is_active = true
+                LIMIT 1");
+            db.AddParameter(cmd, "email", DbTypes.Types.String).Value = trimmedEmail;
+            db.AddParameter(cmd, "organization_id", DbTypes.Types.String).Value = orgId;
+            string role = "";
+            string profileId = "";
+            using (var reader = await db.Execute(cmd))
+            {
+                if (await reader.ReadAsync())
+                {
+                    role = (reader["role"]?.ToString() ?? "").Trim().ToLowerInvariant();
+                    profileId = reader["profile_id"]?.ToString() ?? "";
+                }
+            }
+
+            if (role == "student")
+            {
+                if (!string.Equals(profileId, receiptStudentId, StringComparison.OrdinalIgnoreCase))
+                    throw new AppException(AppException.ErrorCodes.BadRequest, "You are not authorized to view this receipt.");
+                return;
+            }
+
+            if (role == "parent")
+            {
+                var linkCmd = db.GetCommand(@"
+                    SELECT 1 FROM parent_student_links
+                    WHERE organization_id = @organization_id
+                      AND lower(parent_email) = lower(@email)
+                      AND student_id = @student_id
+                      AND is_active = true
+                    LIMIT 1");
+                db.AddParameter(linkCmd, "organization_id", DbTypes.Types.String).Value = orgId;
+                db.AddParameter(linkCmd, "email", DbTypes.Types.String).Value = trimmedEmail;
+                db.AddParameter(linkCmd, "student_id", DbTypes.Types.String).Value = receiptStudentId;
+                using var linkReader = await db.Execute(linkCmd);
+                if (!await linkReader.ReadAsync() && !string.Equals(profileId, receiptStudentId, StringComparison.OrdinalIgnoreCase))
+                    throw new AppException(AppException.ErrorCodes.BadRequest, "You are not authorized to view this receipt.");
+            }
         }
 
         public async Task<List<FeeStudentOption>> StudentsForClass(FeeDuesReq req)
@@ -567,20 +784,39 @@ namespace Campusza.Services.Campusza
             await db.Connect();
             var rows = await ReadDues(db, org, req);
             var school = await SchoolName(db, org);
+            var academicYear = string.IsNullOrWhiteSpace(req.academicyear) ? "" : req.academicyear.Trim();
+            var actor = string.IsNullOrWhiteSpace(req.email) ? "system" : req.email.Trim();
             var sent = 0;
             foreach (var row in rows)
             {
-                var body = "Dear Parent, " + row.studentname + " of class " + row.classname + " has a fee due of INR " + row.balance.ToString("0.00", CultureInfo.InvariantCulture) + ". – " + school;
-                await messages.SendAsync(new SchoolMessage { OrganizationId = org, Channel = "in-app", To = row.parentphone, Body = body });
-                var log = db.GetCommand(@"
-                    INSERT INTO school_outbound_messages (id, organization_id, channel, audience, body, status, reason, created_at)
-                    VALUES (@id, @organization_id, 'in-app', @audience, @body, 'not_sent', 'Messages are turned off. Nothing was sent.', @created_at)");
-                db.AddParameter(log, "id", DbTypes.Types.String).Value = Guid.NewGuid().ToString();
-                db.AddParameter(log, "organization_id", DbTypes.Types.String).Value = org;
-                db.AddParameter(log, "audience", DbTypes.Types.String).Value = row.studentname;
-                db.AddParameter(log, "body", DbTypes.Types.String).Value = body;
-                db.AddParameter(log, "created_at", DbTypes.Types.DateTime).Value = DateTime.UtcNow;
-                await db.ExecuteNonQuery(log);
+                var title = "Fee reminder · " + row.studentname;
+                var body = row.studentname + " (" + row.classname + ") has a fee due of INR " +
+                           row.balance.ToString("0.00", CultureInfo.InvariantCulture) +
+                           " for " + row.title + ". Please pay at the school office. – " + school;
+                var noticeId = Guid.NewGuid().ToString();
+                var notice = db.GetCommand(@"
+                    INSERT INTO school_notices (
+                        id, organization_id, academic_year, title, body, audience,
+                        class_id, class_name, publish_from, publish_to, is_active,
+                        created_at, updated_at, created_by, updated_by
+                    ) VALUES (
+                        @id, @organization_id, @academic_year, @title, @body, 'parent',
+                        @class_id, @class_name, @publish_from, NULL, true,
+                        @created_at, @updated_at, @actor, @actor
+                    )
+                    ON CONFLICT (id) DO NOTHING");
+                db.AddParameter(notice, "id", DbTypes.Types.String).Value = noticeId;
+                db.AddParameter(notice, "organization_id", DbTypes.Types.String).Value = org;
+                db.AddParameter(notice, "academic_year", DbTypes.Types.String).Value = academicYear;
+                db.AddParameter(notice, "title", DbTypes.Types.String).Value = title;
+                db.AddParameter(notice, "body", DbTypes.Types.String).Value = body;
+                db.AddParameter(notice, "class_id", DbTypes.Types.String).Value = req.classid ?? "";
+                db.AddParameter(notice, "class_name", DbTypes.Types.String).Value = row.classname ?? "";
+                db.AddParameter(notice, "publish_from", DbTypes.Types.Date).Value = DateTime.UtcNow.Date;
+                db.AddParameter(notice, "created_at", DbTypes.Types.DateTime).Value = DateTime.UtcNow;
+                db.AddParameter(notice, "updated_at", DbTypes.Types.DateTime).Value = DateTime.UtcNow;
+                db.AddParameter(notice, "actor", DbTypes.Types.String).Value = actor;
+                await db.ExecuteNonQuery(notice);
                 sent++;
             }
             return sent;
@@ -948,5 +1184,56 @@ namespace Campusza.Services.Campusza
             "card" => "Card",
             _ => "Cash",
         };
+
+        private static async Task<string> ResolvePersonNameAsync(IDb db, string org, string? email)
+        {
+            var trimmed = (email ?? "").Trim();
+            if (string.IsNullOrWhiteSpace(trimmed)) return "Cashier";
+            var cmd = db.GetCommand(@"
+                SELECT COALESCE(NULLIF(TRIM(u.full_name), ''), NULLIF(TRIM(s.name), ''), u.email) AS display_name
+                FROM users u
+                LEFT JOIN staff s ON s.organization_id = u.organization_id
+                  AND (s.id = u.profile_id OR lower(COALESCE(s.email, '')) = lower(u.email))
+                WHERE u.organization_id = @organization_id
+                  AND lower(u.email) = lower(@email)
+                  AND u.is_active = true
+                LIMIT 1");
+            db.AddParameter(cmd, "organization_id", DbTypes.Types.String).Value = org;
+            db.AddParameter(cmd, "email", DbTypes.Types.String).Value = trimmed;
+            using var reader = await db.Execute(cmd);
+            if (await reader.ReadAsync())
+            {
+                var name = reader["display_name"]?.ToString()?.Trim() ?? "";
+                if (!string.IsNullOrWhiteSpace(name)) return name;
+            }
+            return trimmed.Contains('@') ? trimmed.Split('@')[0] : trimmed;
+        }
+
+        private static async Task<string> DisplayCashierNameAsync(IDb db, string org, string raw)
+        {
+            var value = (raw ?? "").Trim();
+            if (string.IsNullOrWhiteSpace(value)) return "Cashier";
+            if (!value.Contains('@')) return value;
+            return await ResolvePersonNameAsync(db, org, value);
+        }
+
+        private static async Task<string?> LookupStudentRollAsync(IDb db, string org, string studentId)
+        {
+            if (string.IsNullOrWhiteSpace(studentId)) return null;
+            var cmd = db.GetCommand(@"
+                SELECT COALESCE(roll_number::text, '') AS roll_number
+                FROM student_enrollments
+                WHERE organization_id = @organization_id
+                  AND student_id = @student_id
+                  AND is_active = true
+                ORDER BY is_current DESC, joined_date DESC NULLS LAST
+                LIMIT 1");
+            db.AddParameter(cmd, "organization_id", DbTypes.Types.String).Value = org;
+            db.AddParameter(cmd, "student_id", DbTypes.Types.String).Value = studentId;
+            using var reader = await db.Execute(cmd);
+            if (!await reader.ReadAsync()) return null;
+            var roll = reader["roll_number"]?.ToString()?.Trim();
+            return string.IsNullOrWhiteSpace(roll) ? null : roll;
+        }
     }
 }

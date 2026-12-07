@@ -491,7 +491,7 @@ const AdminAttendance = () => {
       });
 
       toast({
-        title: "Attendance Marked",
+        title: "Attendance saved",
         description: `${selectedStaff.name}'s attendance has been marked as ${getAttendanceStatusName(attendanceStatus)}.`,
       });
 
@@ -549,7 +549,7 @@ const AdminAttendance = () => {
       setWeekTick((tick) => tick + 1);
 
       toast({
-        title: "Attendance Marked",
+        title: "Attendance saved",
         description: `${selectedStudent.name}'s attendance has been marked as ${getAttendanceStatusName(saved.status)}.`,
       });
 
@@ -1002,7 +1002,13 @@ const AdminAttendance = () => {
                         <TableCell className="text-right">
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                              <Button variant="ghost" size="sm" disabled={isPastDate}>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                disabled={isPastDate}
+                                aria-label="More options"
+                                title="More options"
+                              >
                                 <MoreHorizontal className="w-4 h-4" />
                               </Button>
                             </DropdownMenuTrigger>
@@ -1219,7 +1225,13 @@ const AdminAttendance = () => {
                             <TableCell className="text-right">
                               <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
-                                  <Button variant="ghost" size="sm" disabled={isPastDate}>
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    disabled={isPastDate}
+                                    aria-label="More options"
+                                    title="More options"
+                                  >
                                     <MoreHorizontal className="w-4 h-4" />
                                   </Button>
                                 </DropdownMenuTrigger>

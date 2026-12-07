@@ -27,9 +27,19 @@ type Group = {
   toLabel: string;
   academicYearFrom?: string;
   academicYearTo?: string;
+  moveSummary: string;
   count: number;
   studentIds: string[];
 };
+
+function formatPlacement(grade?: string, className?: string, isCollege = false): string {
+  const cls = (className || "").trim();
+  const grd = (grade || "").trim();
+  if (!isCollege && cls && grd && cls.toLowerCase().includes(grd.toLowerCase())) {
+    return cls;
+  }
+  return promotionPlacementLabel(grade, className, isCollege);
+}
 
 type Props = {
   refreshKey?: number;
@@ -74,11 +84,21 @@ export function RecentPromotionsCard({ refreshKey = 0, isCollege }: Props) {
     const map = new Map<string, Group>();
     for (const p of rows) {
       const date = (p.promotionDate || "").slice(0, 10);
-      const fromLabel = promotionPlacementLabel(p.fromGrade, p.fromClassName);
-      const toLabel = promotionPlacementLabel(p.toGrade, p.toClassName);
+      const fromLabel = formatPlacement(p.fromGrade, p.fromClassName, collegeMode);
+      const toLabel =
+        p.promotionType === "transferred" || p.promotionType === "dropped"
+          ? p.promotionType === "dropped"
+            ? "Left school"
+            : "Transferred out"
+          : formatPlacement(p.toGrade, p.toClassName, collegeMode);
       const academicYearFrom = academicYearLabel(p.academicYearFrom || "", yearNames);
       const academicYearTo = academicYearLabel(p.academicYearTo || "", yearNames);
-      const key = `${date}|${fromLabel}|${toLabel}|${academicYearFrom}|${academicYearTo}`;
+      const fromWithYear =
+        academicYearFrom && academicYearFrom !== "—" ? `${academicYearFrom} ${fromLabel}` : fromLabel;
+      const toWithYear =
+        academicYearTo && academicYearTo !== "—" ? `${academicYearTo} ${toLabel}` : toLabel;
+      const moveSummary = `${fromWithYear} → ${toWithYear}`;
+      const key = `${date}|${moveSummary}`;
       const existing = map.get(key);
       if (existing) {
         existing.count += 1;
@@ -91,6 +111,7 @@ export function RecentPromotionsCard({ refreshKey = 0, isCollege }: Props) {
           toLabel,
           academicYearFrom,
           academicYearTo,
+          moveSummary,
           count: 1,
           studentIds: p.studentId ? [p.studentId] : [],
         });
@@ -99,7 +120,7 @@ export function RecentPromotionsCard({ refreshKey = 0, isCollege }: Props) {
     return Array.from(map.values())
       .sort((a, b) => b.date.localeCompare(a.date))
       .slice(0, 8);
-  }, [rows, yearNames]);
+  }, [rows, yearNames, collegeMode]);
 
   return (
     <Card className="border-border/50 shadow-sm">
@@ -124,7 +145,6 @@ export function RecentPromotionsCard({ refreshKey = 0, isCollege }: Props) {
             <TableHeader>
               <TableRow>
                 <TableHead>Date</TableHead>
-                <TableHead>Academic year</TableHead>
                 <TableHead>Moved</TableHead>
                 <TableHead>Students</TableHead>
                 <TableHead />
@@ -136,14 +156,7 @@ export function RecentPromotionsCard({ refreshKey = 0, isCollege }: Props) {
                   <TableCell className="text-sm whitespace-nowrap">
                     {g.date ? formatShortDate(g.date) : "—"}
                   </TableCell>
-                  <TableCell className="text-sm whitespace-nowrap">
-                    {g.academicYearFrom && g.academicYearTo
-                      ? `${g.academicYearFrom} → ${g.academicYearTo}`
-                      : g.academicYearTo || g.academicYearFrom || "—"}
-                  </TableCell>
-                  <TableCell className="text-sm">
-                    {g.fromLabel} → {g.toLabel}
-                  </TableCell>
+                  <TableCell className="text-sm font-medium">{g.moveSummary}</TableCell>
                   <TableCell className="text-sm">{g.count}</TableCell>
                   <TableCell className="text-right text-sm">
                     {g.studentIds.length === 1 ? (

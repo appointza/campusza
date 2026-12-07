@@ -14,6 +14,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Loader2, Search, Plus, Edit, Trash2, Filter, X } from "lucide-react";
+import { StaffInviteLinkDialog } from "@/components/admin/StaffInviteLinkDialog";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -222,6 +223,12 @@ const AdminStaff = () => {
   const [savingId, setSavingId] = useState<string | null>(null);
   const [invitingId, setInvitingId] = useState<string | null>(null);
   const [departmentError, setDepartmentError] = useState<string | null>(null);
+  const [inviteDialog, setInviteDialog] = useState<{ open: boolean; email: string; url: string; message: string }>({
+    open: false,
+    email: "",
+    url: "",
+    message: "",
+  });
 
   const departmentOptions = useMemo(
     () => getReferenceValuesByCategory(referenceValues, ReferenceValueCategory.DEPARTMENT),
@@ -730,9 +737,18 @@ const AdminStaff = () => {
                               disabled={invitingId === staff.id}
                               onClick={() => {
                                 setInvitingId(staff.id);
-                                void staffService.invite(staff).then(() => {
+                                void staffService.invite(staff).then((res) => {
                                   setStaffData((rows) => rows.map((row) => row.id === staff.id ? { ...row, appInviteStatus: "invited" } : row));
-                                  toast({ title: `Invite sent to ${staff.email}` });
+                                  if (res.emailSent) {
+                                    toast({ title: `Invite sent to ${staff.email}` });
+                                  } else {
+                                    setInviteDialog({
+                                      open: true,
+                                      email: staff.email,
+                                      url: res.setupUrl,
+                                      message: res.message,
+                                    });
+                                  }
                                 }).catch((error) => {
                                   toast({ title: "Invite not sent", description: describeApiError(error, "Nothing was sent."), variant: "destructive" });
                                 }).finally(() => setInvitingId(null));
@@ -791,6 +807,14 @@ const AdminStaff = () => {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
+
+        <StaffInviteLinkDialog
+          open={inviteDialog.open}
+          onOpenChange={(open) => setInviteDialog((prev) => ({ ...prev, open }))}
+          recipientEmail={inviteDialog.email}
+          inviteUrl={inviteDialog.url}
+          message={inviteDialog.message}
+        />
       </div>
     </DashboardLayout>
   );

@@ -14,6 +14,7 @@ const StudentExamResults = () => {
   const navigate = useNavigate();
   const [studentId, setStudentId] = useState("");
   const [seriesList, setSeriesList] = useState<ExamSeries[]>([]);
+  const [seriesLoading, setSeriesLoading] = useState(true);
   const [seriesId, setSeriesId] = useState("");
   const [results, setResults] = useState<ExamStudentResults | null>(null);
   const [error, setError] = useState("");
@@ -37,10 +38,12 @@ const StudentExamResults = () => {
   }, [navigate]);
 
   useEffect(() => {
+    setSeriesLoading(true);
     examService
       .selectSeries()
       .then((list) => setSeriesList(list.filter((s) => s.status === "Results Published")))
-      .catch(() => setSeriesList([]));
+      .catch(() => setSeriesList([]))
+      .finally(() => setSeriesLoading(false));
   }, []);
 
   const loadResults = async () => {
@@ -71,23 +74,31 @@ const StudentExamResults = () => {
 
         <Card className="no-print">
           <CardContent className="pt-6">
-            <Label>Exam series</Label>
-            <Select value={seriesId} onValueChange={setSeriesId}>
-              <SelectTrigger>
-                <SelectValue placeholder="Select published series" />
-              </SelectTrigger>
-              <SelectContent>
-                {seriesList.map((s) => (
-                  <SelectItem key={s.id} value={s.id!}>
-                    {s.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Button className="mt-3" onClick={loadResults} disabled={!seriesId}>
-              View results
-            </Button>
-            {error ? <p className="text-sm text-destructive mt-2">{error}</p> : null}
+            {seriesLoading ? (
+              <p className="text-sm text-muted-foreground">Loading results…</p>
+            ) : seriesList.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No results published yet.</p>
+            ) : (
+              <>
+                <Label>Exam series</Label>
+                <Select value={seriesId} onValueChange={setSeriesId}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select published series" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {seriesList.map((s) => (
+                      <SelectItem key={s.id} value={s.id!}>
+                        {s.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Button className="mt-3" onClick={loadResults} disabled={!seriesId}>
+                  View results
+                </Button>
+                {error ? <p className="text-sm text-destructive mt-2">{error}</p> : null}
+              </>
+            )}
           </CardContent>
         </Card>
 

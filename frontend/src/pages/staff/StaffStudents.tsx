@@ -70,6 +70,7 @@ import {
   type ReferenceValue,
 } from "@/models/referencevalue.model";
 import { getEnrollmentStatusLabel, getPromotionOutcomeLabel } from "@/models/student-enrollment.model";
+import { formatIndiaDobInput, parseIndiaDob } from "@/utils/date";
 import { admissionNumberService } from "@/services/admission-number.service";
 import { defaultAdmissionNumberSettings, type AdmissionNumberSettings } from "@/models/admission-number.model";
 
@@ -358,6 +359,11 @@ const StaffStudents = () => {
       toast({ title: "Missing fields", description: "First name, last name, sign-in mobile, date of birth, class, and academic year are required.", variant: "destructive" });
       return;
     }
+    const dobIso = parseIndiaDob(addForm.dateOfBirth);
+    if (!dobIso) {
+      toast({ title: "Check the date of birth", description: "Use dd/mm/yyyy, for example 05/05/2012.", variant: "destructive" });
+      return;
+    }
     const selectedClass = classes.find((c) => c.id === addForm.classId);
     const academicYearName = resolveReferenceValueName(
       referenceValues,
@@ -371,6 +377,7 @@ const StaffStudents = () => {
       const created = await studentEnrollmentService.createStudentWithEnrollment({
         student: {
           ...addForm,
+          dateOfBirth: dobIso,
           fullName: `${addForm.firstName} ${addForm.lastName}`.trim(),
           className: selectedClass?.name,
           grade: selectedClass?.grade,
@@ -594,7 +601,7 @@ const StaffStudents = () => {
             <div>
               <h1 className="text-3xl font-display font-bold text-foreground tracking-tight">Students</h1>
               <p className="text-muted-foreground mt-1 max-w-xl">
-                Class roster hub — pick a class, search learners, and add or update profiles.
+                View the students in your classes and open a profile for details.
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -602,32 +609,10 @@ const StaffStudents = () => {
                 <BookOpen className="w-4 h-4 mr-1.5" />
                 Classes
               </Button>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="sm">
-                    More actions
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem onClick={handleExport} disabled={!selectedClassId}>
-                    <Download className="w-4 h-4 mr-2" /> Export CSV
-                  </DropdownMenuItem>
-                  <DropdownMenuItem asChild>
-                    <label className="flex items-center w-full cursor-pointer px-2 py-1.5 text-sm">
-                      <Upload className="w-4 h-4 mr-2" /> Import CSV
-                      <input
-                        type="file"
-                        accept=".csv"
-                        className="hidden"
-                        onChange={(e) => e.target.files?.[0] && handleImport(e.target.files[0])}
-                      />
-                    </label>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={openPromote}>
-                    <TrendingUp className="w-4 h-4 mr-2" /> Promote students
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+              <Button variant="outline" size="sm" onClick={handleExport} disabled={!selectedClassId}>
+                <Download className="w-4 h-4 mr-1.5" />
+                Export CSV
+              </Button>
             </div>
           </div>
 
@@ -664,7 +649,7 @@ const StaffStudents = () => {
           <Card className="border-dashed">
             <CardContent className="py-16 text-center">
               <GraduationCap className="w-12 h-12 mx-auto text-muted-foreground/50 mb-3" />
-              <p className="text-muted-foreground">No classes assigned yet.</p>
+              <p className="text-muted-foreground">You have no classes yet. Your admin needs to assign you.</p>
             </CardContent>
           </Card>
         ) : (
@@ -748,9 +733,6 @@ const StaffStudents = () => {
                               .join(" · ")}
                           </p>
                         </div>
-                        <Button variant="hero" size="sm" className="shrink-0" onClick={openAddStudent}>
-                          <Plus className="w-4 h-4 mr-1.5" /> Add to this class
-                        </Button>
                       </div>
                     </CardContent>
                   </Card>
@@ -770,7 +752,7 @@ const StaffStudents = () => {
                         <div className="relative flex-1">
                           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                           <Input
-                            placeholder="Search name, admission no, phone…"
+                            placeholder="Search name or admission no…"
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
                             className="pl-10 bg-background"
@@ -797,13 +779,8 @@ const StaffStudents = () => {
                           <p className="text-sm text-muted-foreground mt-1 max-w-sm mx-auto">
                             {searchTerm || statusFilter !== "all"
                               ? "Try clearing search or filters."
-                              : "Add the first learner to this class."}
+                              : "Students in this class will appear here."}
                           </p>
-                          {!searchTerm && statusFilter === "all" ? (
-                            <Button variant="hero" size="sm" className="mt-4" onClick={openAddStudent}>
-                              <Plus className="w-4 h-4 mr-1.5" /> Add student
-                            </Button>
-                          ) : null}
                         </div>
                       ) : (
                         <>
@@ -840,27 +817,16 @@ const StaffStudents = () => {
                                         )}
                                       </span>
                                     </div>
-                                    {student.phone ? (
-                                      <p className="text-xs text-muted-foreground mt-2">{student.phone}</p>
-                                    ) : null}
                                   </div>
                                 </div>
                                 <div className="flex gap-2 mt-4 pt-3 border-t border-border/50">
-                                  <Button
-                                    variant="secondary"
-                                    size="sm"
-                                    className="flex-1 h-9"
-                                    onClick={() => openEdit(student)}
-                                  >
-                                    <Edit className="w-3.5 h-3.5 mr-1" /> Edit
-                                  </Button>
                                   <Button
                                     variant="outline"
                                     size="sm"
                                     className="flex-1 h-9"
                                     onClick={() => navigate(`/staff/students/${student.studentId}`)}
                                   >
-                                    <Eye className="w-3.5 h-3.5 mr-1" /> Profile
+                                    <Eye className="w-3.5 h-3.5 mr-1" /> View profile
                                   </Button>
                                 </div>
                               </div>
@@ -873,9 +839,8 @@ const StaffStudents = () => {
                                 <TableRow className="bg-muted/30 hover:bg-muted/30">
                                   <TableHead>Student</TableHead>
                                   <TableHead className="w-[72px]">Roll</TableHead>
-                                  <TableHead className="hidden lg:table-cell">Phone</TableHead>
                                   <TableHead>Status</TableHead>
-                                  <TableHead className="text-right w-[200px]">Actions</TableHead>
+                                  <TableHead className="text-right w-[160px]">Actions</TableHead>
                                 </TableRow>
                               </TableHeader>
                               <TableBody>
@@ -902,9 +867,6 @@ const StaffStudents = () => {
                                     <TableCell className="font-medium tabular-nums">
                                       {student.rollNumber ?? "—"}
                                     </TableCell>
-                                    <TableCell className="hidden lg:table-cell text-muted-foreground">
-                                      {student.phone || "—"}
-                                    </TableCell>
                                     <TableCell>
                                       <span
                                         className={cn(
@@ -918,33 +880,16 @@ const StaffStudents = () => {
                                       </span>
                                     </TableCell>
                                     <TableCell className="text-right">
-                                      <div className="flex items-center justify-end gap-1 opacity-90 group-hover:opacity-100">
+                                      <div className="flex items-center justify-end gap-1">
                                         <Button
                                           variant="outline"
                                           size="sm"
                                           className="h-8"
-                                          onClick={() => openEdit(student)}
+                                          onClick={() => navigate(`/staff/students/${student.studentId}`)}
                                         >
-                                          <Edit className="w-3.5 h-3.5 mr-1" />
-                                          Edit
+                                          <Eye className="w-3.5 h-3.5 mr-1" />
+                                          View profile
                                         </Button>
-                                        <DropdownMenu>
-                                          <DropdownMenuTrigger asChild>
-                                            <Button variant="ghost" size="sm" className="h-8 px-2">
-                                              More
-                                            </Button>
-                                          </DropdownMenuTrigger>
-                                          <DropdownMenuContent align="end">
-                                            <DropdownMenuItem
-                                              onClick={() => navigate(`/staff/students/${student.studentId}`)}
-                                            >
-                                              <Eye className="w-4 h-4 mr-2" /> View profile
-                                            </DropdownMenuItem>
-                                            <DropdownMenuItem onClick={() => openTransfer(student)}>
-                                              <ArrowRightLeft className="w-4 h-4 mr-2" /> Transfer class
-                                            </DropdownMenuItem>
-                                          </DropdownMenuContent>
-                                        </DropdownMenu>
                                       </div>
                                     </TableCell>
                                   </TableRow>
@@ -1007,7 +952,19 @@ const StaffStudents = () => {
                   <Input className={cn(addAttempted && !addForm.phone?.trim() && "border-destructive")} placeholder="9876543210" value={addForm.phone} onChange={(e) => setAddForm({ ...addForm, phone: e.target.value })} />
                   <p className="text-xs text-muted-foreground mt-1">This number is used to sign in. A parent phone is only for calls.</p>
                 </div>
-                <div><Label>Date of birth *</Label><Input type="date" className={cn(addAttempted && !addForm.dateOfBirth && "border-destructive")} value={addForm.dateOfBirth} onChange={(e) => setAddForm({ ...addForm, dateOfBirth: e.target.value })} /></div>
+                <div>
+                  <Label>Date of birth *</Label>
+                  <Input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={10}
+                    placeholder="dd/mm/yyyy"
+                    className={cn(addAttempted && (!addForm.dateOfBirth || !parseIndiaDob(addForm.dateOfBirth)) && "border-destructive")}
+                    value={addForm.dateOfBirth}
+                    onChange={(e) => setAddForm({ ...addForm, dateOfBirth: formatIndiaDobInput(e.target.value) })}
+                  />
+                  <p className="text-xs text-muted-foreground mt-1">Use dd/mm/yyyy (e.g. 05/05/2012)</p>
+                </div>
               </div>
               <div><Label>Email</Label><Input value={addForm.email} onChange={(e) => setAddForm({ ...addForm, email: e.target.value })} /></div>
               <div><Label>Parent/Guardian</Label><Input value={addForm.parentGuardian?.name} onChange={(e) => setAddForm({ ...addForm, parentGuardian: { ...addForm.parentGuardian!, name: e.target.value } })} /></div>

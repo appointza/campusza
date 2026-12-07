@@ -126,4 +126,33 @@ public class EmailServiceConfigurationTests
             Environment.SetEnvironmentVariable("CAMPUSZA_SMTP_APP_PASSWORD", null);
         }
     }
+
+    [Fact]
+    public void ResolveFrontendBaseUrl_prefers_public_config_and_request_host_over_localhost_fallback()
+    {
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["ApplicationSettings:frontendBaseUrl"] = "http://localhost:8087",
+            })
+            .Build();
+
+        var http = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+        http.Request.Scheme = "https";
+        http.Request.Host = new Microsoft.AspNetCore.Http.HostString("campusza.com");
+        var accessor = new Microsoft.AspNetCore.Http.HttpContextAccessor { HttpContext = http };
+
+        var svc = new EmailService(config, accessor);
+        Assert.Equal("https://campusza.com", svc.ResolveFrontendBaseUrl());
+
+        var overrideConfig = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["App:PublicBaseUrl"] = "https://portal.campusza.com/",
+                ["ApplicationSettings:frontendBaseUrl"] = "http://localhost:8087",
+            })
+            .Build();
+        var overrideSvc = new EmailService(overrideConfig, accessor);
+        Assert.Equal("https://portal.campusza.com", overrideSvc.ResolveFrontendBaseUrl());
+    }
 }

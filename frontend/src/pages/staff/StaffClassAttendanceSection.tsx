@@ -262,8 +262,14 @@ export function StaffClassAttendanceSection({
       s.attendancestatus === "late"
   );
 
-  const markedCount =
-    page.summary.present + page.summary.absent + page.summary.late;
+  const savedCount = page.students.filter((s) => Boolean(s.attendanceid)).length;
+  const pendingSelectionCount = page.students.filter(
+    (s) =>
+      !s.attendanceid &&
+      (s.attendancestatus === "present" ||
+        s.attendancestatus === "absent" ||
+        s.attendancestatus === "late")
+  ).length;
 
   return (
     <Card className="shadow-lg border-border/50 overflow-hidden" id="staff-attendance-section">
@@ -350,10 +356,13 @@ export function StaffClassAttendanceSection({
           <SummaryPill label="Absent" value={page.summary.absent} tone="red" />
           <SummaryPill label="Late" value={page.summary.late} tone="amber" />
           <SummaryPill
-            label="Marked"
-            value={`${markedCount}/${page.summary.total || page.students.length}`}
+            label="Saved"
+            value={`${savedCount}/${page.summary.total || page.students.length}`}
             tone="muted"
           />
+          {pendingSelectionCount > 0 ? (
+            <SummaryPill label="Unsaved" value={pendingSelectionCount} tone="amber" />
+          ) : null}
         </div>
       </CardHeader>
 

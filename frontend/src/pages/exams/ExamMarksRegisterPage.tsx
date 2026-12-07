@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -35,11 +36,12 @@ type Props = {
 
 export function ExamMarksRegisterPage({ role }: Props) {
   const { toast } = useToast();
+  const [searchParams] = useSearchParams();
   const isAdmin = role === "admin";
   const [seriesList, setSeriesList] = useState<ExamSeries[]>([]);
   const [classOptions, setClassOptions] = useState<{ id: string; name: string }[]>([]);
-  const [seriesId, setSeriesId] = useState("");
-  const [classId, setClassId] = useState("");
+  const [seriesId, setSeriesId] = useState(() => searchParams.get("seriesId") || "");
+  const [classId, setClassId] = useState(() => searchParams.get("classId") || "");
   const [register, setRegister] = useState<ExamMarkRegister | null>(null);
   const [edits, setEdits] = useState<Record<string, CellEdit>>({});
   const [loading, setLoading] = useState(false);
@@ -268,11 +270,19 @@ export function ExamMarksRegisterPage({ role }: Props) {
                   <SelectValue placeholder="Select series" />
                 </SelectTrigger>
                 <SelectContent>
-                  {seriesList.map((s) => (
-                    <SelectItem key={s.id} value={s.id!}>
-                      {s.name} ({s.status})
-                    </SelectItem>
-                  ))}
+                  {seriesList.map((s) => {
+                    const st = (s.status || "").trim().toLowerCase();
+                    let statusLabel = s.status || "Draft";
+                    if (st === "published") statusLabel = "Dates published";
+                    else if (st === "results published" || st === "resultspublished") statusLabel = "Results published";
+                    else if (st === "scheduled") statusLabel = "Scheduled";
+                    else if (st === "draft") statusLabel = "Draft";
+                    return (
+                      <SelectItem key={s.id} value={s.id!}>
+                        {s.name} ({statusLabel})
+                      </SelectItem>
+                    );
+                  })}
                 </SelectContent>
               </Select>
             </div>
@@ -298,23 +308,38 @@ export function ExamMarksRegisterPage({ role }: Props) {
           <div className="flex flex-wrap gap-2 items-center no-print">
             <Badge variant="outline">Status: {register.marksstatus}</Badge>
             {saveState ? <span className="text-sm text-muted-foreground">{saveState}</span> : null}
-            {!isAdmin && register.marksstatus === "Draft" ? (
+            {register.marksstatus === "Draft" ? (
               <Button
                 variant="secondary"
                 onClick={async () => {
-                  if (!window.confirm("Submit this mark register to admin for approval? You will not be able to edit after submission.")) {
+                  if (
+                    !window.confirm(
+                      isAdmin
+                        ? "Submit these marks for approval? You can also approve them next, or publish results to auto-approve complete registers."
+                        : "Submit this mark register to admin for approval? You will not be able to edit after submission."
+                    )
+                  ) {
                     return;
                   }
                   try {
                     await examService.submitMarkRegister(seriesId, classId);
-                    toast({ title: "Register submitted" });
+                    toast({
+                      title: "Marks submitted",
+                      description: isAdmin
+                        ? "Approve on this page or under Approvals, then publish results."
+                        : "Waiting for the owner to approve.",
+                    });
                     await loadRegister();
                   } catch {
-                    toast({ title: "Submit failed — complete all marks", variant: "destructive" });
+                    toast({
+                      title: "Submit failed",
+                      description: "Enter attendance and marks for every student, save draft, then try again.",
+                      variant: "destructive",
+                    });
                   }
                 }}
               >
-                Submit register
+                Submit marks
               </Button>
             ) : null}
             {isAdmin && register.marksstatus === "Submitted" ? (
@@ -323,14 +348,21 @@ export function ExamMarksRegisterPage({ role }: Props) {
                   if (!window.confirm("Approve this class mark register?")) return;
                   try {
                     await examService.approveMarkRegister(seriesId, classId);
-                    toast({ title: "Register approved" });
+                    toast({
+                      title: "Marks approved",
+                      description: "You can publish results for this exam series when every class is ready.",
+                    });
                     await loadRegister();
                   } catch {
-                    toast({ title: "Approve failed", variant: "destructive" });
+                    toast({
+                      title: "Approve failed",
+                      description: "Check that every student has marks, then try again.",
+                      variant: "destructive",
+                    });
                   }
                 }}
               >
-                Approve register
+                Approve
               </Button>
             ) : null}
             {isAdmin && (register.marksstatus === "Submitted" || register.marksstatus === "Approved") ? (
@@ -413,9 +445,28 @@ export function ExamMarksRegisterPage({ role }: Props) {
                 <div className="h-40 animate-pulse rounded-lg bg-muted" />
               </div>
             ) : !register || register.sessions.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                Select a series and {termsMap.classSingularLower} with exam sessions.
-              </p>
+              seriesId && classId ? (
+                <p className="text-sm text-muted-foreground">
+                  {isAdmin ? (
+                    <>
+                      No exam sessions for this {termsMap.classSingularLower} in this series yet.{" "}
+                      <Link
+                        to={`/admin/exams/${encodeURIComponent(seriesId)}`}
+                        className="text-primary underline underline-offset-4"
+                      >
+                        Add exam sessions
+                      </Link>
+                      .
+                    </>
+                  ) : (
+                    `No exam sessions for this ${termsMap.classSingularLower} in this series yet. Ask the admin to add them.`
+                  )}
+                </p>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  Pick an exam series and a {termsMap.classSingularLower}.
+                </p>
+              )
             ) : (
               <Table>
                 <TableHeader>

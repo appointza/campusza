@@ -28,6 +28,22 @@ export type FeeDue = {
   balance: number;
 };
 
+export type FeeReceiptRow = {
+  receiptid: string;
+  receiptnumber: string;
+  studentid: string;
+  studentname: string;
+  classname: string;
+  rollnumber?: string;
+  feeheads: string;
+  paymentmode: string;
+  paymentreference: string;
+  paidon: string;
+  amount: number;
+  status: string;
+  cashier: string;
+};
+
 export const feeBillingService = {
   savePlan(item: Record<string, unknown>) {
     return post<string>("SavePlan", item);
@@ -47,14 +63,41 @@ export const feeBillingService = {
   cancelReceipt(receiptid: string, reason: string) {
     return post<boolean>("CancelReceipt", { receiptid, reason });
   },
-  async printReceipt(receiptid: string, papersize: "A4" | "A5") {
+  async printReceipt(receiptid: string, papersize: "A4" | "A5", receiptnumber?: string) {
     const response = await apiClient.post("/campusza/FeeBilling/Receipt", { item: { ...org(), receiptid, papersize } }, { responseType: "text" });
+    const html = String(response.data ?? "");
     const popup = window.open("", "_blank");
-    if (!popup) return;
-    popup.document.write(String(response.data));
-    popup.document.close();
-    popup.focus();
-    popup.print();
+    if (popup) {
+      popup.document.write(html);
+      popup.document.close();
+      popup.focus();
+      popup.print();
+      return;
+    }
+    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `Receipt-${receiptnumber || receiptid}.html`;
+    link.click();
+    URL.revokeObjectURL(url);
+  },
+  async downloadReceipt(receiptid: string, receiptnumber?: string) {
+    const response = await apiClient.post(
+      "/campusza/FeeBilling/ReceiptPdf",
+      { item: { ...org(), receiptid, papersize: "A4" } },
+      { responseType: "blob" }
+    );
+    const blob = response.data as Blob;
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `Receipt-${receiptnumber || receiptid}.pdf`;
+    link.click();
+    URL.revokeObjectURL(url);
+  },
+  receipts(search = "", studentid = "") {
+    return post<FeeReceiptRow[]>("Receipts", { search, studentid });
   },
   dues(item: Record<string, unknown>) {
     return post<FeeDue[]>("Dues", item);

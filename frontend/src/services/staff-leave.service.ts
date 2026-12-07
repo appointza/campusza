@@ -58,6 +58,7 @@ class StaffLeaveService {
   }
 
   private mapToServer(data: Partial<StaffLeave>): Record<string, unknown> {
+    const user = this.getStoredUser();
     return {
       id: data.id || '',
       staffid: data.staffId || '',
@@ -67,12 +68,13 @@ class StaffLeaveService {
       enddate: data.endDate || '',
       reason: data.reason || '',
       status: data.status || '',
-      applieddate: data.appliedDate || '',
+      applieddate: data.appliedDate || undefined,
       approvedby: data.approvedBy || '',
       approveddate: data.approvedDate || null,
       rejectedreason: data.rejectedReason || '',
       totaldays: data.totalDays ?? 0,
       organizationid: data.organizationId || this.getOrganizationId(),
+      email: user?.email || '',
       isactive: data.isActive ?? true,
     };
   }

@@ -178,7 +178,7 @@ const StaffClasses = () => {
           <Card className="border-dashed">
             <CardContent className="py-16 text-center">
               <GraduationCap className="w-12 h-12 mx-auto text-muted-foreground/50 mb-3" />
-              <p className="text-muted-foreground">No classes assigned yet.</p>
+              <p className="text-muted-foreground">You have no classes yet. Your admin needs to assign you.</p>
             </CardContent>
           </Card>
         ) : (

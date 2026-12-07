@@ -13,7 +13,11 @@ export default function ParentAttendance() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!studentId) return;
+    if (childLoading || !studentId) {
+      if (!childLoading) setLoading(false);
+      return;
+    }
+    let cancelled = false;
     setLoading(true);
     const to = localDateYmd();
     const fromDate = new Date();
@@ -22,6 +26,7 @@ export default function ParentAttendance() {
     parentService
       .getAttendancePage(studentId, from, to)
       .then((data) => {
+        if (cancelled) return;
         const raw = data as Record<string, unknown>;
         setSummary(String(raw.attendancepercent30d ?? "—"));
         setRows(
@@ -33,8 +38,19 @@ export default function ParentAttendance() {
             : [],
         );
       })
-      .finally(() => setLoading(false));
-  }, [studentId]);
+      .catch(() => {
+        if (!cancelled) {
+          setSummary("—");
+          setRows([]);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [studentId, childLoading]);
 
   return (
     <DashboardLayout role="parent" userName="Parent">

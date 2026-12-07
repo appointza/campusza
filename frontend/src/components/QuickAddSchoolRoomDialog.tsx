@@ -47,17 +47,19 @@ export function QuickAddSchoolRoomDialog({
   open,
   onOpenChange,
   onCreated,
-  defaultCapacity = 30,
+  defaultCapacity,
 }: QuickAddSchoolRoomDialogProps) {
   const { toast } = useToast();
   const [saving, setSaving] = useState(false);
   const [name, setName] = useState("");
-  const [capacity, setCapacity] = useState(defaultCapacity);
+  const [capacity, setCapacity] = useState<number | "">(
+    defaultCapacity && defaultCapacity > 0 ? defaultCapacity : ""
+  );
 
   useEffect(() => {
     if (!open) return;
     setName("");
-    setCapacity(defaultCapacity);
+    setCapacity(defaultCapacity && defaultCapacity > 0 ? defaultCapacity : "");
   }, [open, defaultCapacity]);
 
   const handleSave = async () => {
@@ -68,9 +70,10 @@ export function QuickAddSchoolRoomDialog({
     }
     setSaving(true);
     try {
+      const cap = typeof capacity === "number" && capacity > 0 ? capacity : 0;
       const saved = await schoolRoomApi.save({
         name: trimmed,
-        capacity: capacity > 0 ? capacity : 30,
+        capacity: cap,
         isActive: true,
       });
       toast({ title: "Room created", description: trimmed });
@@ -117,8 +120,16 @@ export function QuickAddSchoolRoomDialog({
               id="quick-room-capacity"
               type="number"
               min={1}
+              placeholder="e.g. 40"
               value={capacity}
-              onChange={(e) => setCapacity(parseInt(e.target.value, 10) || 0)}
+              onChange={(e) => {
+                const raw = e.target.value;
+                if (raw === "") {
+                  setCapacity("");
+                  return;
+                }
+                setCapacity(parseInt(raw, 10) || 0);
+              }}
             />
           </div>
         </div>
@@ -175,7 +186,7 @@ export function ClassRoomPicker({
   homeroomOwner,
   exceptClassId,
   academicYear,
-  defaultCapacity = 30,
+  defaultCapacity,
   onRoomListRefresh,
   triggerClassName,
 }: ClassRoomPickerProps) {
@@ -184,11 +195,11 @@ export function ClassRoomPicker({
   const [adding, setAdding] = useState(false);
   const [saving, setSaving] = useState(false);
   const [name, setName] = useState("");
-  const [capacity, setCapacity] = useState(defaultCapacity);
+  const [capacity, setCapacity] = useState<number | "">("");
 
   const startAdd = () => {
     setName("");
-    setCapacity(defaultCapacity);
+    setCapacity(defaultCapacity && defaultCapacity > 0 ? defaultCapacity : "");
     setAdding(true);
   };
 
@@ -200,9 +211,10 @@ export function ClassRoomPicker({
     }
     setSaving(true);
     try {
+      const cap = typeof capacity === "number" && capacity > 0 ? capacity : 0;
       const saved = await schoolRoomApi.save({
         name: trimmed,
-        capacity: capacity > 0 ? capacity : defaultCapacity,
+        capacity: cap,
         isActive: true,
       });
       await onRoomListRefresh();
@@ -239,10 +251,10 @@ export function ClassRoomPicker({
           <div className="px-2 py-1.5 text-sm text-muted-foreground">No rooms yet</div>
         ) : (
           roomOptions.map((room) => {
-            const taken = homeroomOwner?.(room.id, exceptClassId, academicYear);
+            const shared = homeroomOwner?.(room.id, exceptClassId, academicYear);
             return (
-              <SelectItem key={room.id} value={room.id} disabled={!!taken}>
-                {taken ? `${room.name} (assigned to ${taken.name})` : room.name}
+              <SelectItem key={room.id} value={room.id}>
+                {shared ? `${room.name} (also ${shared.name})` : room.name}
               </SelectItem>
             );
           })
@@ -254,8 +266,9 @@ export function ClassRoomPicker({
         >
           {adding ? (
             <div className="space-y-2">
-              <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Add room</p>
+              <p className="text-[10px] uppercase tracking-wide text-muted-foreground">+ New room</p>
               <Input
+                id="class-inline-room-name"
                 className="h-8 text-sm"
                 placeholder="Room name"
                 value={name}
@@ -271,13 +284,21 @@ export function ClassRoomPicker({
                 }}
               />
               <Input
+                id="class-inline-room-capacity"
                 className="h-8 text-sm"
                 type="number"
                 min={1}
-                placeholder="Capacity"
+                placeholder="Capacity (optional)"
                 value={capacity}
                 disabled={saving}
-                onChange={(e) => setCapacity(parseInt(e.target.value, 10) || 0)}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  if (raw === "") {
+                    setCapacity("");
+                    return;
+                  }
+                  setCapacity(parseInt(raw, 10) || 0);
+                }}
                 onKeyDown={(e) => e.stopPropagation()}
               />
               <div className="flex gap-1.5">
@@ -305,7 +326,7 @@ export function ClassRoomPicker({
           ) : (
             <Button type="button" variant="ghost" size="sm" className="h-8 w-full justify-start" onClick={startAdd}>
               <Plus className="h-4 w-4 mr-2" />
-              Add room
+              + New room
             </Button>
           )}
         </div>

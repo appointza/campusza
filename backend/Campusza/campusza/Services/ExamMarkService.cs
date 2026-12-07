@@ -194,11 +194,11 @@ namespace Campusza.Services.Campusza
             try
             {
                 var caller = await ResolveCallerContextTransaction(db, orgId, req.email);
-                if (caller.isAdmin)
-                    throw new AppException(AppException.ErrorCodes.BadRequest, "Staff submit required; admins should approve registers.");
+                // Staff submit for approval; admins may also submit after entering marks themselves.
 
                 var register = await LoadRegisterTransaction(db, orgId, req.examseriesid, req.classid)
-                    ?? throw new AppException(AppException.ErrorCodes.BadRequest, "No mark register found for this class.");
+                    ?? throw new AppException(AppException.ErrorCodes.BadRequest,
+                        "Save the marks at least once before submitting this class for approval.");
                 if (!string.Equals(register.marksstatus, ExamMarksWorkflowStatuses.Draft, StringComparison.OrdinalIgnoreCase))
                     throw new AppException(AppException.ErrorCodes.BadRequest, "Only draft registers can be submitted.");
 
@@ -313,6 +313,10 @@ namespace Campusza.Services.Campusza
 
                 var series = await examSeriesService.GetByIdTransaction(db, orgId, req.examseriesid)
                     ?? throw new AppException(AppException.ErrorCodes.BadRequest, "Exam series not found.");
+
+                // Owner publish: auto-approve complete class registers so results are not blocked
+                // when staff skipped Submit or the owner entered marks themselves.
+                await AutoApproveCompleteRegistersForPublishTransaction(db, orgId, req.examseriesid, ResolveActor());
 
                 var validation = await ValidateResultsPublicationTransaction(db, orgId, req.examseriesid);
                 if (!validation.isvalid)
@@ -699,16 +703,146 @@ namespace Campusza.Services.Campusza
             return await ValidateResultsPublicationTransaction(db, orgId, req.examseriesid);
         }
 
+        public async Task<ExamMarkPendingApprovalsRes> ListPendingApprovals(ExamMarkPendingApprovalsReq req)
+        {
+            var orgId = await organizationIdResolver.RequireAsync(req.organizationid, req.email ?? "");
+            using IDb db = await dbprovider.GetDb();
+            await db.Connect();
+            var caller = await ResolveCallerContextTransaction(db, orgId, req.email);
+            if (!caller.isAdmin)
+                throw new AppException(AppException.ErrorCodes.BadRequest, "Only administrators can view mark approvals.");
+
+            const string sql = @"
+                SELECT r.exam_series_id, ser.name AS series_name, r.class_id,
+                       COALESCE(NULLIF(TRIM(c.name), ''), TRIM(CONCAT(COALESCE(c.grade, ''), '-', COALESCE(c.section, '')))) AS class_name,
+                       r.marks_status
+                FROM exam_class_mark_registers r
+                INNER JOIN exam_series ser ON ser.id = r.exam_series_id AND ser.organization_id = r.organization_id
+                LEFT JOIN classes c ON c.id = r.class_id AND c.organization_id = r.organization_id
+                WHERE r.organization_id = @organization_id
+                  AND lower(r.marks_status) = lower(@status)
+                  AND ser.is_active = true
+                  AND lower(ser.status) NOT IN ('cancelled')
+                ORDER BY ser.end_date DESC, class_name";
+            var cmd = db.GetCommand(sql);
+            db.AddParameter(cmd, "organization_id", DbTypes.Types.String).Value = orgId;
+            db.AddParameter(cmd, "status", DbTypes.Types.String).Value = ExamMarksWorkflowStatuses.Submitted;
+            var items = new List<ExamMarkPendingApprovalRow>();
+            using var reader = await db.Execute(cmd);
+            while (await reader.ReadAsync())
+            {
+                items.Add(new ExamMarkPendingApprovalRow
+                {
+                    examseriesid = reader["exam_series_id"]?.ToString() ?? "",
+                    seriesname = reader["series_name"]?.ToString() ?? "",
+                    classid = reader["class_id"]?.ToString() ?? "",
+                    classname = reader["class_name"]?.ToString() ?? "Class",
+                    marksstatus = reader["marks_status"]?.ToString() ?? ExamMarksWorkflowStatuses.Submitted,
+                });
+            }
+            return new ExamMarkPendingApprovalsRes { items = items };
+        }
+
+        private async Task AutoApproveCompleteRegistersForPublishTransaction(
+            IDb db, string orgId, string seriesId, string actor)
+        {
+            var classIds = await LoadDistinctClassIdsForSeriesTransaction(db, orgId, seriesId);
+            foreach (var classId in classIds)
+            {
+                ExamMarkGetRegisterRes grid;
+                try
+                {
+                    grid = await BuildRegisterResponseTransaction(db, orgId, seriesId, classId);
+                }
+                catch
+                {
+                    continue;
+                }
+
+                if (grid.students.Count == 0)
+                    continue;
+
+                var complete = grid.students.All(student =>
+                    student.cells.All(cell =>
+                        ExamMarkRules.IsMarkCellCompleteForSubmit(cell.attendancestatus, cell.marksobtained)));
+                if (!complete)
+                    continue;
+
+                var register = await LoadRegisterTransaction(db, orgId, seriesId, classId);
+                if (register == null)
+                {
+                    await InsertRegisterDraftTransaction(db, orgId, seriesId, classId, actor);
+                    register = await LoadRegisterTransaction(db, orgId, seriesId, classId);
+                }
+
+                if (register == null)
+                    continue;
+
+                if (string.Equals(register.marksstatus, ExamMarksWorkflowStatuses.Approved, StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                if (string.Equals(register.marksstatus, ExamMarksWorkflowStatuses.Draft, StringComparison.OrdinalIgnoreCase))
+                {
+                    await UpdateRegisterStatusTransaction(db, orgId, seriesId, classId,
+                        ExamMarksWorkflowStatuses.Submitted, actor, submitted: true);
+                }
+
+                await UpdateRegisterStatusTransaction(db, orgId, seriesId, classId,
+                    ExamMarksWorkflowStatuses.Approved, actor, approved: true);
+                await examAuditService.AppendAsync(db, orgId, "exam_class_mark_register",
+                    RegisterKey(seriesId, classId), "AutoApproveOnPublish");
+            }
+        }
+
+        private async Task<string> ResolveClassLabelTransaction(IDb db, string orgId, string classId)
+        {
+            var cls = (await classService.SelectTransaction(db, new ClassSelectReq { organizationid = orgId, id = classId }))
+                .FirstOrDefault();
+            if (cls == null)
+                return "this class";
+            var name = (cls.name ?? "").Trim();
+            if (!string.IsNullOrWhiteSpace(name))
+                return name;
+            var grade = (cls.grade ?? "").Trim();
+            var section = (cls.section ?? "").Trim();
+            if (!string.IsNullOrWhiteSpace(grade) || !string.IsNullOrWhiteSpace(section))
+                return string.Join("-", new[] { grade, section }.Where(x => !string.IsNullOrWhiteSpace(x)));
+            return "this class";
+        }
+
         private async Task<ExamValidationResult> ValidateResultsPublicationTransaction(IDb db, string orgId, string seriesId)
         {
             var result = new ExamValidationResult();
             var classIds = await LoadDistinctClassIdsForSeriesTransaction(db, orgId, seriesId);
             foreach (var classId in classIds)
             {
+                var classLabel = await ResolveClassLabelTransaction(db, orgId, classId);
                 var register = await LoadRegisterTransaction(db, orgId, seriesId, classId);
-                if (register == null || !string.Equals(register.marksstatus, ExamMarksWorkflowStatuses.Approved, StringComparison.OrdinalIgnoreCase))
+                if (register == null)
                 {
-                    result.errors.Add($"Class register {classId} is not approved.");
+                    result.errors.Add(
+                        $"{classLabel} — marks are not saved yet. Open Marks, enter scores, then try Publish again.");
+                    continue;
+                }
+
+                if (!string.Equals(register.marksstatus, ExamMarksWorkflowStatuses.Approved, StringComparison.OrdinalIgnoreCase))
+                {
+                    var status = (register.marksstatus ?? "Draft").Trim();
+                    if (string.Equals(status, ExamMarksWorkflowStatuses.Draft, StringComparison.OrdinalIgnoreCase))
+                    {
+                        result.errors.Add(
+                            $"{classLabel} — marks are still a draft. Complete every student, click Submit register (or Publish again to auto-approve), then publish results.");
+                    }
+                    else if (string.Equals(status, ExamMarksWorkflowStatuses.Submitted, StringComparison.OrdinalIgnoreCase))
+                    {
+                        result.errors.Add(
+                            $"{classLabel} — marks are waiting for approval. Open Approvals or Marks and click Approve, then publish.");
+                    }
+                    else
+                    {
+                        result.errors.Add(
+                            $"{classLabel} — marks are not approved yet. Approve this class register, then publish.");
+                    }
                     continue;
                 }
 
@@ -718,13 +852,14 @@ namespace Campusza.Services.Campusza
                     foreach (var cell in student.cells)
                     {
                         if (!ExamMarkRules.IsMarkCellCompleteForSubmit(cell.attendancestatus, cell.marksobtained))
-                            result.errors.Add($"Missing marks for class {grid.classname}, student {student.studentname}.");
+                            result.errors.Add(
+                                $"{grid.classname} — {student.studentname} is missing attendance or marks. Fill every cell, then publish.");
                     }
                 }
             }
 
             if (classIds.Count == 0)
-                result.errors.Add("No exam sessions with classes found for this series.");
+                result.errors.Add("This exam series has no class sessions yet. Add exam dates for at least one class, then publish.");
 
             return result;
         }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,7 @@ import {
   Mail,
   Phone,
   BookOpen,
+  Upload,
 } from "lucide-react";
 import {
   AlertDialog,
@@ -66,7 +67,7 @@ import { Label } from "@/components/ui/label";
 import { studentEditPath } from "@/components/students/student-edit-tabs";
 import { useAdminAcademicYear } from "@/contexts/AdminAcademicYearContext";
 import { describeApiError } from "@/utils/api-error";
-import { parseIndiaDob } from "@/utils/date";
+import { formatIndiaDobInput, parseIndiaDob } from "@/utils/date";
 import { cn } from "@/lib/utils";
 import {
   Select,
@@ -204,7 +205,7 @@ const AdminStudents = () => {
     lastName: "",
     email: "",
     phone: "",
-    gender: "male",
+    gender: undefined,
     dateOfBirth: "",
     parentGuardian: {
       name: "",
@@ -212,7 +213,7 @@ const AdminStudents = () => {
       phone: "",
     },
     classId: "",
-    rollNumber: 1,
+    rollNumber: undefined,
     currentAcademicYear: "",
     status: "active",
   });
@@ -335,14 +336,26 @@ const AdminStudents = () => {
 
   const filteredStudents = studentsData;
 
-  const resetAddForm = () => {
+  const nextRollForClass = useCallback(
+    (classId: string) => {
+      const used = studentsData
+        .filter((s) => s.classId === classId && Number.isFinite(Number(s.rollNumber)))
+        .map((s) => Number(s.rollNumber));
+      if (used.length === 0) return 1;
+      return Math.max(...used) + 1;
+    },
+    [studentsData]
+  );
+
+  const resetAddForm = useCallback(() => {
+    setAddAttempted(false);
     setAddFormData({
       studentId: "",
       firstName: "",
       lastName: "",
       email: "",
       phone: "",
-      gender: "male",
+      gender: undefined,
       dateOfBirth: "",
       parentGuardian: {
         name: "",
@@ -350,18 +363,26 @@ const AdminStudents = () => {
         phone: "",
       },
       classId: "",
-      rollNumber: 1,
-      currentAcademicYear: "",
+      rollNumber: undefined,
+      currentAcademicYear: selectedYearId || "",
       status: "active",
     });
-  };
+  }, [selectedYearId]);
 
   const handleAddStudent = async () => {
     setAddAttempted(true);
-    if (!addFormData.firstName || !addFormData.lastName || !addFormData.phone || !addFormData.dateOfBirth || !addFormData.classId || !addFormData.currentAcademicYear) {
+    if (
+      !addFormData.firstName ||
+      !addFormData.lastName ||
+      !addFormData.phone ||
+      !addFormData.dateOfBirth ||
+      !addFormData.classId ||
+      !addFormData.currentAcademicYear ||
+      !addFormData.gender
+    ) {
       toast({
         title: "Missing fields",
-        description: "First name, last name, sign-in mobile, date of birth, class, and academic year are required.",
+        description: "First name, last name, gender, sign-in mobile, date of birth, class, and academic year are required.",
         variant: "destructive",
       });
       return;
@@ -422,7 +443,9 @@ const AdminStudents = () => {
           className: selectedClass?.name,
           grade: selectedClass?.grade,
           section: selectedClass?.section,
-          rollNumber: addFormData.rollNumber,
+          rollNumber:
+            addFormData.rollNumber ??
+            (addFormData.classId ? nextRollForClass(addFormData.classId) : 1),
           joinedDate: payload.admissionDate,
         },
       });
@@ -512,13 +535,27 @@ const AdminStudents = () => {
               </Button>
             </div>
           </div>
-          <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
+          <Dialog
+            open={isAddDialogOpen}
+            onOpenChange={(open) => {
+              setIsAddDialogOpen(open);
+              if (open) resetAddForm();
+            }}
+          >
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" asChild>
+                <Link to="/admin/import">
+                  <Upload className="w-4 h-4 mr-2" />
+                  Import students
+                </Link>
+              </Button>
             <DialogTrigger asChild>
               <Button variant="hero">
                 <Plus className="w-4 h-4 mr-2" />
                 Add Student
               </Button>
             </DialogTrigger>
+            </div>
             <DialogContent className="sm:max-w-[500px]">
               <DialogHeader>
                 <DialogTitle>Add New Student</DialogTitle>
@@ -569,12 +606,12 @@ const AdminStudents = () => {
                     ) : null}
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="gender">Gender</Label>
+                    <Label htmlFor="gender">Gender *</Label>
                     <Select
-                      value={addFormData.gender || "male"}
+                      value={addFormData.gender || ""}
                       onValueChange={(value) => setAddFormData({ ...addFormData, gender: value as Student["gender"] })}
                     >
-                      <SelectTrigger>
+                      <SelectTrigger className={cn(addAttempted && !addFormData.gender && "border-destructive")}>
                         <SelectValue placeholder="Select gender" />
                       </SelectTrigger>
                       <SelectContent>
@@ -613,12 +650,13 @@ const AdminStudents = () => {
                       id="dob"
                       type="text"
                       inputMode="numeric"
+                      maxLength={10}
                       placeholder="dd/mm/yyyy"
                       className={cn(addAttempted && (!addFormData.dateOfBirth || !parseIndiaDob(addFormData.dateOfBirth)) && "border-destructive")}
                       value={addFormData.dateOfBirth || ""}
-                      onChange={(e) => setAddFormData({ ...addFormData, dateOfBirth: e.target.value })}
+                      onChange={(e) => setAddFormData({ ...addFormData, dateOfBirth: formatIndiaDobInput(e.target.value) })}
                     />
-                    <p className="text-xs text-muted-foreground mt-1">Use dd/mm/yyyy (e.g. 15/08/2008)</p>
+                    <p className="text-xs text-muted-foreground mt-1">Use dd/mm/yyyy (e.g. 05/05/2012)</p>
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-4">
@@ -654,8 +692,15 @@ const AdminStudents = () => {
                       id="rollNumber"
                       type="number"
                       min="1"
-                      value={addFormData.rollNumber || 1}
-                      onChange={(e) => setAddFormData({ ...addFormData, rollNumber: parseInt(e.target.value, 10) || 1 })}
+                      placeholder={addFormData.classId ? String(nextRollForClass(addFormData.classId)) : "Pick a class"}
+                      value={addFormData.rollNumber ?? ""}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        setAddFormData({
+                          ...addFormData,
+                          rollNumber: raw === "" ? undefined : parseInt(raw, 10) || undefined,
+                        });
+                      }}
                     />
                   </div>
                 </div>
@@ -663,7 +708,13 @@ const AdminStudents = () => {
                     <Label htmlFor="classId">{isCollege ? "Programme, batch and section *" : "Class *"}</Label>
                   <Select
                     value={addFormData.classId || ""}
-                    onValueChange={(value) => setAddFormData({ ...addFormData, classId: value })}
+                    onValueChange={(value) =>
+                      setAddFormData({
+                        ...addFormData,
+                        classId: value,
+                        rollNumber: nextRollForClass(value),
+                      })
+                    }
                     disabled={!addFormData.currentAcademicYear}
                   >
                     <SelectTrigger className={cn(addAttempted && !addFormData.classId && "border-destructive")}>

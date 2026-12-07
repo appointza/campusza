@@ -155,7 +155,7 @@ namespace Campusza.Services.Campusza
             var attendanceProgress = await dashboardInsightService.GetClassAttendanceProgressAsync(
                 orgId, todaySchedules, classByIdDict, localToday);
             var attendanceMarked = $"{attendanceProgress.completedclasses}/{attendanceProgress.totalclasses}";
-            var nextClassIn = BuildNextClassIn(now, todaySchedules);
+            var nextClassIn = BuildNextClassIn(now, schedules);
 
             var lowAtt = new List<DashboardStudentRiskRow>();
             var academicWeak = new List<DashboardStudentRiskRow>();
@@ -262,6 +262,8 @@ namespace Campusza.Services.Campusza
                 .GroupBy(e => e.classid ?? "", StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(g => g.Key, g => g.Count(), StringComparer.OrdinalIgnoreCase);
 
+            var roomNames = await LoadSchoolRoomNameMapAsync(orgId);
+
             var cards = assignedClasses.Select(cls =>
             {
                 var classSchedules = schedules
@@ -285,7 +287,7 @@ namespace Campusza.Services.Campusza
                     name = cls.name ?? "",
                     subject = string.Join(", ", subjects).Trim().Length > 0 ? string.Join(", ", subjects) : "N/A",
                     students = studentsByClass.TryGetValue(cls.id ?? "", out var count) ? count : 0,
-                    room = string.IsNullOrWhiteSpace(cls.room) ? "N/A" : cls.room,
+                    room = FormatScheduleRoomDisplay(cls.room, roomNames),
                     schedule = scheduleDays.Any()
                         ? $"{string.Join(", ", scheduleDays)}{(string.IsNullOrWhiteSpace(firstTimeRange) ? "" : $" - {firstTimeRange}")}"
                         : "N/A",
@@ -486,6 +488,7 @@ namespace Campusza.Services.Campusza
                 .ToList();
 
             timeSlots = await BuildStaffScheduleTimeSlots(orgId, schedulesForTimeSlots, classById);
+            var roomNames = await LoadSchoolRoomNameMapAsync(orgId);
 
             // Weekly template grid (default timetable — unchanged by date)
             var cells = new List<StaffScheduleGridCell>();
@@ -507,7 +510,7 @@ namespace Campusza.Services.Campusza
                     timeslot = slot,
                     subject = string.IsNullOrWhiteSpace(schedule.subject) ? "Lesson" : schedule.subject,
                     classname = schedule.classname ?? "N/A",
-                    room = string.IsNullOrWhiteSpace(schedule.room) ? "N/A" : schedule.room,
+                    room = FormatScheduleRoomDisplay(schedule.room, roomNames),
                     color = ResolveScheduleColor(schedule.classid),
                     istoday = isViewDay,
                     itemtype = "regular",
@@ -554,6 +557,7 @@ namespace Campusza.Services.Campusza
                     "",
                     onLeaveForDate?.leavetype ?? "",
                     note,
+                    roomNames,
                     coveredSubject));
             }
 
@@ -582,6 +586,7 @@ namespace Campusza.Services.Campusza
                     originalTeacher,
                     "",
                     $"Substitute for {originalTeacher}",
+                    roomNames,
                     substituteSubject));
                 todayItemScheduleIds.Add(scheduleId);
             }
@@ -619,6 +624,14 @@ namespace Campusza.Services.Campusza
                 await parentAccessGuard.EnforceStudentSelfServiceReadAsync(db, req.email, orgId, studentId);
             }
 
+            return await GetStudentTimetableForAuthorizedOrgAsync(orgId, studentId, req.date);
+        }
+
+        internal async Task<StudentTimetablePageRes> GetStudentTimetableForAuthorizedOrgAsync(
+            string orgId,
+            string studentId,
+            string? requestedDate)
+        {
             var enrollmentRows = await studentEnrollmentService.SelectWithProfile(new StudentEnrollmentSelectReq
             {
                 organizationid = orgId,
@@ -627,7 +640,7 @@ namespace Campusza.Services.Campusza
             });
             var enrollment = enrollmentRows.FirstOrDefault();
 
-            var selectedDate = ParsePageDate(req.date, DateTime.Now.Date);
+            var selectedDate = ParsePageDate(requestedDate, DateTime.Now.Date);
             var viewDay = NormalizeWeekday(selectedDate.ToString("dddd", CultureInfo.InvariantCulture));
             var selectedYmd = selectedDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
@@ -916,6 +929,7 @@ namespace Campusza.Services.Campusza
             string originalTeacher,
             string leaveType,
             string note,
+            IReadOnlyDictionary<string, string> roomNames,
             string? subjectOverride = null)
         {
             var slot = ResolveScheduleGridTimeSlot(timeSlots, schedule.starttime, schedule.endtime);
@@ -927,7 +941,7 @@ namespace Campusza.Services.Campusza
                 scheduleid = schedule.id ?? "",
                 subject = subject,
                 classname = schedule.classname ?? "N/A",
-                room = string.IsNullOrWhiteSpace(schedule.room) ? "N/A" : schedule.room,
+                room = FormatScheduleRoomDisplay(schedule.room, roomNames),
                 timeslot = slot,
                 time = FormatDisplayTimeRange(schedule.starttime, schedule.endtime),
                 color = itemType switch
@@ -1214,6 +1228,27 @@ namespace Campusza.Services.Campusza
             if (string.IsNullOrWhiteSpace(studentId))
                 throw new AppException(AppException.ErrorCodes.BadRequest, "Student ID is required.");
 
+            using IDb db = await dbprovider.GetDb();
+            await db.Connect();
+            await parentAccessGuard.EnforceStudentSelfServiceReadAsync(db, req.email, orgId, studentId);
+
+            return await GetStudentExamTimetableForAuthorizedOrgAsync(db, orgId, studentId);
+        }
+
+        internal async Task<StudentExamTimetablePageRes> GetStudentExamTimetableForAuthorizedOrgAsync(
+            string orgId,
+            string studentId)
+        {
+            using IDb db = await dbprovider.GetDb();
+            await db.Connect();
+            return await GetStudentExamTimetableForAuthorizedOrgAsync(db, orgId, studentId);
+        }
+
+        private async Task<StudentExamTimetablePageRes> GetStudentExamTimetableForAuthorizedOrgAsync(
+            IDb db,
+            string orgId,
+            string studentId)
+        {
             var enrollmentRows = await studentEnrollmentService.SelectWithProfile(new StudentEnrollmentSelectReq
             {
                 organizationid = orgId,
@@ -1228,10 +1263,6 @@ namespace Campusza.Services.Campusza
 
             if (!string.Equals(enrollment.studentid, studentId, StringComparison.OrdinalIgnoreCase))
                 throw new AppException(AppException.ErrorCodes.BadRequest, "Student enrollment does not match.");
-
-            using IDb db = await dbprovider.GetDb();
-            await db.Connect();
-            await parentAccessGuard.EnforceStudentSelfServiceReadAsync(db, req.email, orgId, studentId);
 
             var sessions = await examSessionService.SelectPublishedForClassTransaction(db, orgId, enrollment.classid);
             var refs = MapReferenceValues(await referenceValueService.Select(new ReferenceValueSelectReq
@@ -1304,10 +1335,20 @@ namespace Campusza.Services.Campusza
 
             var studentsByClass = (await enrollmentsTask)
                 .GroupBy(e => e.classid ?? "", StringComparer.OrdinalIgnoreCase)
-                .ToDictionary(g => g.Key, g => g.Count(), StringComparer.OrdinalIgnoreCase);
+                .ToDictionary(
+                    g => g.Key,
+                    g => g.Select(e => string.IsNullOrWhiteSpace(e.studentid) ? e.enrollmentid : e.studentid)
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .Count(),
+                    StringComparer.OrdinalIgnoreCase);
             var historicalByClass = (await historicalTask)
                 .GroupBy(e => e.classid ?? "", StringComparer.OrdinalIgnoreCase)
-                .ToDictionary(g => g.Key, g => g.Count(), StringComparer.OrdinalIgnoreCase);
+                .ToDictionary(
+                    g => g.Key,
+                    g => g.Select(e => string.IsNullOrWhiteSpace(e.studentid) ? e.enrollmentid : e.studentid)
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .Count(),
+                    StringComparer.OrdinalIgnoreCase);
 
             var staffById = staffList.ToDictionary(
                 s => s.staffid ?? s.id ?? "",
@@ -1321,7 +1362,7 @@ namespace Campusza.Services.Campusza
                 staffById.TryGetValue(c.assistantmentorid ?? "", out var assistantName);
                 var current = studentsByClass.TryGetValue(c.id ?? "", out var count)
                     ? count
-                    : c.currentenrollment;
+                    : 0;
                 var historical = historicalByClass.TryGetValue(c.id ?? "", out var hist)
                     ? hist
                     : 0;
@@ -1842,24 +1883,49 @@ namespace Campusza.Services.Campusza
             return "upcoming";
         }
 
-        private static string BuildNextClassIn(DateTime now, List<StaffSchedule> todaySchedules)
+        public static string BuildNextClassIn(DateTime now, List<StaffSchedule> allSchedules)
         {
-            var upcoming = todaySchedules
+            if (allSchedules == null || allSchedules.Count == 0)
+                return "—";
+
+            var todayKey = NormalizeWeekday(now.ToString("dddd", CultureInfo.InvariantCulture));
+            var upcomingToday = allSchedules
+                .Where(s => string.Equals(NormalizeWeekday(s.day), todayKey, StringComparison.OrdinalIgnoreCase))
                 .Where(s => now.Date.Add(s.starttime) > now)
                 .OrderBy(s => s.starttime)
                 .ToList();
 
-            if (upcoming.Count == 0)
-                return "—";
+            if (upcomingToday.Count > 0)
+            {
+                var diff = now.Date.Add(upcomingToday[0].starttime) - now;
+                var totalMinutes = (int)Math.Round(diff.TotalMinutes, MidpointRounding.AwayFromZero);
+                if (totalMinutes > 0)
+                {
+                    var hours = totalMinutes / 60;
+                    var minutes = totalMinutes % 60;
+                    return hours > 0 ? $"{hours}h {minutes}m" : $"{minutes} min";
+                }
+            }
 
-            var diff = now.Date.Add(upcoming[0].starttime) - now;
-            var totalMinutes = (int)Math.Round(diff.TotalMinutes, MidpointRounding.AwayFromZero);
-            if (totalMinutes <= 0)
-                return "—";
+            for (var offset = 1; offset <= 7; offset++)
+            {
+                var targetDate = now.Date.AddDays(offset);
+                var dayKey = NormalizeWeekday(targetDate.ToString("dddd", CultureInfo.InvariantCulture));
+                var nextSlot = allSchedules
+                    .Where(s => string.Equals(NormalizeWeekday(s.day), dayKey, StringComparison.OrdinalIgnoreCase))
+                    .Where(s => offset < 7 || s.starttime > now.TimeOfDay)
+                    .OrderBy(s => s.starttime)
+                    .FirstOrDefault();
 
-            var hours = totalMinutes / 60;
-            var minutes = totalMinutes % 60;
-            return hours > 0 ? $"{hours}h {minutes}m" : $"{minutes} min";
+                if (nextSlot != null)
+                {
+                    var dayLabel = targetDate.ToString("ddd", CultureInfo.InvariantCulture);
+                    var timeLabel = FormatClockTime(FormatTimeSpan(nextSlot.starttime));
+                    return $"{dayLabel} {timeLabel}".Trim();
+                }
+            }
+
+            return "—";
         }
 
         private static string FormatTimeSpan(TimeSpan time)

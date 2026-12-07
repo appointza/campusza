@@ -85,4 +85,11 @@ public class ExamOrganizationTimeTests
         var tz = ExamOrganizationTimeService.ResolveTimeZone("{}");
         Assert.Equal(ExamOrganizationTimeService.DefaultTimeZoneId, tz.Id);
     }
+
+    [Fact]
+    public void Legacy_utc_default_falls_back_to_Asia_Kolkata()
+    {
+        var tz = ExamOrganizationTimeService.ResolveTimeZone("{\"timezone\":\"UTC\"}");
+        Assert.Equal(ExamOrganizationTimeService.DefaultTimeZoneId, tz.Id);
+    }
 }

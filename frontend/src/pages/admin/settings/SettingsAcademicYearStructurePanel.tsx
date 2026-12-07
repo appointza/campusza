@@ -49,6 +49,8 @@ type Props = {
   onYearChange?: (yearId: string) => void;
 };
 
+type StructureClassRow = Class & { historicalStudents?: number };
+
 export function SettingsAcademicYearStructurePanel({
   referenceValues,
   referenceValuesLoading,
@@ -60,7 +62,7 @@ export function SettingsAcademicYearStructurePanel({
   const [selectedYearIdLocal, setSelectedYearIdLocal] = useState(selectedYearIdProp);
   const didApplyDefaultYear = useRef(false);
   const [terms, setTerms] = useState<Term[]>([]);
-  const [classes, setClasses] = useState<Class[]>([]);
+  const [classes, setClasses] = useState<StructureClassRow[]>([]);
   const [loading, setLoading] = useState(true);
   const { isCollege, ready: orgReady } = useOrgType();
 
@@ -140,6 +142,7 @@ export function SettingsAcademicYearStructurePanel({
               termId: String(item.termid ?? ""),
               capacity: Number(item.capacity ?? 0),
               currentEnrollment: Number(item.students ?? item.currentenrollment ?? 0),
+              historicalStudents: Number(item.historicalstudents ?? 0),
               room: String(item.room ?? ""),
               classTeacherId: String(item.classteacherid ?? item.mentorid ?? ""),
               classTeacherName: String(item.classteachername ?? item.teacher ?? item.mentorname ?? ""),
@@ -151,9 +154,9 @@ export function SettingsAcademicYearStructurePanel({
               createdAt: "",
               updatedAt: "",
               createdBy: "",
-            } satisfies Class;
+            } satisfies StructureClassRow;
           })
-          .filter((c): c is Class => Boolean(c) && c.isActive !== false)
+          .filter((c): c is StructureClassRow => Boolean(c) && c.isActive !== false)
       );
     } catch {
       toast({
@@ -362,8 +365,9 @@ export function SettingsAcademicYearStructurePanel({
                               {isCollege ? null : <TableCell>{sectionLabel(cls.section)}</TableCell>}
                               <TableCell>{cls.classTeacherName || "—"}</TableCell>
                               <TableCell className="text-right tabular-nums">
-                                {cls.currentEnrollment ?? 0}
-                                {cls.capacity ? ` / ${cls.capacity}` : ""}
+                                {(cls.currentEnrollment ?? 0) === 0 && (cls.historicalStudents ?? 0) > 0
+                                  ? `${cls.historicalStudents} completed`
+                                  : `${cls.currentEnrollment ?? 0}${cls.capacity ? ` / ${cls.capacity}` : ""}`}
                               </TableCell>
                             </TableRow>
                           ))}
@@ -449,8 +453,9 @@ export function SettingsAcademicYearStructurePanel({
                             {isCollege ? null : <TableCell>{sectionLabel(cls.section)}</TableCell>}
                             <TableCell>{cls.classTeacherName || "—"}</TableCell>
                             <TableCell className="text-right tabular-nums">
-                              {cls.currentEnrollment ?? 0}
-                              {cls.capacity ? ` / ${cls.capacity}` : ""}
+                              {(cls.currentEnrollment ?? 0) === 0 && (cls.historicalStudents ?? 0) > 0
+                                ? `${cls.historicalStudents} completed`
+                                : `${cls.currentEnrollment ?? 0}${cls.capacity ? ` / ${cls.capacity}` : ""}`}
                             </TableCell>
                           </TableRow>
                         ))}

@@ -43,37 +43,74 @@ namespace Campusza.Services.Campusza
             string displayName,
             CancellationToken cancellationToken = default)
         {
+            var res = await IssueInitialSetupLinkAsync(db, userId, email, organizationId, displayName, cancellationToken);
+            return res.emailsent;
+        }
+
+        public async Task<StaffInviteRes> IssueInitialSetupLinkAsync(
+            IDb db,
+            string userId,
+            string email,
+            string organizationId,
+            string displayName,
+            CancellationToken cancellationToken = default)
+        {
             await InvalidateActiveChallengesAsync(db, userId, AuthVerificationPurposes.InitialSetup);
             string rawToken = AuthVerificationHelpers.GenerateUrlSafeToken();
             string hash = AuthVerificationHelpers.HashSecret(cryptography, rawToken);
             DateTime expires = DateTime.UtcNow.AddMinutes(AuthVerificationHelpers.SetupTokenValidityMinutes);
             await InsertChallengeAsync(db, userId, organizationId, email, AuthVerificationPurposes.InitialSetup, hash, expires, ResolveClientIp());
 
+            string setupPath = $"/auth/setup-password?token={Uri.EscapeDataString(rawToken)}";
+            string frontendBase = emailService.ResolveFrontendBaseUrl();
+            string setupUrl = string.IsNullOrWhiteSpace(frontendBase)
+                ? setupPath
+                : AuthVerificationHelpers.BuildFrontendPath(frontendBase, setupPath);
+
             if (!emailSender.IsConfigured())
             {
-                logger.LogWarning("Initial setup email skipped for user {UserId}: SMTP not configured.", userId);
-                return false;
+                logger.LogWarning("Initial setup email skipped for user {UserId}: SMTP not configured; returning admin setup link.", userId);
+                await MarkEmailVerifiedAsync(db, userId);
+                return new StaffInviteRes
+                {
+                    status = "invited",
+                    emailsent = false,
+                    setuppath = setupPath,
+                    setupurl = setupUrl,
+                    message = "Email is turned off on this server. Share this one-time setup link directly.",
+                };
             }
 
-            string frontendBase = emailService.ResolveFrontendBaseUrl();
             if (string.IsNullOrWhiteSpace(frontendBase))
                 logger.LogWarning("ApplicationSettings:frontendBaseUrl is not set; setup links in email may be invalid.");
 
-            string url = AuthVerificationHelpers.BuildFrontendPath(
-                emailService.ResolveFrontendBaseUrl(),
-                $"/auth/setup-password?token={Uri.EscapeDataString(rawToken)}");
-            var tpl = AuthEmailTemplates.InitialSetup(displayName, url, AuthVerificationHelpers.SetupTokenValidityMinutes);
+            var tpl = AuthEmailTemplates.InitialSetup(displayName, setupUrl, AuthVerificationHelpers.SetupTokenValidityMinutes);
             try
             {
                 await emailSender.SendAsync(email.Trim(), tpl.subject, tpl.html, tpl.text, cancellationToken);
                 await MarkEmailVerifiedAsync(db, userId);
                 logger.LogInformation("Initial setup email queued for user {UserId}.", userId);
-                return true;
+                return new StaffInviteRes
+                {
+                    status = "invited",
+                    emailsent = true,
+                    setuppath = "",
+                    setupurl = "",
+                    message = "Invite email sent.",
+                };
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Failed to send initial setup email for user {UserId}.", userId);
-                return false;
+                logger.LogError(ex, "Failed to send initial setup email for user {UserId}; returning admin setup link fallback.", userId);
+                await MarkEmailVerifiedAsync(db, userId);
+                return new StaffInviteRes
+                {
+                    status = "invited",
+                    emailsent = false,
+                    setuppath = setupPath,
+                    setupurl = setupUrl,
+                    message = "Email could not be delivered. Share this one-time setup link directly.",
+                };
             }
         }
 
@@ -125,16 +162,19 @@ namespace Campusza.Services.Campusza
 
         public async Task<CheckSignInEmailRes> CheckSignInEmailAsync(CheckSignInEmailReq req)
         {
+            bool emailEnabled = emailSender.IsConfigured();
             string email = req.email?.Trim() ?? "";
             if (email.Length < 3 || email.IndexOf('@') < 1)
-                return new CheckSignInEmailRes { status = "none", message = "" };
+                return new CheckSignInEmailRes { status = "none", message = "", emailEnabled = emailEnabled };
 
             using IDb db = await dbprovider.GetDb();
             await db.Connect();
 
             var user = await FindPasswordRecoveryUserByEmailAsync(db, email);
             if (user == null)
-                return new CheckSignInEmailRes { status = "none", message = "" };
+                return new CheckSignInEmailRes { status = "none", message = "", emailEnabled = emailEnabled };
+
+            string institutionType = await LookupOrganizationTypeAsync(db, user.organizationId);
 
             if (user.passwordSetupRequired)
             {
@@ -142,6 +182,8 @@ namespace Campusza.Services.Campusza
                 {
                     status = "setup_required",
                     message = "",
+                    emailEnabled = emailEnabled,
+                    institutionType = institutionType,
                 };
             }
 
@@ -149,7 +191,21 @@ namespace Campusza.Services.Campusza
             {
                 status = "ready",
                 message = "",
+                emailEnabled = emailEnabled,
+                institutionType = institutionType,
             };
+        }
+
+        private static async Task<string> LookupOrganizationTypeAsync(IDb db, string organizationId)
+        {
+            if (string.IsNullOrWhiteSpace(organizationId))
+                return "";
+            var cmd = db.GetCommand("SELECT COALESCE(type, '') FROM organizations WHERE id::text = @organization_id LIMIT 1");
+            db.AddParameter(cmd, "organization_id", DbTypes.Types.String).Value = organizationId.Trim();
+            using var reader = await db.Execute(cmd);
+            if (!await reader.ReadAsync() || reader[0] == DBNull.Value)
+                return "";
+            return (reader[0]?.ToString() ?? "").Trim().ToLowerInvariant();
         }
 
         public async Task<ResetPasswordRes> ResetPasswordAsync(ResetPasswordReq req, CancellationToken cancellationToken = default)

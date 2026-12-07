@@ -20,6 +20,33 @@ public class DashboardInsightRulesTests
     }
 
     [Fact]
+    public void AttendanceCompletion_ignores_default_status_without_saved_attendance_id()
+    {
+        var students = new List<StudentWithAttendanceItem>
+        {
+            new() { attendanceid = "", attendancestatus = "present" },
+            new() { attendanceid = "", attendancestatus = "present" },
+        };
+
+        Assert.False(AttendanceCompletionRules.IsClassComplete(students));
+        Assert.Equal(0, AttendanceCompletionRules.CountMarkedStudents(students));
+    }
+
+    [Fact]
+    public void BuildNextClassIn_shows_next_week_slot_when_today_is_done()
+    {
+        var fridayAfternoon = new DateTime(2026, 12, 4, 16, 0, 0);
+        var schedules = new List<StaffSchedule>
+        {
+            new() { day = "Friday", starttime = new TimeSpan(9, 0, 0) },
+            new() { day = "Monday", starttime = new TimeSpan(8, 0, 0) },
+        };
+
+        var label = PageService.BuildNextClassIn(fridayAfternoon, schedules);
+        Assert.Equal("Mon 8:00 AM", label);
+    }
+
+    [Fact]
     public void AttendanceCompletion_complete_when_every_student_has_row()
     {
         var students = new List<StudentWithAttendanceItem>

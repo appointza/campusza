@@ -27,6 +27,16 @@ namespace Campusza.Services.Campusza
         public static bool IsLateStatus(string? status) =>
             string.Equals(status?.Trim(), "late", StringComparison.OrdinalIgnoreCase);
 
+        /// <summary>Rate from recorded student attendance days whenever at least 1 record exists.</summary>
+        public static decimal? ComputeRecordedRate(int present, int absent, int late)
+        {
+            var recorded = present + absent + late;
+            if (recorded <= 0)
+                return null;
+
+            return Math.Round(100m * present / recorded, 1, MidpointRounding.AwayFromZero);
+        }
+
         /// <summary>Rate from recorded student attendance days only (present / (present+absent+late)).</summary>
         public static bool TryComputeRate(int present, int absent, int late, out decimal? ratePct, out bool insufficientData)
         {

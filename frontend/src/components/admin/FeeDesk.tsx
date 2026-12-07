@@ -1,11 +1,12 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { feeBillingService, type FeeDue } from "@/services/fee-billing.service";
+import { feeBillingService, type FeeDue, type FeeReceiptRow } from "@/services/fee-billing.service";
 import type { Class } from "@/models/class.model";
 import { RecordFeePaymentDialog } from "@/components/admin/RecordFeePaymentDialog";
 import { formatShortDate } from "@/utils/date";
@@ -30,12 +31,6 @@ export function FeeDesk({ classes, yearId }: { classes: Class[]; yearId: string 
   const [orgTypeReady, setOrgTypeReady] = useState(() => Boolean(readStoredInstitutionType()));
   const terms = orgTerms(isCollege);
   const [classId, setClassId] = useState("");
-  const [head, setHead] = useState("tuition");
-  const [amount, setAmount] = useState("");
-  const [frequency, setFrequency] = useState("yearly");
-  const [due, setDue] = useState("");
-  const [lateFee, setLateFee] = useState("");
-  const [planId, setPlanId] = useState("");
   const [students, setStudents] = useState<{ id: string; name: string }[]>([]);
   const [studentId, setStudentId] = useState("");
   const [dueHead, setDueHead] = useState("all");
@@ -48,7 +43,32 @@ export function FeeDesk({ classes, yearId }: { classes: Class[]; yearId: string 
   const [payId, setPayId] = useState("");
   const [day, setDay] = useState("");
   const [report, setReport] = useState("");
+  const [receiptSearch, setReceiptSearch] = useState("");
+  const [receipts, setReceipts] = useState<FeeReceiptRow[]>([]);
+  const [receiptsLoading, setReceiptsLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+
+  const loadReceipts = useCallback(async (q = "") => {
+    setReceiptsLoading(true);
+    try {
+      setReceipts(await feeBillingService.receipts(q.trim()));
+    } catch {
+      setReceipts([]);
+    } finally {
+      setReceiptsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!receiptSearch.trim()) {
+      void loadReceipts("");
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      void loadReceipts(receiptSearch);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [receiptSearch, loadReceipts]);
 
   const className = (item: Class) => {
     const sectionLabel = readablePart(item.section);
@@ -89,27 +109,6 @@ export function FeeDesk({ classes, yearId }: { classes: Class[]; yearId: string 
     }).catch(() => setStudents([]));
   }, [classId, yearId]);
 
-  const savePlan = async () => {
-    setBusy(true);
-    try {
-      const id = await feeBillingService.savePlan({
-        academicyear: yearId,
-        classid: classId,
-        feehead: head,
-        amount: Number(amount),
-        frequency,
-        latefee: Number(lateFee) || 0,
-        instalments: due ? [{ duedate: due, amount: 0 }] : [],
-      });
-      setPlanId(id);
-      toast({ title: "Fee plan saved", description: "Assign it to the class when the concession list is ready." });
-    } catch (error) {
-      toast({ title: "Could not save the plan", description: error instanceof Error ? error.message : "", variant: "destructive" });
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const loadDues = async () => {
     setBusy(true);
     setDuesReady(false);
@@ -127,13 +126,12 @@ export function FeeDesk({ classes, yearId }: { classes: Class[]; yearId: string 
     <div className="space-y-4">
       <Card>
         <CardHeader>
-          <CardTitle>Fee plan</CardTitle>
+          <CardTitle>Concession</CardTitle>
           <CardDescription>
-            Reusable template for a {terms.classSingularLower} (fee head, amount, schedule). Assigning the plan
-            creates ledger rows. To add one-off ledger rows or custom {terms.classSingularLower} fees, use Add fee above.
+            Sibling, staff child, or scholarship discount. Save this before assigning a whole-{terms.classSingularLower} fee plan via Add fee above.
           </CardDescription>
         </CardHeader>
-        <CardContent className="grid gap-3 md:grid-cols-3">
+        <CardContent className="grid gap-3 md:grid-cols-5">
           <div className="space-y-1">
             <Label>{terms.classNoun}</Label>
             <Select value={classId} onValueChange={setClassId}>
@@ -143,40 +141,6 @@ export function FeeDesk({ classes, yearId }: { classes: Class[]; yearId: string 
               </SelectContent>
             </Select>
           </div>
-          <div className="space-y-1">
-            <Label>Fee</Label>
-            <Select value={head} onValueChange={setHead}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>{heads.map((item) => <SelectItem key={item.id} value={item.id}>{item.label}</SelectItem>)}</SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1"><Label>Amount</Label><Input value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="12000" /></div>
-          <div className="space-y-1">
-            <Label>How often</Label>
-            <Select value={frequency} onValueChange={setFrequency}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="monthly">Monthly</SelectItem>
-                <SelectItem value="quarterly">Every 3 months</SelectItem>
-                <SelectItem value="term">Once a term</SelectItem>
-                <SelectItem value="yearly">Once a year</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1"><Label>First due date</Label><Input type="date" value={due} onChange={(event) => setDue(event.target.value)} /></div>
-          <div className="space-y-1"><Label>Late fee</Label><Input value={lateFee} onChange={(event) => setLateFee(event.target.value)} placeholder="0" /></div>
-          <div className="md:col-span-3 flex flex-wrap gap-2">
-            <Button type="button" disabled={busy || !classId || !yearId} onClick={() => void savePlan()}>Save plan</Button>
-            <Button type="button" variant="outline" disabled={busy || !planId} onClick={() => void feeBillingService.assignPlan(planId).then((count) => toast({ title: "Plan assigned", description: `${count} fee rows added.` })).catch((error) => toast({ title: "Could not assign", description: error instanceof Error ? error.message : "", variant: "destructive" }))}>Assign to {terms.classNoun.toLowerCase()}</Button>
-          </div>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>Concession</CardTitle>
-          <CardDescription>Sibling, staff child, or scholarship. Write the reason. Save this before you assign the plan.</CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-3 md:grid-cols-4">
           <div className="space-y-1">
             <Label>Student</Label>
             <Select value={studentId} onValueChange={setStudentId}>
@@ -200,14 +164,14 @@ export function FeeDesk({ classes, yearId }: { classes: Class[]; yearId: string 
           </div>
           <div className="space-y-1"><Label>Amount off</Label><Input value={concessionAmount} onChange={(event) => setConcessionAmount(event.target.value)} /></div>
           <div className="space-y-1"><Label>Reason</Label><Input value={reason} onChange={(event) => setReason(event.target.value)} /></div>
-          <Button type="button" disabled={busy} onClick={() => void feeBillingService.saveConcession({ studentid: studentId, planid: planId, kind: concessionKind, amount: Number(concessionAmount), reason }).then(() => toast({ title: "Concession saved" })).catch((error) => toast({ title: "Could not save", description: error instanceof Error ? error.message : "", variant: "destructive" }))}>Save concession</Button>
+          <Button type="button" disabled={busy} onClick={() => void feeBillingService.saveConcession({ studentid: studentId, planid: "", kind: concessionKind, amount: Number(concessionAmount), reason }).then(() => toast({ title: "Concession saved" })).catch((error) => toast({ title: "Could not save", description: error instanceof Error ? error.message : "", variant: "destructive" }))}>Save concession</Button>
         </CardContent>
       </Card>
       <Card>
         <CardHeader>
           <CardTitle>Who still has to pay</CardTitle>
           <CardDescription>
-            Filter by {terms.classSingularLower}, fee, and how many days late. Reminders are not texted or emailed.
+            Filter by {terms.classSingularLower}, fee, and how many days late. Send reminder posts an in-app notice for guardians.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -225,7 +189,38 @@ export function FeeDesk({ classes, yearId }: { classes: Class[]; yearId: string 
             <div className="space-y-1"><Label>Days late</Label><Input className="w-28" value={overdue} onChange={(event) => setOverdue(event.target.value)} /></div>
             <Button type="button" variant="outline" onClick={() => void loadDues()}>Show dues</Button>
             <Button type="button" variant="outline" onClick={() => void feeBillingService.duesExcel({ academicyear: yearId, classid: classId, feehead: dueHead === "all" ? "" : dueHead, overduedays: Number(overdue) || 0 })}>Download Excel</Button>
-            <Button type="button" variant="outline" onClick={() => void feeBillingService.sendReminder({ academicyear: yearId, classid: classId, feehead: dueHead === "all" ? "" : dueHead, overduedays: Number(overdue) || 0 }).then((count) => toast({ title: "Reminders recorded", description: `${count} reminders were not sent. Messaging is off.` }))}>Send reminder</Button>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy || dues.length === 0}
+              onClick={() =>
+                void feeBillingService
+                  .sendReminder({
+                    academicyear: yearId,
+                    classid: classId,
+                    feehead: dueHead === "all" ? "" : dueHead,
+                    overduedays: Number(overdue) || 0,
+                  })
+                  .then((count) =>
+                    toast({
+                      title: count > 0 ? "Reminders sent" : "Nothing to remind",
+                      description:
+                        count > 0
+                          ? `${count} guardian notice${count === 1 ? "" : "s"} posted under Notices.`
+                          : "Show dues first, then try again.",
+                    })
+                  )
+                  .catch(() =>
+                    toast({
+                      title: "Reminder failed",
+                      description: "Check the filters and try again.",
+                      variant: "destructive",
+                    })
+                  )
+              }
+            >
+              Send reminder
+            </Button>
           </div>
           {dues.length > 0 ? (
             <table className="w-full text-sm">
@@ -262,6 +257,95 @@ export function FeeDesk({ classes, yearId }: { classes: Class[]; yearId: string 
           {report ? <p className="text-sm">{report}</p> : null}
         </CardContent>
       </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>Receipts</CardTitle>
+          <CardDescription>Search by receipt number, student, {terms.classSingularLower}, or fee.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="space-y-1 flex-1 min-w-[220px] max-w-sm">
+              <Label htmlFor="receipt-search">Search receipts</Label>
+              <Input
+                id="receipt-search"
+                placeholder="Receipt no., student name, fee..."
+                value={receiptSearch}
+                onChange={(e) => setReceiptSearch(e.target.value)}
+              />
+            </div>
+            <Button type="button" variant="outline" onClick={() => void loadReceipts(receiptSearch)}>
+              Search
+            </Button>
+          </div>
+          {receiptsLoading ? (
+            <div className="h-16 animate-pulse rounded bg-muted" />
+          ) : receipts.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              {receiptSearch.trim() ? "No matching receipts." : "No receipts recorded yet."}
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b text-left">
+                    <th className="p-2">Receipt no.</th>
+                    <th className="p-2">Date</th>
+                    <th className="p-2">Student</th>
+                    <th className="p-2">Roll</th>
+                    <th className="p-2">{terms.classNoun}</th>
+                    <th className="p-2">Fee</th>
+                    <th className="p-2">Paid by</th>
+                    <th className="p-2">Cashier</th>
+                    <th className="p-2">Amount</th>
+                    <th className="p-2">Status</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {receipts.map((r) => (
+                    <tr key={r.receiptid} className="border-b">
+                      <td className="p-2 font-medium whitespace-nowrap">{r.receiptnumber}</td>
+                      <td className="p-2 whitespace-nowrap">{r.paidon ? formatShortDate(r.paidon) : "—"}</td>
+                      <td className="p-2">{r.studentname}</td>
+                      <td className="p-2">{r.rollnumber || "—"}</td>
+                      <td className="p-2">{r.classname}</td>
+                      <td className="p-2">{r.feeheads}</td>
+                      <td className="p-2">{r.paymentmode}</td>
+                      <td className="p-2">{r.cashier || "—"}</td>
+                      <td className="p-2 whitespace-nowrap">INR {r.amount.toFixed(2)}</td>
+                      <td className="p-2">
+                        <Badge variant={r.status === "cancelled" ? "destructive" : "outline"} className="capitalize">
+                          {r.status}
+                        </Badge>
+                      </td>
+                      <td className="p-2 whitespace-nowrap">
+                        <div className="flex gap-1">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => void feeBillingService.printReceipt(r.receiptid, "A4", r.receiptnumber)}
+                          >
+                            Print
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => void feeBillingService.downloadReceipt(r.receiptid, r.receiptnumber)}
+                          >
+                            Download
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
       <RecordFeePaymentDialog
         feeId={payId}
         summary={(() => {
@@ -270,7 +354,10 @@ export function FeeDesk({ classes, yearId }: { classes: Class[]; yearId: string 
         })()}
         open={!!payId}
         onOpenChange={(open) => !open && setPayId("")}
-        onSaved={() => void loadDues()}
+        onSaved={() => {
+          void loadDues();
+          void loadReceipts();
+        }}
       />
     </div>
   );

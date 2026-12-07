@@ -649,6 +649,22 @@ namespace Campusza.Services.Campusza
             await db.ExecuteNonQuery(command);
         }
 
+        private async Task<DateTime> GetOrgLocalTodayAsync(string orgId)
+        {
+            using IDb db = await dbprovider.GetDb();
+            await db.Connect();
+            var cmd = db.GetCommand("SELECT settings FROM organizations WHERE id = @id AND is_active = true LIMIT 1");
+            db.AddParameter(cmd, "id", DbTypes.Types.String).Value = orgId ?? "";
+            string settingsJson = "{}";
+            using (var reader = await db.Execute(cmd))
+            {
+                if (await reader.ReadAsync() && reader["settings"] != DBNull.Value)
+                    settingsJson = reader["settings"]?.ToString() ?? "{}";
+            }
+            var tz = ExamOrganizationTimeService.ResolveTimeZone(settingsJson);
+            return TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, tz).Date;
+        }
+
         private object ParseTimeOrNull(string time)
         {
             if (string.IsNullOrWhiteSpace(time))
@@ -790,8 +806,9 @@ namespace Campusza.Services.Campusza
 
             var staffId = await staffService.ResolveStaffIdAsync(orgId, req.staffid, req.email);
 
+            var localToday = await GetOrgLocalTodayAsync(orgId);
             var date = string.IsNullOrWhiteSpace(req.date)
-                ? DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+                ? localToday.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
                 : req.date.Trim();
 
             var assignedClasses = await classService.GetAssignedToStaff(new ClassAssignedToStaffReq
@@ -846,7 +863,8 @@ namespace Campusza.Services.Campusza
                 throw new AppException(AppException.ErrorCodes.BadRequest, "Valid date is required.");
             if (req.items == null || req.items.Count == 0)
                 throw new AppException(AppException.ErrorCodes.BadRequest, "At least one attendance record is required.");
-            if (attendanceDate.Date < DateTime.Today)
+            var localToday = await GetOrgLocalTodayAsync(orgId);
+            if (attendanceDate.Date < localToday)
                 throw new AppException(AppException.ErrorCodes.BadRequest, "Attendance cannot be edited for previous days.");
 
             var classInfo = (await classService.Select(new ClassSelectReq

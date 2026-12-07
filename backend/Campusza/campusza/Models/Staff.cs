@@ -56,6 +56,15 @@ namespace Campusza.Models.Campusza
         public string email { get; set; } = "";
     }
 
+    public class StaffInviteRes
+    {
+        public string status { get; set; } = "invited";
+        public bool emailsent { get; set; }
+        public string setuppath { get; set; } = "";
+        public string setupurl { get; set; } = "";
+        public string message { get; set; } = "";
+    }
+
     public class StaffSelectReq
     {
         public string id { get; set; } = "";

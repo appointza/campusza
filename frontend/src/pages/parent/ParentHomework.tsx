@@ -12,11 +12,16 @@ export default function ParentHomework() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!studentId) return;
+    if (childLoading || !studentId) {
+      if (!childLoading) setLoading(false);
+      return;
+    }
+    let cancelled = false;
     setLoading(true);
     parentService
       .getHomeworkPage(studentId, localDateYmd())
       .then((data) => {
+        if (cancelled) return;
         const raw = data as Record<string, unknown>;
         setSubjects(
           Array.isArray(raw.subjects)
@@ -38,8 +43,16 @@ export default function ParentHomework() {
             : [],
         );
       })
-      .finally(() => setLoading(false));
-  }, [studentId]);
+      .catch(() => {
+        if (!cancelled) setSubjects([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [studentId, childLoading]);
 
   return (
     <DashboardLayout role="parent" userName="Parent">

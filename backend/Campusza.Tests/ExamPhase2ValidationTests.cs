@@ -144,4 +144,32 @@ public class ExamSeriesTransitionTests
             svc.EnsureSeriesTransition(ExamSeriesStatuses.Draft, ExamSeriesStatuses.Published));
         Assert.Contains("scheduled", ex.Message, StringComparison.OrdinalIgnoreCase);
     }
+
+    [Fact]
+    public void Series_save_rejects_default_reference_placeholder_before_db()
+    {
+        var ex = Assert.Throws<AppException>(() => ExamSeriesService.ValidateSeriesForSave(new ExamSeries
+        {
+            name = "Unit Test 1",
+            termid = "term-1",
+            examtyperefid = "From reference values (assessment)",
+            startdate = new DateTime(2026, 7, 1),
+            enddate = new DateTime(2026, 7, 5),
+        }));
+        Assert.Equal(AppException.ErrorCodes.BadRequest, ex.code);
+        Assert.Equal("Pick an assessment type.", ex.Message);
+    }
+
+    [Fact]
+    public void Series_save_accepts_valid_assessment_ref()
+    {
+        ExamSeriesService.ValidateSeriesForSave(new ExamSeries
+        {
+            name = "Unit Test 1",
+            termid = "term-1",
+            examtyperefid = "ref-unit-test-1",
+            startdate = new DateTime(2026, 7, 1),
+            enddate = new DateTime(2026, 7, 5),
+        });
+    }
 }

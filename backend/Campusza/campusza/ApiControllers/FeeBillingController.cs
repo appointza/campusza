@@ -48,6 +48,18 @@ namespace Campusza.Controllers.Campusza
             return Content(html, "text/html");
         }
 
+        [HttpPost("ReceiptPdf")]
+        public async Task<IActionResult> ReceiptPdf(ActionReq<FeeReceiptReq> req)
+        {
+            var bytes = await feeBillingService.ReceiptPdf(req.item);
+            var name = "Receipt-" + (req.item.receiptid ?? "fee") + ".pdf";
+            return File(bytes, "application/pdf", name);
+        }
+
+        [HttpPost("Receipts")]
+        public async Task<ActionResult<ActionRes<List<FeeReceiptRow>>>> Receipts(ActionReq<FeeDuesReq> req) =>
+            Ok(new ActionRes<List<FeeReceiptRow>> { item = await feeBillingService.Receipts(req.item) });
+
         [HttpPost("ClassStudents")]
         public async Task<ActionResult<ActionRes<List<FeeStudentOption>>>> ClassStudents(ActionReq<FeeDuesReq> req) =>
             Ok(new ActionRes<List<FeeStudentOption>> { item = await feeBillingService.StudentsForClass(req.item) });

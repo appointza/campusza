@@ -351,6 +351,23 @@ class ExamService {
     return response.data.item;
   }
 
+  async listPendingApprovals(): Promise<
+    Array<{ examSeriesId: string; seriesName: string; classId: string; className: string; marksStatus: string }>
+  > {
+    const response = await apiClient.post<ActionRes<Record<string, unknown>>>(`${this.marksEndpoint}/ListPendingApprovals`, {
+      item: { organizationid: orgId(), email: email() },
+    });
+    const raw = response.data.item || {};
+    const items = Array.isArray(raw.items) ? (raw.items as Record<string, unknown>[]) : [];
+    return items.map((row) => ({
+      examSeriesId: String(row.examseriesid ?? ""),
+      seriesName: String(row.seriesname ?? ""),
+      classId: String(row.classid ?? ""),
+      className: String(row.classname ?? ""),
+      marksStatus: String(row.marksstatus ?? ""),
+    }));
+  }
+
   async getStudentExamResults(examSeriesId: string, studentId: string): Promise<ExamStudentResults> {
     const response = await apiClient.post<ActionRes<Record<string, unknown>>>(`${this.marksEndpoint}/GetStudentResults`, {
       item: { examseriesid: examSeriesId, studentid: studentId, organizationid: orgId(), email: email() },

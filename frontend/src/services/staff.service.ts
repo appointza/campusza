@@ -237,8 +237,14 @@ class StaffService {
         return this.mapFromServer(response.data.item);
     }
 
-    public async invite(staff: Pick<Staff, "id" | "staffId" | "email">): Promise<string> {
-        const response = await apiClient.post<ActionRes<string>>(`${this.endpoint}/Invite`, {
+    public async invite(staff: Pick<Staff, "id" | "staffId" | "email">): Promise<{
+        status: string;
+        emailSent: boolean;
+        setupPath: string;
+        setupUrl: string;
+        message: string;
+    }> {
+        const response = await apiClient.post<ActionRes<string | Record<string, unknown>>>(`${this.endpoint}/Invite`, {
             item: {
                 id: staff.id,
                 staffid: staff.staffId || staff.id,
@@ -246,7 +252,32 @@ class StaffService {
                 email: staff.email || "",
             },
         });
-        return response.data.item;
+        const raw = response.data.item;
+        if (typeof raw === "string") {
+            return {
+                status: raw || "invited",
+                emailSent: true,
+                setupPath: "",
+                setupUrl: "",
+                message: "",
+            };
+        }
+        const obj = (raw ?? {}) as Record<string, unknown>;
+        const setupPath = String(obj.setuppath ?? obj.setupPath ?? "").trim();
+        const rawUrl = String(obj.setupurl ?? obj.setupUrl ?? "").trim();
+        const setupUrl =
+            rawUrl && /^https?:\/\//i.test(rawUrl)
+                ? rawUrl
+                : setupPath
+                    ? `${window.location.origin}${setupPath}`
+                    : "";
+        return {
+            status: String(obj.status ?? "invited"),
+            emailSent: Boolean(obj.emailsent ?? obj.emailSent),
+            setupPath,
+            setupUrl,
+            message: String(obj.message ?? ""),
+        };
     }
 
     public async delete(id: string): Promise<boolean> {

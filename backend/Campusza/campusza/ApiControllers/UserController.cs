@@ -98,6 +98,14 @@ namespace Campusza.Controllers.Campusza
             return Ok(result);
         }
 
+        [HttpPost("CheckMobile")]
+        public async Task<ActionResult<ActionRes<UserMobileCheckRes>>> CheckMobile(ActionReq<UserMobileCheckReq> req)
+        {
+            ActionRes<UserMobileCheckRes> result = new ActionRes<UserMobileCheckRes>();
+            result.item = await userLoginService.CheckMobile(req?.item);
+            return Ok(result);
+        }
+
         [HttpPost("LoginWithMobile")]
         public async Task<ActionResult<ActionRes<UserLoginRes>>> LoginWithMobile(ActionReq<UserMobileLoginReq> req)
         {

@@ -65,6 +65,8 @@ export interface VerifyEmailOtpRes {
 export interface CheckSignInEmailRes {
   status: "none" | "ready" | "setup_required";
   message: string;
+  emailEnabled?: boolean;
+  institutionType?: string;
 }
 
 class AuthenticationService {

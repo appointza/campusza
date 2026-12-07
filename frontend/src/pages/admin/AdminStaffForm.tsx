@@ -14,6 +14,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ArrowLeft, Loader2, X } from "lucide-react";
+import { StaffInviteLinkDialog } from "@/components/admin/StaffInviteLinkDialog";
 import { useToast } from "@/hooks/use-toast";
 import { staffService } from "@/services/staff.service";
 import { describeApiError } from "@/utils/api-error";
@@ -106,6 +107,19 @@ const AdminStaffForm = ({ mode }: { mode: "create" | "edit" }) => {
   const [saving, setSaving] = useState(false);
   const [missing, setMissing] = useState(false);
   const [departmentError, setDepartmentError] = useState<string | null>(null);
+  const [inviteDialog, setInviteDialog] = useState<{
+    open: boolean;
+    email: string;
+    url: string;
+    message: string;
+    navigateOnClose: boolean;
+  }>({
+    open: false,
+    email: "",
+    url: "",
+    message: "",
+    navigateOnClose: false,
+  });
 
   const departmentOptions = useMemo(
     () => getReferenceValuesByCategory(referenceValues, ReferenceValueCategory.DEPARTMENT),
@@ -244,8 +258,20 @@ const AdminStaffForm = ({ mode }: { mode: "create" | "edit" }) => {
         });
         if (sendInvite) {
           try {
-            await staffService.invite(created);
-            toast({ title: `Invite sent to ${created.email || form.email}` });
+            const inviteRes = await staffService.invite(created);
+            if (inviteRes.emailSent) {
+              toast({ title: `Invite sent to ${created.email || form.email}` });
+              goBack();
+              return;
+            }
+            setInviteDialog({
+              open: true,
+              email: created.email || form.email,
+              url: inviteRes.setupUrl,
+              message: inviteRes.message,
+              navigateOnClose: true,
+            });
+            return;
           } catch (error) {
             toast({ title: "Staff added, invite not sent", description: describeApiError(error, "Nothing was sent."), variant: "destructive" });
           }
@@ -479,8 +505,8 @@ const AdminStaffForm = ({ mode }: { mode: "create" | "edit" }) => {
               </div>
               <p className="text-sm text-muted-foreground">
                 {isCollege
-                  ? "Invite to app emails this faculty member a link to choose a password. If email is turned off, you will see the error and nothing is sent."
-                  : "Invite to app emails this teacher a link to choose a password. If email is turned off, you will see the error and nothing is sent."}
+                  ? "Invite to app emails this faculty member a password-setup link (or provides a copyable link if email is turned off)."
+                  : "Invite to app emails this teacher a password-setup link (or provides a copyable link if email is turned off)."}
               </p>
               <div className="flex justify-end gap-2 mt-6">
                 <Button variant="outline" onClick={goBack} disabled={saving}>
@@ -493,7 +519,36 @@ const AdminStaffForm = ({ mode }: { mode: "create" | "edit" }) => {
                 ) : existing?.appInviteStatus === "active" ? (
                   <span className="self-center text-sm text-muted-foreground">Active</span>
                 ) : (
-                  <Button variant="outline" onClick={() => { setSaving(true); void staffService.invite(existing!).then(() => toast({ title: `Invite sent to ${existing?.email || ""}` })).catch((error) => toast({ title: "Invite not sent", description: describeApiError(error, "Nothing was sent."), variant: "destructive" })).finally(() => setSaving(false)); }} disabled={saving || !existing}>
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setSaving(true);
+                      void staffService
+                        .invite(existing!)
+                        .then((res) => {
+                          if (res.emailSent) {
+                            toast({ title: `Invite sent to ${existing?.email || ""}` });
+                          } else {
+                            setInviteDialog({
+                              open: true,
+                              email: existing?.email || "",
+                              url: res.setupUrl,
+                              message: res.message,
+                              navigateOnClose: false,
+                            });
+                          }
+                        })
+                        .catch((error) =>
+                          toast({
+                            title: "Invite not sent",
+                            description: describeApiError(error, "Nothing was sent."),
+                            variant: "destructive",
+                          })
+                        )
+                        .finally(() => setSaving(false));
+                    }}
+                    disabled={saving || !existing}
+                  >
                     {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : existing?.appInviteStatus === "invited" ? "Resend invite" : "Invite to app"}
                   </Button>
                 )}
@@ -504,6 +559,19 @@ const AdminStaffForm = ({ mode }: { mode: "create" | "edit" }) => {
             </CardContent>
           </Card>
         )}
+
+        <StaffInviteLinkDialog
+          open={inviteDialog.open}
+          onOpenChange={(open) => {
+            setInviteDialog((prev) => ({ ...prev, open }));
+            if (!open && inviteDialog.navigateOnClose) {
+              goBack();
+            }
+          }}
+          recipientEmail={inviteDialog.email}
+          inviteUrl={inviteDialog.url}
+          message={inviteDialog.message}
+        />
       </div>
     </DashboardLayout>
   );

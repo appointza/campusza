@@ -96,6 +96,16 @@ namespace Campusza.Controllers.Campusza
             });
         }
 
+        [HttpPost("ListPendingApprovals")]
+        public async Task<ActionResult<ActionRes<CampusModels.ExamMarkPendingApprovalsRes>>> ListPendingApprovals(
+            ActionReq<CampusModels.ExamMarkPendingApprovalsReq> req)
+        {
+            return Ok(new ActionRes<CampusModels.ExamMarkPendingApprovalsRes>
+            {
+                item = await examMarkService.ListPendingApprovals(req.item),
+            });
+        }
+
         [HttpPost("GetStudentResults")]
         public async Task<ActionResult<ActionRes<CampusModels.ExamStudentResultsRes>>> GetStudentResults(
             ActionReq<CampusModels.ExamStudentResultsReq> req)

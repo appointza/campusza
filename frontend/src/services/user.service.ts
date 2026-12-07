@@ -23,6 +23,7 @@ export interface UserLoginRes {
     staffId?: string;
     studentId?: string;
     mobile?: string;
+    phone?: string;
     displayName?: string;
     className?: string;
     rollNumber?: string;
@@ -54,6 +55,7 @@ export function mapUserLoginFromApi(raw: Record<string, unknown> | null | undefi
     staffId: String(item.staffId ?? item.staffid ?? ""),
     studentId: String(item.studentId ?? item.studentid ?? ""),
     mobile: String(item.mobile ?? item.Mobile ?? ""),
+    phone: String(item.phone ?? item.Phone ?? ""),
     displayName: String(item.displayname ?? item.displayName ?? ""),
     className: String(item.classname ?? item.className ?? ""),
     rollNumber: String(item.rollnumber ?? item.rollNumber ?? ""),
@@ -67,11 +69,14 @@ export function mapUserLoginFromApi(raw: Record<string, unknown> | null | undefi
 
 export interface UserProfileUpdateReq {
     userId: string;
-    currentPassword: string;
+    currentPassword?: string;
     /** Omit or leave unchanged to keep current email. */
     newEmail?: string;
     /** Omit to keep current password. */
     newPassword?: string;
+    fullName?: string;
+    phone?: string;
+    photoUrl?: string;
 }
 
 class UserService {
@@ -118,6 +123,23 @@ class UserService {
         return mapUserLoginFromApi(response.data.item);
     }
 
+    public async checkMobile(mobile: string, organizationId?: string): Promise<{ status: "none" | "dob_required" | "pin_required" }> {
+        const response = await apiClient.post<ActionRes<Record<string, unknown>>>(
+            `${this.endpoint}/CheckMobile`,
+            {
+                item: {
+                    mobile,
+                    organizationid: organizationId ?? "",
+                },
+            },
+        );
+        const rawStatus = String(response.data?.item?.status ?? "none").toLowerCase();
+        if (rawStatus === "dob_required" || rawStatus === "pin_required") {
+            return { status: rawStatus };
+        }
+        return { status: "none" };
+    }
+
     public async loginWithMobile(data: UserMobileLoginReq): Promise<UserLoginRes> {
         const response = await apiClient.post<ActionRes<Record<string, unknown>>>(
             `${this.endpoint}/LoginWithMobile`,
@@ -159,9 +181,12 @@ class UserService {
             {
                 item: {
                     userId: data.userId,
-                    currentPassword: data.currentPassword,
+                    currentPassword: data.currentPassword ?? "",
                     newEmail: data.newEmail ?? "",
                     newPassword: data.newPassword ?? "",
+                    fullName: data.fullName,
+                    phone: data.phone,
+                    photoUrl: data.photoUrl,
                 },
             },
         );

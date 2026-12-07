@@ -162,7 +162,11 @@ const StaffDashboard = () => {
             {loading ? (
               <p className="text-muted-foreground">Loading…</p>
             ) : page.todayclasses.length === 0 ? (
-              <p className="text-muted-foreground">No classes scheduled for today.</p>
+              <p className="text-muted-foreground">
+                {page.totalstudents === 0 && page.attendancemarked === "0/0"
+                  ? "You have no classes yet. Your admin needs to assign you."
+                  : "No classes scheduled for today."}
+              </p>
             ) : (
               <div className="space-y-4">
                 {page.todayclasses.map((item, index) => (

@@ -52,11 +52,13 @@ import AdminExams from "./pages/admin/AdminExams";
 import AdminExamSeriesDetail from "./pages/admin/AdminExamSeriesDetail";
 import AdminExamSessionSeating from "./pages/admin/AdminExamSessionSeating";
 import AdminExamMarks from "./pages/admin/AdminExamMarks";
+import AdminApprovals from "./pages/admin/AdminApprovals";
 import StudentHomework from "./pages/student/StudentHomework";
 import StudentNotifications from "./pages/student/StudentNotifications";
 import StudentTimetable from "./pages/student/StudentTimetable";
 import StudentExams from "./pages/student/StudentExams";
 import StudentExamResults from "./pages/student/StudentExamResults";
+import StudentFees from "./pages/student/StudentFees";
 import StudentDashboard from "./pages/student/StudentDashboard";
 import ParentDashboard from "./pages/parent/ParentDashboard";
 import ParentAttendance from "./pages/parent/ParentAttendance";
@@ -127,6 +129,7 @@ const App = () => (
               element={<Navigate to="/admin/settings?tab=references&ref=rooms" replace />}
             />
             <Route path="exam-marks" element={<AdminExamMarks />} />
+            <Route path="approvals" element={<AdminApprovals />} />
             <Route path="class-config" element={<AdminClassConfig />} />
             <Route path="reports" element={<AdminReports />} />
             <Route path="settings" element={<AdminSettings />} />
@@ -159,6 +162,7 @@ const App = () => (
             <Route path="timetable" element={<StudentTimetable />} />
             <Route path="exams" element={<StudentExams />} />
             <Route path="exam-results" element={<StudentExamResults />} />
+            <Route path="fees" element={<StudentFees />} />
             <Route path="notifications" element={<StudentNotifications />} />
             <Route path="profile" element={<Profile />} />
           </Route>
@@ -167,8 +171,10 @@ const App = () => (
             <Route path="attendance" element={<ParentAttendance />} />
             <Route path="homework" element={<ParentHomework />} />
             <Route path="schedule" element={<ParentTimetable />} />
+            <Route path="timetable" element={<ParentTimetable />} />
             <Route path="exams" element={<ParentExams />} />
             <Route path="results" element={<ParentResults />} />
+            <Route path="exam-results" element={<ParentResults />} />
             <Route path="notifications" element={<ParentNotifications />} />
             <Route path="fees" element={<ParentFees />} />
             <Route path="profile" element={<ParentProfile />} />

@@ -17,6 +17,7 @@ import {
   ChevronRight,
   ClipboardList,
   TrendingUp,
+  Wallet,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { studentClassLine } from "@/utils/class-label";
@@ -206,7 +207,7 @@ export default function StudentDashboard() {
           ) : null}
         </section>
 
-        <section className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-5">
+        <section className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
           <Link to="/student/profile" className="block">
             <Card className="shadow-sm h-full hover:border-primary/40 transition-colors">
               <CardHeader className="pb-1 pt-3 px-3">
@@ -215,8 +216,17 @@ export default function StudentDashboard() {
                 </CardTitle>
               </CardHeader>
               <CardContent className="px-3 pb-3">
-                <p className="text-xl sm:text-2xl font-bold">{loading ? "—" : page.attendancepercent}</p>
-                <p className="text-[10px] text-muted-foreground mt-0.5">Current enrollment</p>
+                {loading ? (
+                  <div className="h-7 w-14 animate-pulse rounded bg-muted" />
+                ) : (
+                  <p className="text-xl sm:text-2xl font-bold">{page.attendancepercent}</p>
+                )}
+                <p className="text-[10px] text-muted-foreground mt-0.5 truncate">
+                  {[page.classname, page.academicyearlabel || page.academicyear]
+                    .map((v) => String(v || "").trim())
+                    .filter(Boolean)
+                    .join(" · ") || "This year"}
+                </p>
               </CardContent>
             </Card>
           </Link>
@@ -228,7 +238,11 @@ export default function StudentDashboard() {
                 </CardTitle>
               </CardHeader>
               <CardContent className="px-3 pb-3">
-                <p className="text-xl sm:text-2xl font-bold">{loading ? "—" : page.homeworkpendingcount}</p>
+                {loading ? (
+                  <div className="h-7 w-10 animate-pulse rounded bg-muted" />
+                ) : (
+                  <p className="text-xl sm:text-2xl font-bold">{page.homeworkpendingcount}</p>
+                )}
                 <p className="text-[10px] text-muted-foreground mt-0.5">To follow up</p>
               </CardContent>
             </Card>
@@ -241,7 +255,11 @@ export default function StudentDashboard() {
                 </CardTitle>
               </CardHeader>
               <CardContent className="px-3 pb-3">
-                <p className="text-xl sm:text-2xl font-bold">{loading ? "—" : page.latestpublishedresultpercent}</p>
+                {loading ? (
+                  <div className="h-7 w-14 animate-pulse rounded bg-muted" />
+                ) : (
+                  <p className="text-xl sm:text-2xl font-bold">{page.latestpublishedresultpercent}</p>
+                )}
                 <p className="text-[10px] text-muted-foreground mt-0.5 truncate">
                   {page.latestpublishedseriesname || "Published exams"}
                 </p>
@@ -256,12 +274,29 @@ export default function StudentDashboard() {
                 </CardTitle>
               </CardHeader>
               <CardContent className="px-3 pb-3">
-                <p className="text-xl sm:text-2xl font-bold">{loading ? "—" : page.upcomingexamcount}</p>
+                {loading ? (
+                  <div className="h-7 w-10 animate-pulse rounded bg-muted" />
+                ) : (
+                  <p className="text-xl sm:text-2xl font-bold">{page.upcomingexamcount}</p>
+                )}
                 <p className="text-[10px] text-muted-foreground mt-0.5">Upcoming</p>
               </CardContent>
             </Card>
           </Link>
-          <Link to="/student/notifications" className="block col-span-2 lg:col-span-1">
+          <Link to="/student/fees" className="block">
+            <Card className="shadow-sm h-full hover:border-primary/40 transition-colors">
+              <CardHeader className="pb-1 pt-3 px-3">
+                <CardTitle className="text-[10px] sm:text-xs font-medium text-muted-foreground flex items-center gap-1">
+                  <Wallet className="w-3.5 h-3.5" /> Fees
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="px-3 pb-3">
+                <p className="text-sm font-semibold">View fees</p>
+                <p className="text-[10px] text-muted-foreground mt-0.5">Summary &amp; dues</p>
+              </CardContent>
+            </Card>
+          </Link>
+          <Link to="/student/notifications" className="block">
             <Card className="shadow-sm h-full hover:border-primary/40 transition-colors">
               <CardHeader className="pb-1 pt-3 px-3">
                 <CardTitle className="text-[10px] sm:text-xs font-medium text-muted-foreground flex items-center gap-1">
@@ -269,7 +304,11 @@ export default function StudentDashboard() {
                 </CardTitle>
               </CardHeader>
               <CardContent className="px-3 pb-3">
-                <p className="text-xl sm:text-2xl font-bold">{loading ? "—" : page.noticecount}</p>
+                {loading ? (
+                  <div className="h-7 w-10 animate-pulse rounded bg-muted" />
+                ) : (
+                  <p className="text-xl sm:text-2xl font-bold">{page.noticecount}</p>
+                )}
                 <p className="text-[10px] text-muted-foreground mt-0.5">Recent announcements</p>
               </CardContent>
             </Card>

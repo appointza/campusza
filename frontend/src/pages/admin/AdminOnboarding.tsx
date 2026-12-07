@@ -119,6 +119,41 @@ const COLLEGE_GROUPS: { title: string; description: string; categories: Referenc
 
 const STEP_COUNT = SCHOOL_GROUPS.length + 6; // welcome + staff + groups + rooms + term + class + done
 
+function academicYearStartEnd(yearLabel: string): { startDate: string; endDate: string } {
+  const match = (yearLabel || "").match(/(\d{4})/);
+  const now = new Date();
+  const defaultStartYear = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
+  const startYear = match ? Number(match[1]) : defaultStartYear;
+  const endYear = startYear + 1;
+  return {
+    startDate: `${startYear}-06-01`,
+    endDate: `${endYear}-03-31`,
+  };
+}
+
+function buildSchoolTermPlan(
+  yearLabel: string,
+  count: 1 | 2 | 3
+): Array<{ name: string; startDate: string; endDate: string }> {
+  const bounds = academicYearStartEnd(yearLabel);
+  const startYear = Number(bounds.startDate.slice(0, 4));
+  const endYear = startYear + 1;
+  if (count === 1) {
+    return [{ name: "Term 1", startDate: `${startYear}-06-01`, endDate: `${endYear}-03-31` }];
+  }
+  if (count === 2) {
+    return [
+      { name: "Term 1", startDate: `${startYear}-06-01`, endDate: `${startYear}-10-31` },
+      { name: "Term 2", startDate: `${startYear}-11-01`, endDate: `${endYear}-03-31` },
+    ];
+  }
+  return [
+    { name: "Term 1", startDate: `${startYear}-06-01`, endDate: `${startYear}-09-30` },
+    { name: "Term 2", startDate: `${startYear}-10-01`, endDate: `${startYear}-12-31` },
+    { name: "Term 3", startDate: `${endYear}-01-01`, endDate: `${endYear}-03-31` },
+  ];
+}
+
 function suggestTermNameForYear(
   terms: Term[],
   yearRefId: string,
@@ -328,6 +363,8 @@ const AdminOnboarding = () => {
     academicYear: "",
     description: "",
   });
+  const [termCountChoice, setTermCountChoice] = useState<1 | 2 | 3>(1);
+  const [plannedTerms, setPlannedTerms] = useState<Array<{ name: string; startDate: string; endDate: string }>>([]);
   const [dismissedSuggestions, setDismissedSuggestions] = useState<Record<string, string[]>>({});
   const [rooms, setRooms] = useState<SchoolRoom[]>([]);
   const [roomForm, setRoomForm] = useState({ name: "", capacity: "40" });
@@ -510,8 +547,19 @@ const AdminOnboarding = () => {
       academicYears[0];
     if (!def) return;
     const nextName = suggestTermNameForYear(terms, def.id, refs, isCollege);
-    setTermForm((f) => ({ ...f, academicYear: def.id, name: nextName }));
-  }, [academicYears, termForm.academicYear, refs, terms, isCollege]);
+    const bounds = academicYearStartEnd(def.name);
+    const existingForYear = terms.filter((t) => termMatchesAcademicYear(t, def.id, refs));
+    setTermForm((f) => ({
+      ...f,
+      academicYear: def.id,
+      name: nextName,
+      startDate: f.startDate || (existingForYear.length === 0 ? bounds.startDate : f.startDate),
+      endDate: f.endDate || (existingForYear.length === 0 ? bounds.endDate : f.endDate),
+    }));
+    if (existingForYear.length === 0) {
+      setPlannedTerms(buildSchoolTermPlan(def.name, termCountChoice));
+    }
+  }, [academicYears, termForm.academicYear, refs, terms, isCollege, termCountChoice]);
   const departmentOptions = useMemo(
     () => getReferenceValuesByCategory(refs, ReferenceValueCategory.DEPARTMENT),
     [refs]
@@ -752,7 +800,96 @@ const AdminOnboarding = () => {
   };
 
   const saveTerm = async () => {
-    if (!termForm.name || !termForm.startDate || !termForm.endDate || !termForm.academicYear) {
+    if (!termForm.academicYear) {
+      toast({
+        title: "Academic year required",
+        description: "Select an academic year first.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const yearName =
+      academicYears.find((y) => y.id === termForm.academicYear)?.name || termForm.academicYear;
+
+    if (!isCollege && termsForSelectedYear.length === 0 && termCountChoice > 1) {
+      const items = plannedTerms.length === termCountChoice ? plannedTerms : buildSchoolTermPlan(yearName, termCountChoice);
+      for (const item of items) {
+        if (!item.name.trim() || !item.startDate || !item.endDate) {
+          toast({
+            title: "Missing fields",
+            description: "Each term needs a name, start date, and end date.",
+            variant: "destructive",
+          });
+          return;
+        }
+        if (new Date(item.endDate) < new Date(item.startDate)) {
+          toast({
+            title: "Invalid dates",
+            description: `${item.name}: end date must be on or after start date.`,
+            variant: "destructive",
+          });
+          return;
+        }
+        if (termNameTakenForYear(terms, termForm.academicYear, item.name, refs)) {
+          toast({
+            title: "Term already exists",
+            description: `"${item.name.trim()}" is already defined for this academic year.`,
+            variant: "destructive",
+          });
+          return;
+        }
+      }
+
+      setBusy(true);
+      try {
+        const createdTerms: Term[] = [];
+        for (let idx = 0; idx < items.length; idx++) {
+          const item = items[idx];
+          const saved = await termService.save({
+            name: item.name.trim(),
+            startDate: item.startDate,
+            endDate: item.endDate,
+            status: idx === 0 ? "active" : "upcoming",
+            academicYear: yearName,
+            description: idx === 0 ? termForm.description : "",
+          });
+          createdTerms.push(saved);
+        }
+        const createdIds = new Set(createdTerms.map((t) => t.id));
+        const nextTerms = [...createdTerms, ...terms.filter((t) => !createdIds.has(t.id))];
+        setTerms(nextTerms);
+        const nextName = suggestTermNameForYear(nextTerms, termForm.academicYear, refs, isCollege);
+        setTermForm((f) => ({
+          ...f,
+          name: nextName,
+          startDate: "",
+          endDate: "",
+          description: "",
+        }));
+        writeAcademicYearId(termForm.academicYear);
+        try {
+          await reloadYears(termForm.academicYear);
+        } catch {
+          /* finish() will retry */
+        }
+        toast({
+          title: `${createdTerms.length} terms created`,
+          description: `${createdTerms.map((t) => t.name).join(", ")} are ready to use.`,
+        });
+      } catch {
+        toast({
+          title: "Could not save terms",
+          description: "Please try again.",
+          variant: "destructive",
+        });
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+
+    if (!termForm.name || !termForm.startDate || !termForm.endDate) {
       toast({
         title: "Missing fields",
         description: "Name, academic year, start date, and end date are required.",
@@ -778,13 +915,11 @@ const AdminOnboarding = () => {
     }
     setBusy(true);
     try {
-      const yearName =
-        academicYears.find((y) => y.id === termForm.academicYear)?.name || termForm.academicYear;
       const saved = await termService.save({
         name: termForm.name,
         startDate: termForm.startDate,
         endDate: termForm.endDate,
-        status: "active",
+        status: termsForSelectedYear.length === 0 ? "active" : "upcoming",
         academicYear: yearName,
         description: termForm.description,
       });
@@ -1589,20 +1724,24 @@ const AdminOnboarding = () => {
               ) : null}
 
               <div className="space-y-2">
-                <Label>Term name</Label>
-                <Input
-                  value={termForm.name}
-                  onChange={(e) => setTermForm({ ...termForm, name: e.target.value })}
-                  placeholder="Term 1"
-                />
-              </div>
-              <div className="space-y-2">
                 <Label>Academic year</Label>
                 <Select
                   value={termForm.academicYear}
                   onValueChange={(v) => {
                     const nextName = suggestTermNameForYear(terms, v, refs, isCollege);
-                    setTermForm({ ...termForm, academicYear: v, name: nextName });
+                    const yName = academicYears.find((y) => y.id === v)?.name || v;
+                    const existingForYear = terms.filter((t) => termMatchesAcademicYear(t, v, refs));
+                    const bounds = academicYearStartEnd(yName);
+                    setTermForm((prev) => ({
+                      ...prev,
+                      academicYear: v,
+                      name: nextName,
+                      startDate: existingForYear.length === 0 ? bounds.startDate : prev.startDate,
+                      endDate: existingForYear.length === 0 ? bounds.endDate : prev.endDate,
+                    }));
+                    if (existingForYear.length === 0) {
+                      setPlannedTerms(buildSchoolTermPlan(yName, termCountChoice));
+                    }
                   }}
                 >
                   <SelectTrigger>
@@ -1617,6 +1756,132 @@ const AdminOnboarding = () => {
                   </SelectContent>
                 </Select>
               </div>
+              {!isCollege && termsForSelectedYear.length === 0 ? (
+                <div className="space-y-2">
+                  <Label>How many terms in this academic year?</Label>
+                  <Select
+                    value={String(termCountChoice)}
+                    onValueChange={(v) => {
+                      const count = Number(v) as 1 | 2 | 3;
+                      setTermCountChoice(count);
+                      const yName =
+                        academicYears.find((y) => y.id === termForm.academicYear)?.name ||
+                        termForm.academicYear;
+                      const plan = buildSchoolTermPlan(yName, count);
+                      setPlannedTerms(plan);
+                      if (count === 1 && plan[0]) {
+                        setTermForm((prev) => ({
+                          ...prev,
+                          name: plan[0].name,
+                          startDate: plan[0].startDate,
+                          endDate: plan[0].endDate,
+                        }));
+                      }
+                    }}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="1">1 term (covers full year: 1 Jun – 31 Mar)</SelectItem>
+                      <SelectItem value="2">2 terms (Term 1 &amp; Term 2)</SelectItem>
+                      <SelectItem value="3">3 terms (Term 1, Term 2 &amp; Term 3)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs text-muted-foreground">
+                    Default covers the whole school year so exams and calendars fit right away.
+                  </p>
+                </div>
+              ) : null}
+              {!isCollege && termsForSelectedYear.length === 0 && termCountChoice > 1 ? (
+                <div className="space-y-3">
+                  {(plannedTerms.length === termCountChoice
+                    ? plannedTerms
+                    : buildSchoolTermPlan(
+                        academicYears.find((y) => y.id === termForm.academicYear)?.name || termForm.academicYear,
+                        termCountChoice
+                      )
+                  ).map((item, idx) => (
+                    <div key={idx} className="rounded-lg border p-3 space-y-2">
+                      <div className="space-y-1">
+                        <Label className="text-xs">Term {idx + 1} name</Label>
+                        <Input
+                          value={item.name}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setPlannedTerms((prev) =>
+                              prev.map((row, rIdx) => (rIdx === idx ? { ...row, name: val } : row))
+                            );
+                          }}
+                        />
+                      </div>
+                      <div className="grid grid-cols-2 gap-3">
+                        <div className="space-y-1">
+                          <Label className="text-xs">Start date</Label>
+                          <Input
+                            type="date"
+                            value={item.startDate}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setPlannedTerms((prev) =>
+                                prev.map((row, rIdx) => (rIdx === idx ? { ...row, startDate: val } : row))
+                              );
+                            }}
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-xs">End date</Label>
+                          <Input
+                            type="date"
+                            value={item.endDate}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setPlannedTerms((prev) =>
+                                prev.map((row, rIdx) => (rIdx === idx ? { ...row, endDate: val } : row))
+                              );
+                            }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <>
+                  <div className="space-y-2">
+                    <Label>Term name</Label>
+                    <Input
+                      value={termForm.name}
+                      onChange={(e) => setTermForm({ ...termForm, name: e.target.value })}
+                      placeholder="Term 1"
+                    />
+                  </div>
+                  {termNameConflict ? (
+                    <p className="text-xs text-destructive">
+                      &quot;{termForm.name.trim()}&quot; already exists for this academic year — choose another name or
+                      year.
+                    </p>
+                  ) : null}
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-2">
+                      <Label>Start date</Label>
+                      <Input
+                        type="date"
+                        value={termForm.startDate}
+                        onChange={(e) => setTermForm({ ...termForm, startDate: e.target.value })}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>End date</Label>
+                      <Input
+                        type="date"
+                        value={termForm.endDate}
+                        onChange={(e) => setTermForm({ ...termForm, endDate: e.target.value })}
+                      />
+                    </div>
+                  </div>
+                </>
+              )}
               {termForm.academicYear && termsForSelectedYear.length > 0 ? (
                 <div className="rounded-md border bg-muted/40 px-3 py-2 text-xs text-muted-foreground space-y-1">
                   <p className="font-medium text-foreground">
@@ -1640,30 +1905,6 @@ const AdminOnboarding = () => {
                   </p>
                 </div>
               ) : null}
-              {termNameConflict ? (
-                <p className="text-xs text-destructive">
-                  &quot;{termForm.name.trim()}&quot; already exists for this academic year — choose another name or
-                  year.
-                </p>
-              ) : null}
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-2">
-                  <Label>Start date</Label>
-                  <Input
-                    type="date"
-                    value={termForm.startDate}
-                    onChange={(e) => setTermForm({ ...termForm, startDate: e.target.value })}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label>End date</Label>
-                  <Input
-                    type="date"
-                    value={termForm.endDate}
-                    onChange={(e) => setTermForm({ ...termForm, endDate: e.target.value })}
-                  />
-                </div>
-              </div>
               <div className="space-y-2">
                 <Label>Notes (optional)</Label>
                 <Textarea
@@ -1676,10 +1917,12 @@ const AdminOnboarding = () => {
                 variant="hero"
                 className="w-full"
                 onClick={() => void saveTerm()}
-                disabled={busy || termNameConflict}
+                disabled={busy || (!(!isCollege && termsForSelectedYear.length === 0 && termCountChoice > 1) && termNameConflict)}
               >
                 <Plus className="h-4 w-4 mr-2" />
-                Save term
+                {!isCollege && termsForSelectedYear.length === 0 && termCountChoice > 1
+                  ? `Save ${termCountChoice} terms`
+                  : "Save term"}
               </Button>
               <div className="flex justify-between pt-2">
                 <Button variant="outline" onClick={() => setStep(step - 1)}>

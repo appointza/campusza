@@ -52,6 +52,26 @@ namespace Campusza.Models.Campusza
         public const string Approved = "Approved";
     }
 
+    public class ExamMarkPendingApprovalRow
+    {
+        public string examseriesid { get; set; } = "";
+        public string seriesname { get; set; } = "";
+        public string classid { get; set; } = "";
+        public string classname { get; set; } = "";
+        public string marksstatus { get; set; } = "";
+    }
+
+    public class ExamMarkPendingApprovalsReq
+    {
+        public string organizationid { get; set; } = "";
+        public string email { get; set; } = "";
+    }
+
+    public class ExamMarkPendingApprovalsRes
+    {
+        public List<ExamMarkPendingApprovalRow> items { get; set; } = new();
+    }
+
     public class ExamSeries
     {
         public string id { get; set; } = "";

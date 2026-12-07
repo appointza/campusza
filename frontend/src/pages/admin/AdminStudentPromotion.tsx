@@ -640,16 +640,16 @@ const AdminStudentPromotion = () => {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {loading ? (
+                      {!promoteForm.fromClassId ? (
+                        <TableRow>
+                          <TableCell colSpan={5} className="text-center text-muted-foreground py-8">
+                            Select a class
+                          </TableCell>
+                        </TableRow>
+                      ) : loading ? (
                         <TableRow>
                           <TableCell colSpan={5} className="text-center text-muted-foreground py-8">
                             Loading…
-                          </TableCell>
-                        </TableRow>
-                      ) : !promoteForm.fromClassId ? (
-                        <TableRow>
-                          <TableCell colSpan={5} className="text-center text-muted-foreground py-8">
-                            Select a source class to list students.
                           </TableCell>
                         </TableRow>
                       ) : promoteCandidates.length === 0 ? (
@@ -730,7 +730,12 @@ const AdminStudentPromotion = () => {
                 <Button
                   variant="hero"
                   onClick={() => void requestPromoteConfirm()}
-                  disabled={promoteSaving || loading}
+                  disabled={
+                    promoteSaving ||
+                    loading ||
+                    !promoteForm.fromClassId ||
+                    !Object.values(promoteSelections).some((s) => s.selected)
+                  }
                 >
                   {promoteSaving ? "Saving…" : "Run promotion"}
                 </Button>

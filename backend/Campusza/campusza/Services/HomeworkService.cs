@@ -170,9 +170,17 @@ namespace Campusza.Services.Campusza
                 await parentAccessGuard.EnforceStudentSelfServiceReadAsync(db, req.email, orgId, studentId);
             }
 
-            var date = string.IsNullOrWhiteSpace(req.date)
+            return await GetStudentHomeworkForAuthorizedOrgAsync(orgId, studentId, req.date);
+        }
+
+        internal async Task<StudentHomeworkPageRes> GetStudentHomeworkForAuthorizedOrgAsync(
+            string orgId,
+            string studentId,
+            string? requestedDate)
+        {
+            var date = string.IsNullOrWhiteSpace(requestedDate)
                 ? DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
-                : req.date.Trim();
+                : requestedDate.Trim();
 
             if (!DateTime.TryParse(date, CultureInfo.InvariantCulture, DateTimeStyles.None, out var assignedDate))
                 throw new AppException(AppException.ErrorCodes.BadRequest, "Valid date is required.");

@@ -12,8 +12,12 @@ export default function ParentResults() {
   const [result, setResult] = useState<{ percentage?: number; subjects: { subjectname: string; marksobtained?: number; maxmarks: number }[] } | null>(null);
 
   useEffect(() => {
-    if (!studentId) return;
+    if (childLoading || !studentId) return;
+    let cancelled = false;
+    setSelectedSeries("");
+    setResult(null);
     parentService.getResultsList(studentId).then((data) => {
+      if (cancelled) return;
       const raw = data as Record<string, unknown>;
       const list = Array.isArray(raw.series)
         ? raw.series.map((s) => {
@@ -23,8 +27,13 @@ export default function ParentResults() {
         : [];
       setSeries(list);
       if (list[0]) setSelectedSeries(list[0].examseriesid);
+    }).catch(() => {
+      if (!cancelled) setSeries([]);
     });
-  }, [studentId]);
+    return () => {
+      cancelled = true;
+    };
+  }, [studentId, childLoading]);
 
   useEffect(() => {
     if (!studentId || !selectedSeries) return;
@@ -51,6 +60,13 @@ export default function ParentResults() {
       <div className="mx-auto max-w-lg space-y-4">
         <h1 className="text-xl font-bold">Published results</h1>
         <ParentChildSelector children={children} value={studentId} onChange={selectStudent} loading={childLoading} />
+        {!childLoading && series.length === 0 ? (
+          <Card>
+            <CardContent className="pt-5 text-sm text-muted-foreground">
+              No results published yet.
+            </CardContent>
+          </Card>
+        ) : null}
         <div className="flex flex-wrap gap-2">
           {series.map((s) => (
             <Button

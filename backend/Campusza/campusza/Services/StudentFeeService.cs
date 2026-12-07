@@ -95,7 +95,7 @@ namespace Campusza.Services.Campusza
             return await SelectTransaction(db, req);
         }
 
-        private async Task<List<StudentFee>> SelectTransaction(IDb db, StudentFeeSelectReq req)
+        internal async Task<List<StudentFee>> SelectTransaction(IDb db, StudentFeeSelectReq req)
         {
             var result = new List<StudentFee>();
             var query = @"

@@ -203,8 +203,7 @@ export function StudentFeesWorkspace() {
           <h2 className="text-2xl font-display font-bold">Student fees</h2>
           <p className="text-sm text-muted-foreground">
             Ledger for <strong className="font-medium text-foreground">{selectedYearName || "—"}</strong> (sidebar).
-            Use <strong className="font-medium">Add fee</strong> to assign fees to a whole {termsMap.classSingularLower} or create a one-off student fee.
-            Reusable fee templates live in the Fee plan card below.
+            Use <strong className="font-medium">Add fee</strong> to assign a fee plan to a whole {termsMap.classSingularLower} or create a one-off fee for selected students.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">

@@ -64,6 +64,12 @@ function extractRawApiMessage(error: unknown): string {
 }
 
 export function describeApiError(error: unknown, fallback = "Please try again."): string {
+  if (axios.isAxiosError(error) && !error.response) {
+    if (error.code === "ECONNABORTED" || /timeout/i.test(error.message || "")) {
+      return "The request timed out. Please check your connection and try again.";
+    }
+    return "Could not reach the server. Please check your connection and try again.";
+  }
   const message = extractRawApiMessage(error);
   if (!message) return fallback;
   if (looksLikeRawDbError(message)) {

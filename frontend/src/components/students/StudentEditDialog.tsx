@@ -39,7 +39,7 @@ import { StudentEditAttendanceSection } from "@/components/students/StudentEditA
 import { StudentEditResultsSection } from "@/components/students/StudentEditResultsSection";
 import { isStudentEditTab, type StudentEditTab } from "@/components/students/student-edit-tabs";
 import { classDisplayName, readablePart, shortYear } from "@/utils/class-label";
-import { formatIndiaDob, parseIndiaDob } from "@/utils/date";
+import { formatIndiaDob, formatIndiaDobInput, parseIndiaDob } from "@/utils/date";
 import {
   ReferenceValueCategory,
   resolveReferenceValueName,
@@ -378,23 +378,25 @@ export function StudentEditDialog({
                     </Select>
                   </div>
                   <div>
-                    <Label>Date of Birth (dd/mm/yyyy)</Label>
+                    <Label>Date of Birth</Label>
                     <Input
                       type="text"
                       inputMode="numeric"
+                      maxLength={10}
                       placeholder="dd/mm/yyyy"
                       value={dobInput}
                       onChange={(e) => {
-                        setDobInput(e.target.value);
+                        const masked = formatIndiaDobInput(e.target.value);
+                        setDobInput(masked);
                         setDirty(true);
                         setSaved(false);
-                        const iso = parseIndiaDob(e.target.value);
+                        const iso = parseIndiaDob(masked);
                         if (iso) {
                           updateStudent({ dateOfBirth: iso });
                         }
                       }}
                     />
-                    <p className="text-xs text-muted-foreground mt-1">Use dd/mm/yyyy (e.g. 15/08/2008)</p>
+                    <p className="text-xs text-muted-foreground mt-1">Use dd/mm/yyyy (e.g. 05/05/2012)</p>
                   </div>
                   <div>
                     <Label>Blood Group</Label>

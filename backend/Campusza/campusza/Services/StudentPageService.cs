@@ -19,6 +19,8 @@ namespace Campusza.Services.Campusza
         private readonly StudentEnrollmentService studentEnrollmentService;
         private readonly ClassService classService;
         private readonly ReferenceValueService referenceValueService;
+        private readonly ClassConfigurationService classConfigurationService;
+        private readonly StudentFeeService studentFeeService;
 
         public StudentPageService(
             IDbProvider dbprovider,
@@ -31,7 +33,9 @@ namespace Campusza.Services.Campusza
             AttendanceService attendanceService,
             StudentEnrollmentService studentEnrollmentService,
             ClassService classService,
-            ReferenceValueService referenceValueService)
+            ReferenceValueService referenceValueService,
+            ClassConfigurationService classConfigurationService,
+            StudentFeeService studentFeeService)
         {
             this.dbprovider = dbprovider;
             this.parentAccessGuard = parentAccessGuard;
@@ -44,6 +48,19 @@ namespace Campusza.Services.Campusza
             this.studentEnrollmentService = studentEnrollmentService;
             this.classService = classService;
             this.referenceValueService = referenceValueService;
+            this.classConfigurationService = classConfigurationService;
+            this.studentFeeService = studentFeeService;
+        }
+
+        public async Task<ParentFeePageRes> GetStudentFeePageAsync(StudentPageReq req)
+        {
+            using IDb db = await dbprovider.GetDb();
+            await db.Connect();
+            var student = await parentAccessGuard.RequireStudentPortalAsync(
+                db, req.email, req.organizationid, req.studentid);
+            var enrollment = await LoadEnrollmentAsync(student.studentId, student.organizationId);
+            return await StudentFeeSummaryHelper.BuildFeePageAsync(
+                db, student.organizationId, student.studentId, enrollment, classConfigurationService, studentFeeService);
         }
 
         public async Task<StudentDashboardPageRes> GetStudentDashboardPageAsync(StudentPageReq req)
@@ -96,7 +113,7 @@ namespace Campusza.Services.Campusza
 
             await FillLatestResultsAsync(db, student, res);
             await FillTimetableAndExamsAsync(student, localToday, res);
-            await FillNoticesAndCalendarAsync(orgId, localToday, res);
+            await FillNoticesAndCalendarAsync(orgId, student.studentId, localToday, res);
 
             return res;
         }
@@ -168,11 +185,13 @@ namespace Campusza.Services.Campusza
             res.presentdays = present;
             res.absentdays = absent;
 
-            if (DashboardAttendanceRiskRules.TryComputeRate(present, absent, late, out var rate, out var insufficient))
+            var displayRate = DashboardAttendanceRiskRules.ComputeRecordedRate(present, absent, late);
+            var sufficientForRisk = DashboardAttendanceRiskRules.TryComputeRate(present, absent, late, out var riskRate, out var insufficient);
+            if (displayRate.HasValue)
             {
-                res.attendancepercent = $"{rate!.Value.ToString("0.#", CultureInfo.InvariantCulture)}%";
-                res.attendanceinsufficientdata = false;
-                res.lowattendancewarning = DashboardAttendanceRiskRules.IsLowAttendance(rate);
+                res.attendancepercent = $"{displayRate.Value.ToString("0.#", CultureInfo.InvariantCulture)}%";
+                res.attendanceinsufficientdata = insufficient;
+                res.lowattendancewarning = sufficientForRisk && DashboardAttendanceRiskRules.IsLowAttendance(riskRate);
             }
             else
             {
@@ -411,12 +430,13 @@ namespace Campusza.Services.Campusza
             }).ToList();
         }
 
-        private async Task FillNoticesAndCalendarAsync(string orgId, DateTime localToday, StudentDashboardPageRes res)
+        private async Task FillNoticesAndCalendarAsync(string orgId, string studentId, DateTime localToday, StudentDashboardPageRes res)
         {
             var page = await schoolNoticeService.GetNotificationsPage(new SchoolNotificationsPageReq
             {
                 organizationid = orgId,
                 audience = "student",
+                studentid = studentId,
             });
 
             var todayYmd = DashboardInsightService.FormatLocalDate(localToday);

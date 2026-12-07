@@ -223,6 +223,16 @@ namespace Campusza.Controllers.Campusza
             });
         }
 
+        [HttpPost("GetStudentFeePage")]
+        public async Task<ActionResult<ActionRes<CampusModels.ParentFeePageRes>>> GetStudentFeePage(
+            ActionReq<CampusModels.StudentPageReq> req)
+        {
+            return Ok(new ActionRes<CampusModels.ParentFeePageRes>
+            {
+                item = await studentPageService.GetStudentFeePageAsync(req.item),
+            });
+        }
+
         [HttpPost("GetParentDashboardPage")]
         public async Task<ActionResult<ActionRes<CampusModels.ParentDashboardPageRes>>> GetParentDashboardPage(
             ActionReq<CampusModels.ParentPageReq> req)

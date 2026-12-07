@@ -90,6 +90,14 @@ export function formatShortDate(ymd: string): string {
   return parseYmd(key).toLocaleDateString("en-GB", SHORT_DATE_OPTS);
 }
 
+/** Mask free typing into dd/mm/yyyy while keeping Backspace smooth. */
+export function formatIndiaDobInput(raw: string): string {
+  const digits = (raw || "").replace(/\D/g, "").slice(0, 8);
+  if (digits.length <= 2) return digits;
+  if (digits.length <= 4) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
+  return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+}
+
 /** Parse India-style dd/mm/yyyy (also accepts dd-mm-yyyy) into yyyy-MM-dd. */
 export function parseIndiaDob(input: string): string {
   const raw = (input || "").trim();

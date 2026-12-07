@@ -41,7 +41,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
-import { formatDateRange, formatShortDate } from "@/utils/date";
+import { formatDateRange, formatShortDate, localDateYmd } from "@/utils/date";
 import { describeApiError } from "@/utils/api-error";
 import { pageService, mapReferenceValuesFromPage } from "@/services/page.service";
 import { examService } from "@/services/exam.service";
@@ -106,20 +106,30 @@ function normalizeSeriesStatus(status: string) {
   return (status || "Draft").trim().toLowerCase();
 }
 
-function seriesStatusBadgeLabel(status: string) {
-  const s = normalizeSeriesStatus(status);
-  if (s === "published") return "Published · active";
+function seriesEndDatePassed(row: SeriesRow) {
+  const end = (row.endDate || "").trim().slice(0, 10);
+  if (!end) return false;
+  const today = localDateYmd(new Date());
+  return end < today;
+}
+
+function seriesStatusBadgeLabel(row: SeriesRow) {
+  const s = normalizeSeriesStatus(row.status);
+  if (s === "cancelled") return "Cancelled";
+  if (s === "results published" || s === "resultspublished") return "Results published";
+  if ((s === "published" || s === "scheduled") && seriesEndDatePassed(row)) return "Completed";
+  if (s === "published") return "Dates published";
   if (s === "scheduled") return "Scheduled";
   if (s === "draft") return "Draft";
-  return status || "Draft";
+  return row.status || "Draft";
 }
 
 function seriesLifecycleFlags(row: SeriesRow) {
   const st = normalizeSeriesStatus(row.status);
   const canSchedule = st === "draft" && row.sessionCount > 0;
   const canPublish = st === "scheduled";
-  // One primary action: Draft+sessions → schedule then publish; Scheduled → publish.
-  const canPublishDates = canSchedule || canPublish;
+  // Hide once exam dates are published (or series already past).
+  const canPublishDates = (canSchedule || canPublish) && st !== "published";
   return {
     st,
     canSchedule,
@@ -155,10 +165,10 @@ function ExamSeriesActions({ row, onEdit, onValidate, onLifecycle, layout, openi
         ? "Add at least one session on the timetable first"
         : "Only draft or scheduled series can publish exam dates";
 
-  const workflowButtons = (
+  const workflowButtons = canPublishDates ? (
     <Button
       size="sm"
-      disabled={!canPublishDates || openingPublish}
+      disabled={openingPublish}
       title={publishDatesTitle}
       onClick={() => onLifecycle("publish")}
       className={layout === "cards" ? "flex-1 min-w-[7rem]" : undefined}
@@ -166,7 +176,7 @@ function ExamSeriesActions({ row, onEdit, onValidate, onLifecycle, layout, openi
       {openingPublish ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
       Publish exam dates
     </Button>
-  );
+  ) : null;
 
   const overflowMenu = (
     <DropdownMenu>
@@ -287,7 +297,7 @@ const AdminExams = () => {
       const yearLabel =
         resolveReferenceValueName(referenceValues, ReferenceValueCategory.ACADEMIC_YEAR, row.academicYear) ||
         row.academicYear;
-      return [row.name, row.termName, yearLabel, row.examTypeName, row.status, seriesStatusBadgeLabel(row.status)]
+      return [row.name, row.termName, yearLabel, row.examTypeName, row.status, seriesStatusBadgeLabel(row)]
         .filter(Boolean)
         .some((part) => String(part).toLowerCase().includes(needle));
     });
@@ -361,6 +371,20 @@ const AdminExams = () => {
     load();
   }, []);
 
+  const coveringTerm = useMemo(() => {
+    if (!form.startDate || !form.endDate || form.endDate < form.startDate) return undefined;
+    return terms.find(
+      (t) => t.startDate && t.endDate && form.startDate >= t.startDate && form.endDate <= t.endDate
+    );
+  }, [terms, form.startDate, form.endDate]);
+
+  useEffect(() => {
+    if (!dialogOpen || editRow || assessments.length === 0) return;
+    if (!form.examTypeRefId || form.examTypeRefId === "From reference values (assessment)") {
+      setForm((prev) => ({ ...prev, examTypeRefId: assessments[0].id }));
+    }
+  }, [dialogOpen, editRow, assessments, form.examTypeRefId]);
+
   const openCreate = () => {
     setEditRow(null);
     const firstTerm = terms[0];
@@ -424,7 +448,14 @@ const AdminExams = () => {
       return;
     }
     if (!form.examTypeRefId || form.examTypeRefId === "From reference values (assessment)") {
-      toast({ title: "Assessment type required", description: "Please select an assessment type.", variant: "destructive" });
+      toast({
+        title: "Pick an assessment type",
+        description:
+          assessments.length === 0
+            ? "Add an assessment type in Settings before creating an exam series."
+            : "Pick an assessment type before saving.",
+        variant: "destructive",
+      });
       return;
     }
     if (!form.startDate || !form.endDate) {
@@ -440,8 +471,10 @@ const AdminExams = () => {
     if (selectedTerm?.startDate && selectedTerm?.endDate) {
       if (form.startDate < selectedTerm.startDate || form.endDate > selectedTerm.endDate) {
         toast({
-          title: "Dates outside term",
-          description: `Exam series dates must fall within the selected term (${formatShortDate(selectedTerm.startDate)} – ${formatShortDate(selectedTerm.endDate)}).`,
+          title: coveringTerm ? "Dates outside selected term" : "No term covers these dates",
+          description: coveringTerm
+            ? `These dates fall outside ${selectedTerm.name} (${formatDateRange(selectedTerm.startDate, selectedTerm.endDate)}). Switch to ${coveringTerm.name} or adjust the dates.`
+            : "No term covers these dates. Add a term under Settings > Academic terms.",
           variant: "destructive",
         });
         return;
@@ -582,7 +615,7 @@ const AdminExams = () => {
               1. Create a series 2. Add dates for each subject 3. Publish so students see it.
             </p>
           </div>
-          <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+          <Dialog open={dialogOpen} onOpenChange={(next) => !saving && setDialogOpen(next)}>
             <DialogTrigger asChild>
               <Button onClick={openCreate}>
                 <Plus className="h-4 w-4 mr-2" aria-hidden />
@@ -604,7 +637,7 @@ const AdminExams = () => {
                       normalizeSeriesStatus(editRow.status) === "published" ? "default" : "secondary"
                     }
                   >
-                    {seriesStatusBadgeLabel(editRow.status)}
+                    {seriesStatusBadgeLabel(editRow)}
                   </Badge>
                   {editRow.sessionCount > 0
                     ? ` · ${editRow.sessionCount} session(s)`
@@ -640,45 +673,70 @@ const AdminExams = () => {
                       )}
                     </SelectContent>
                   </Select>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Need another term?{" "}
+                    <Link
+                      to="/admin/settings?tab=references&ref=terms"
+                      className="underline font-medium hover:text-foreground"
+                    >
+                      Add a term in Settings
+                    </Link>
+                  </p>
+                </div>
+                <div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <Label htmlFor="series-start">Start date *</Label>
+                      <Input
+                        id="series-start"
+                        type="date"
+                        value={form.startDate}
+                        min={selectedTerm?.startDate || undefined}
+                        max={selectedTerm?.endDate || undefined}
+                        onChange={(e) => setForm({ ...form, startDate: e.target.value })}
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="series-end">End date *</Label>
+                      <Input
+                        id="series-end"
+                        type="date"
+                        value={form.endDate}
+                        min={
+                          form.startDate && (!selectedTerm?.startDate || form.startDate >= selectedTerm.startDate)
+                            ? form.startDate
+                            : selectedTerm?.startDate || undefined
+                        }
+                        max={selectedTerm?.endDate || undefined}
+                        onChange={(e) => setForm({ ...form, endDate: e.target.value })}
+                      />
+                    </div>
+                  </div>
                   {selectedTerm?.startDate && selectedTerm?.endDate ? (
                     <p className="text-xs text-muted-foreground mt-1">
-                      Term dates: {formatShortDate(selectedTerm.startDate)} – {formatShortDate(selectedTerm.endDate)}.{" "}
-                      <Link to="/admin/terms" className="underline font-medium hover:text-foreground">
-                        Add term
+                      {selectedTerm.name}: {formatDateRange(selectedTerm.startDate, selectedTerm.endDate)}
+                    </p>
+                  ) : null}
+                  {form.startDate && form.endDate && form.endDate >= form.startDate && !coveringTerm ? (
+                    <p className="text-xs text-destructive mt-1">
+                      No term covers these dates.{" "}
+                      <Link
+                        to="/admin/settings?tab=references&ref=terms"
+                        className="underline font-medium hover:text-destructive/80"
+                      >
+                        Add a term
                       </Link>
                     </p>
-                  ) : (
-                    <p className="text-xs text-muted-foreground mt-1">
-                      Need another term?{" "}
-                      <Link to="/admin/terms" className="underline font-medium hover:text-foreground">
-                        Add term
-                      </Link>
+                  ) : selectedTerm?.startDate &&
+                    selectedTerm?.endDate &&
+                    form.startDate &&
+                    form.endDate &&
+                    (form.startDate < selectedTerm.startDate || form.endDate > selectedTerm.endDate) &&
+                    coveringTerm ? (
+                    <p className="text-xs text-amber-700 mt-1">
+                      Dates fall outside {selectedTerm.name} (fits {coveringTerm.name}). Switch the term above or adjust the dates.
                     </p>
-                  )}
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <Label htmlFor="series-start">Start date *</Label>
-                    <Input
-                      id="series-start"
-                      type="date"
-                      value={form.startDate}
-                      min={selectedTerm?.startDate}
-                      max={selectedTerm?.endDate || form.endDate || undefined}
-                      onChange={(e) => setForm({ ...form, startDate: e.target.value })}
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="series-end">End date *</Label>
-                    <Input
-                      id="series-end"
-                      type="date"
-                      value={form.endDate}
-                      min={form.startDate || selectedTerm?.startDate || undefined}
-                      max={selectedTerm?.endDate}
-                      onChange={(e) => setForm({ ...form, endDate: e.target.value })}
-                    />
-                  </div>
+                  ) : null}
                 </div>
                 <div>
                   <Label>Assessment type *</Label>
@@ -859,7 +917,7 @@ const AdminExams = () => {
                             </p>
                           </div>
                           <Badge variant={st === "published" ? "default" : "secondary"} className="shrink-0">
-                            {seriesStatusBadgeLabel(row.status)}
+                            {seriesStatusBadgeLabel(row)}
                           </Badge>
                         </div>
                         <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
@@ -931,7 +989,7 @@ const AdminExams = () => {
                           <TableCell>{row.sessionCount}</TableCell>
                           <TableCell>
                             <Badge variant={st === "published" ? "default" : "secondary"}>
-                              {seriesStatusBadgeLabel(row.status)}
+                              {seriesStatusBadgeLabel(row)}
                             </Badge>
                           </TableCell>
                           <TableCell className="text-right align-top py-3">

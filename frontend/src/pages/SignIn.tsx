@@ -12,21 +12,23 @@ import { userService } from "@/services/user.service";
 import { onboardingService } from "@/services/onboarding.service";
 import { collegeService } from "@/services/college.service";
 import { rememberInstitutionType } from "@/utils/org-terminology";
-import { parseIndiaDob } from "@/utils/date";
-import { useOrgType } from "@/hooks/use-org-type";
-import { clearMustChooseSecret } from "@/utils/auth-session";
+import { formatIndiaDobInput, parseIndiaDob } from "@/utils/date";
 import { describeApiError } from "@/utils/api-error";
 import { authenticationService } from "@/services/authentication.service";
 import {
+  clearMustChooseSecret,
   getSignInReturnPath,
   isAdminRole,
   persistAuthSession,
+  readStoredAuthUser,
   resolvePostLoginPath,
   syncSuperAdminFlagFromApi,
   isSuperAdminFromStorage,
   clearAuthSession,
   normalizeSessionRole,
 } from "@/utils/auth-session";
+
+const TRIVIAL_PINS = new Set(["0000", "1111", "1234", "2222", "3333", "4444", "5555", "6666", "7777", "8888", "9999", "1212"]);
 
 /** Public sign-in copy — never tied to the last org in localStorage. */
 const SIGNIN_COPY = {
@@ -37,9 +39,9 @@ const SIGNIN_COPY = {
 } as const;
 
 type StaffEmailStatus = "none" | "ready" | "setup_required";
+type FamilyAuthMode = "pin" | "dob";
 
 const SignIn = () => {
-  const { isCollege } = useOrgType();
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
@@ -52,14 +54,22 @@ const SignIn = () => {
   const [password, setPassword] = useState("");
   const [mobile, setMobile] = useState("");
   const [studentDob, setStudentDob] = useState("");
+  const [familyPinInput, setFamilyPinInput] = useState("");
+  const [familyAuthMode, setFamilyAuthMode] = useState<FamilyAuthMode>("pin");
+  const [familyAuthManuallySet, setFamilyAuthManuallySet] = useState(false);
   const [familyPinStep, setFamilyPinStep] = useState(false);
   const [familyPin, setFamilyPin] = useState("");
+  const [familyPinConfirm, setFamilyPinConfirm] = useState("");
   const [familyUserId, setFamilyUserId] = useState("");
   const [emailStatus, setEmailStatus] = useState<StaffEmailStatus>("none");
+  const [setupEmailEnabled, setSetupEmailEnabled] = useState(true);
   const [setupEmailSent, setSetupEmailSent] = useState(false);
+  const [detectedInstitutionType, setDetectedInstitutionType] = useState<string>("");
 
   useEffect(() => {
     setSetupEmailSent(false);
+    setSetupEmailEnabled(true);
+    setDetectedInstitutionType("");
     if (loginMode !== "staff") {
       setEmailStatus("none");
       return;
@@ -75,6 +85,8 @@ const SignIn = () => {
         const res = await authenticationService.checkSignInEmail(trimmed);
         if (!cancelled) {
           setEmailStatus(res.status === "setup_required" || res.status === "ready" ? res.status : "none");
+          setSetupEmailEnabled(res.emailEnabled !== false);
+          setDetectedInstitutionType((res.institutionType ?? "").trim().toLowerCase());
         }
       } catch {
         if (!cancelled) setEmailStatus("none");
@@ -85,6 +97,39 @@ const SignIn = () => {
       window.clearTimeout(timer);
     };
   }, [email, loginMode]);
+
+  useEffect(() => {
+    if (loginMode !== "family") return;
+    const digits = mobile.replace(/\D/g, "");
+    if (digits.length < 8) {
+      setFamilyAuthManuallySet(false);
+      return;
+    }
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      try {
+        const res = await userService.checkMobile(digits);
+        if (!cancelled && !familyAuthManuallySet) {
+          if (res.status === "dob_required") setFamilyAuthMode("dob");
+          else if (res.status === "pin_required") setFamilyAuthMode("pin");
+        }
+      } catch {
+        /* ignore mobile lookup failures */
+      }
+    }, 400);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [mobile, loginMode, familyAuthManuallySet]);
+
+  const detectedIsCollege = detectedInstitutionType === "college" || detectedInstitutionType === "university";
+  const detectedIsSchool = detectedInstitutionType === "school";
+  const staffInviteHint = detectedIsCollege
+    ? "Faculty: use the invite email you received"
+    : detectedIsSchool
+      ? "Teachers: use the invite email you received"
+      : SIGNIN_COPY.inviteHint;
 
   const needsPasswordSetup = emailStatus === "setup_required";
 
@@ -231,6 +276,25 @@ const SignIn = () => {
   const goFamilyPortal = (portal: "student" | "parent") => {
     const role = portal === "parent" ? "parent" : "student";
     const home = portal === "parent" ? "/parent" : "/student";
+    const stored = readStoredAuthUser() || {};
+    const childName = String(stored.displayname || stored.displayName || "").trim();
+    const next = {
+      ...stored,
+      role,
+      displayname:
+        portal === "parent"
+          ? childName
+            ? `Parent of ${childName.split(" ")[0]}`
+            : "Parent"
+          : childName || stored.displayname,
+      displayName:
+        portal === "parent"
+          ? childName
+            ? `Parent of ${childName.split(" ")[0]}`
+            : "Parent"
+          : childName || stored.displayName,
+    };
+    persistAuthSession(next);
     const target =
       returnTo && resolvePostLoginPath(role, returnTo).startsWith(`/${portal}`) ? resolvePostLoginPath(role, returnTo) : home;
     navigate(target);
@@ -238,27 +302,51 @@ const SignIn = () => {
   };
 
   const handleFamilySignIn = async () => {
-    if (!mobile.trim() || !studentDob.trim()) {
+    if (!mobile.trim()) {
       toast({
-        title: "Missing credentials",
-        description: "Mobile number and date of birth are required.",
-        variant: "destructive",
-      });
-      return;
-    }
-    const dobIso = parseIndiaDob(studentDob);
-    if (!dobIso) {
-      toast({
-        title: "Check the date of birth",
-        description: "Use dd/mm/yyyy, for example 12/04/2010.",
+        title: "Missing mobile number",
+        description: "Enter the student's sign-in mobile number.",
         variant: "destructive",
       });
       return;
     }
 
+    let secretToSend = "";
+    if (familyAuthMode === "dob") {
+      if (!studentDob.trim()) {
+        toast({
+          title: "Missing date of birth",
+          description: "Enter the date of birth (dd/mm/yyyy) or switch to PIN.",
+          variant: "destructive",
+        });
+        return;
+      }
+      const dobIso = parseIndiaDob(studentDob);
+      if (!dobIso) {
+        toast({
+          title: "Check the date of birth",
+          description: "Use dd/mm/yyyy, for example 12/04/2010.",
+          variant: "destructive",
+        });
+        return;
+      }
+      secretToSend = dobIso;
+    } else {
+      const pinValue = familyPinInput.trim();
+      if (!pinValue) {
+        toast({
+          title: "Missing PIN",
+          description: "Enter your PIN, or switch to Date of birth if this is your first visit.",
+          variant: "destructive",
+        });
+        return;
+      }
+      secretToSend = pinValue;
+    }
+
     setLoading(true);
     try {
-      const result = await userService.loginWithMobile({ mobile: mobile.trim(), password: dobIso });
+      const result = await userService.loginWithMobile({ mobile: mobile.trim(), password: secretToSend });
       const session = persistAuthSession(result as unknown as Record<string, unknown>);
       if (!session) {
         toast({
@@ -294,8 +382,24 @@ const SignIn = () => {
 
   const handleSaveFamilyPin = async () => {
     const pin = familyPin.trim();
-    if (pin.length < 4 || pin.length > 6) {
+    if (pin.length < 4 || pin.length > 6 || !/^\d+$/.test(pin)) {
       toast({ title: "Choose a PIN", description: "Use 4 to 6 digits.", variant: "destructive" });
+      return;
+    }
+    if (TRIVIAL_PINS.has(pin) || /^(\d)\1+$/.test(pin)) {
+      toast({
+        title: "PIN too easy",
+        description: "Avoid codes like 1234, 0000, or 1111. Pick a PIN that is harder to guess.",
+        variant: "destructive",
+      });
+      return;
+    }
+    if (pin !== familyPinConfirm.trim()) {
+      toast({
+        title: "PINs do not match",
+        description: "Enter the same PIN in both boxes.",
+        variant: "destructive",
+      });
       return;
     }
     if (!familyUserId) {
@@ -307,6 +411,7 @@ const SignIn = () => {
       await userService.setFamilySecret(familyUserId, pin, "");
       clearMustChooseSecret();
       setFamilyPinStep(false);
+      setFamilyPinConfirm("");
       setFamilyPortalPick(true);
       toast({ title: "PIN saved", description: "Use this PIN next time with the same mobile number." });
     } catch (error) {
@@ -363,7 +468,7 @@ const SignIn = () => {
 
               <TabsContent value="staff" className="mt-0 space-y-4">
                 <p className="text-sm text-muted-foreground">
-                  {isCollege ? "Faculty: use the invite email you received" : "Teachers: use the invite email you received"}
+                  {staffInviteHint}
                 </p>
                 <div className="space-y-2">
                   <Label htmlFor="signin-email">Email</Label>
@@ -379,7 +484,13 @@ const SignIn = () => {
                 </div>
 
                 {needsPasswordSetup ? (
-                  setupEmailSent ? (
+                  !setupEmailEnabled ? (
+                    <p className="text-sm text-muted-foreground text-center py-2">
+                      Email is turned off right now. Ask your {detectedIsCollege ? "college" : "school"} admin to open{" "}
+                      <strong>Admin → {detectedIsCollege ? "Faculty" : "Staff"}</strong>, click <strong>Invite to app</strong>{" "}
+                      on your profile, and share your setup link.
+                    </p>
+                  ) : setupEmailSent ? (
                     <p className="text-sm text-muted-foreground text-center py-2">
                       Check your email, set your password, then sign in below.
                     </p>
@@ -408,22 +519,24 @@ const SignIn = () => {
                   </div>
                 )}
 
-                <Button
-                  variant="hero"
-                  className="w-full h-12 mt-2"
-                  onClick={handleStaffSignIn}
-                  disabled={loading}
-                >
-                  {loading
-                    ? needsPasswordSetup
-                      ? "Sending…"
-                      : "Signing in…"
-                    : needsPasswordSetup
-                      ? setupEmailSent
-                        ? "Resend email"
-                        : "Set password"
-                      : "Sign In"}
-                </Button>
+                {!(needsPasswordSetup && !setupEmailEnabled) ? (
+                  <Button
+                    variant="hero"
+                    className="w-full h-12 mt-2"
+                    onClick={handleStaffSignIn}
+                    disabled={loading}
+                  >
+                    {loading
+                      ? needsPasswordSetup
+                        ? "Sending…"
+                        : "Signing in…"
+                      : needsPasswordSetup
+                        ? setupEmailSent
+                          ? "Resend email"
+                          : "Set password"
+                        : "Sign In"}
+                  </Button>
+                ) : null}
 
                 {needsPasswordSetup && setupEmailSent ? (
                   <Button
@@ -500,6 +613,19 @@ const SignIn = () => {
                         autoComplete="new-password"
                       />
                     </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="signin-family-pin-confirm">Confirm PIN</Label>
+                      <Input
+                        id="signin-family-pin-confirm"
+                        type="password"
+                        inputMode="numeric"
+                        placeholder="••••"
+                        className="h-12"
+                        value={familyPinConfirm}
+                        onChange={(e) => setFamilyPinConfirm(e.target.value)}
+                        autoComplete="new-password"
+                      />
+                    </div>
                     <Button
                       variant="hero"
                       className="w-full h-12 mt-2"
@@ -512,8 +638,7 @@ const SignIn = () => {
                 ) : (
                   <>
                     <p className="text-sm text-muted-foreground">
-                      Use the student&apos;s sign-in mobile from the student form, not the parent phone. The first time,
-                      also enter the date of birth, then choose a PIN.
+                      Use the student&apos;s sign-in mobile. Enter your PIN, or your date of birth on your first visit.
                     </p>
                     <div className="space-y-2">
                       <Label htmlFor="signin-mobile">Student&apos;s sign-in mobile</Label>
@@ -526,19 +651,60 @@ const SignIn = () => {
                         onChange={(e) => setMobile(e.target.value)}
                       />
                     </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="signin-student-dob">Date of birth (dd/mm/yyyy)</Label>
-                      <Input
-                        id="signin-student-dob"
-                        type="text"
-                        inputMode="numeric"
-                        placeholder="12/04/2010"
-                        className="h-12"
-                        value={studentDob}
-                        onChange={(e) => setStudentDob(e.target.value)}
-                        autoComplete="bday"
-                      />
-                    </div>
+                    {familyAuthMode === "dob" ? (
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <Label htmlFor="signin-student-dob">Date of birth (dd/mm/yyyy)</Label>
+                          <button
+                            type="button"
+                            className="text-xs text-primary hover:underline"
+                            onClick={() => {
+                              setFamilyAuthMode("pin");
+                              setFamilyAuthManuallySet(true);
+                            }}
+                          >
+                            Already set a PIN?
+                          </button>
+                        </div>
+                        <Input
+                          id="signin-student-dob"
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={10}
+                          placeholder="dd/mm/yyyy"
+                          className="h-12"
+                          value={studentDob}
+                          onChange={(e) => setStudentDob(formatIndiaDobInput(e.target.value))}
+                          autoComplete="bday"
+                        />
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <Label htmlFor="signin-student-pin">PIN</Label>
+                          <button
+                            type="button"
+                            className="text-xs text-primary hover:underline"
+                            onClick={() => {
+                              setFamilyAuthMode("dob");
+                              setFamilyAuthManuallySet(true);
+                            }}
+                          >
+                            Forgot PIN? Use date of birth
+                          </button>
+                        </div>
+                        <Input
+                          id="signin-student-pin"
+                          type="password"
+                          inputMode="numeric"
+                          placeholder="Enter your 4 to 6 digit PIN"
+                          className="h-12"
+                          value={familyPinInput}
+                          onChange={(e) => setFamilyPinInput(e.target.value)}
+                          autoComplete="current-password"
+                        />
+                      </div>
+                    )}
                     <Button
                       variant="hero"
                       className="w-full h-12 mt-2"

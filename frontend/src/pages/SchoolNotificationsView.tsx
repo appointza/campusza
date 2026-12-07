@@ -20,7 +20,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Bell, BellRing, CalendarDays, Megaphone, Sparkles, Trash2 } from "lucide-react";
+import { Bell, BellRing, CalendarDays, Megaphone, Pencil, Sparkles, Trash2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import type { UserRole } from "@/config/navigation";
 import { cn } from "@/lib/utils";
@@ -28,9 +28,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import {
   NOTICE_AUDIENCE_LABELS,
   type NotificationsReaderAudience,
+  type SchoolNotice,
   type SchoolNoticeAudience,
   type SchoolNotificationsPage,
 } from "@/models/school-notice.model";
+import { Link } from "react-router-dom";
 import { schoolNoticeService } from "@/services/school-notice.service";
 import { schoolCalendarDayTypeLabel } from "@/models/school-calendar.model";
 import { resolveSchoolCalendarDay } from "@/utils/school-calendar-resolve";
@@ -74,11 +76,16 @@ export function SchoolNotificationsView({
   const [page, setPage] = useState<SchoolNotificationsPage>(emptyPage);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [editingId, setEditingId] = useState("");
   const [formTitle, setFormTitle] = useState("");
   const [formBody, setFormBody] = useState("");
   const [formAudience, setFormAudience] = useState<SchoolNoticeAudience>("all");
+  const [formClassId, setFormClassId] = useState("");
   const [formPublishFrom, setFormPublishFrom] = useState("");
   const [formPublishTo, setFormPublishTo] = useState("");
+
+  const isStaffPublisher = audience === "staff";
+  const staffClasses = page.assignedClasses ?? [];
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -136,15 +143,28 @@ export function SchoolNotificationsView({
   }, [todayYmd, page]);
 
   const resetForm = () => {
+    setEditingId("");
     setFormTitle("");
     setFormBody("");
-    setFormAudience("all");
+    setFormAudience(isStaffPublisher ? "student" : "all");
+    setFormClassId(isStaffPublisher && staffClasses[0]?.id ? staffClasses[0].id : "");
     setFormPublishFrom("");
     setFormPublishTo("");
   };
 
   const openCreateDialog = () => {
     resetForm();
+    setDialogOpen(true);
+  };
+
+  const openEditDialog = (notice: SchoolNotice) => {
+    setEditingId(notice.id);
+    setFormTitle(notice.title || "");
+    setFormBody(notice.body || "");
+    setFormAudience(notice.audience || "all");
+    setFormClassId(notice.classId || "");
+    setFormPublishFrom(notice.publishFrom?.slice(0, 10) || "");
+    setFormPublishTo(notice.publishTo?.slice(0, 10) || "");
     setDialogOpen(true);
   };
 
@@ -157,23 +177,37 @@ export function SchoolNotificationsView({
       });
       return;
     }
+    if (isStaffPublisher && !formClassId) {
+      toast({
+        title: "Pick a class",
+        description: "Choose one of your classes for this notice.",
+        variant: "destructive",
+      });
+      return;
+    }
     setSaving(true);
     try {
       await schoolNoticeService.saveNotice({
+        id: editingId || undefined,
         title: formTitle,
         body: formBody,
-        audience: formAudience,
+        audience: isStaffPublisher ? "student" : formAudience,
+        classId: isStaffPublisher ? formClassId : undefined,
         publishFrom: formPublishFrom || undefined,
         publishTo: formPublishTo || undefined,
       });
-      toast({ title: "Published", description: "Notice saved." });
+      toast({
+        title: editingId ? "Updated" : "Published",
+        description: editingId ? "Notice changes saved." : "Notice saved.",
+      });
       setDialogOpen(false);
+      resetForm();
       await load();
     } catch (error) {
       console.error("Save notice failed:", error);
       toast({
-        title: "Error",
-        description: "Could not save notice.",
+        title: "Could not save",
+        description: "Check the fields and try again.",
         variant: "destructive",
       });
     } finally {
@@ -223,24 +257,37 @@ export function SchoolNotificationsView({
           ) : null}
           <p className="text-sm text-muted-foreground whitespace-pre-wrap leading-relaxed">{notice.body}</p>
         </div>
-        {page.canManage && (
-          <Button
-            variant="ghost"
-            size="icon"
-            className="shrink-0"
-            aria-label="Delete notice"
-            onClick={() => handleDeleteNotice(notice.id)}
-          >
-            <Trash2 className="h-4 w-4 text-destructive" />
-          </Button>
+        {page.canManage && (!isStaffPublisher || Boolean(notice.classId)) && (
+          <div className="flex shrink-0 gap-1">
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Edit notice"
+              onClick={() => openEditDialog(notice)}
+            >
+              <Pencil className="h-4 w-4" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Delete notice"
+              onClick={() => handleDeleteNotice(notice.id)}
+            >
+              <Trash2 className="h-4 w-4 text-destructive" />
+            </Button>
+          </div>
         )}
       </div>
       <div className="flex flex-wrap items-center gap-2 pt-2 text-xs text-muted-foreground">
-        {page.canManage && (
+        {notice.className ? (
+          <Badge variant="secondary" className="font-normal">
+            Class {notice.className}
+          </Badge>
+        ) : page.canManage ? (
           <Badge variant="outline" className="font-normal">
             {NOTICE_AUDIENCE_LABELS[notice.audience]}
           </Badge>
-        )}
+        ) : null}
         {notice.createdAt ? (
           <span className="inline-flex items-center gap-1">
             {isStudentPortal ? <Sparkles className="h-3 w-3 text-primary/70" /> : null}
@@ -284,14 +331,23 @@ export function SchoolNotificationsView({
             <div>
               <h1 className="text-2xl font-semibold tracking-tight">{pageTitle}</h1>
               <p className="text-muted-foreground text-sm">
-                Messages for everyone, for staff, or for students.
+                Messages for everyone, staff, students, or guardians.
                 {page.term?.name ? ` · ${page.term.name}` : ""}
               </p>
+              {!isStaffPublisher ? (
+                <p className="text-xs text-muted-foreground mt-1">
+                  Homework is posted by teachers on the{" "}
+                  <Link to="/admin/homework" className="underline underline-offset-2">
+                    Homework
+                  </Link>{" "}
+                  page.
+                </p>
+              ) : null}
             </div>
-            {page.canManage && (
+            {page.canManage && (!isStaffPublisher || staffClasses.length > 0) && (
               <Button onClick={openCreateDialog}>
                 <Megaphone className="mr-2 h-4 w-4" />
-                New notice
+                {isStaffPublisher ? "Post class notice" : "New notice"}
               </Button>
             )}
           </div>
@@ -487,22 +543,44 @@ export function SchoolNotificationsView({
                 placeholder="Write the notice for staff and/or students…"
               />
             </div>
-            <div className="space-y-2">
-              <Label>Audience</Label>
-              <Select
-                value={formAudience}
-                onValueChange={(v) => setFormAudience(v as SchoolNoticeAudience)}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Everyone</SelectItem>
-                  <SelectItem value="staff">Staff only</SelectItem>
-                  <SelectItem value="student">Students only</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
+            {isStaffPublisher ? (
+              <div className="space-y-2">
+                <Label>Class</Label>
+                <Select value={formClassId} onValueChange={setFormClassId}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Choose a class" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {staffClasses.map((cls) => (
+                      <SelectItem key={cls.id} value={cls.id}>
+                        {cls.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-muted-foreground">
+                  Students and guardians in this class will see the notice.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <Label>Audience</Label>
+                <Select
+                  value={formAudience}
+                  onValueChange={(v) => setFormAudience(v as SchoolNoticeAudience)}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Everyone</SelectItem>
+                    <SelectItem value="staff">Staff only</SelectItem>
+                    <SelectItem value="student">Students only</SelectItem>
+                    <SelectItem value="parent">Guardians / Parents</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2">
                 <Label htmlFor="publish-from">Show from (optional)</Label>
@@ -529,7 +607,7 @@ export function SchoolNotificationsView({
               Cancel
             </Button>
             <Button onClick={handleSaveNotice} disabled={saving}>
-              {saving ? "Saving…" : "Publish"}
+              {saving ? "Saving…" : editingId ? "Save changes" : "Publish"}
             </Button>
           </DialogFooter>
         </DialogContent>

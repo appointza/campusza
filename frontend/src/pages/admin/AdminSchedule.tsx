@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -336,7 +337,15 @@ const AdminSchedule = () => {
   const [schedulesByClass, setSchedulesByClass] = useState<Record<string, ScheduleEntry[]>>({});
   const [selectedClass, setSelectedClass] = useState<string>("");
   const [selectedStaff, setSelectedStaff] = useState<string>("");
-  const [activeTab, setActiveTab] = useState<string>("timetable");
+  const [searchParams] = useSearchParams();
+  const [activeTab, setActiveTab] = useState<string>(() => {
+    const tab = (searchParams.get("tab") || "").toLowerCase();
+    if (tab === "leave" || tab === "leaves") return "leaves";
+    if (tab === "replacements") return "replacements";
+    if (tab === "staff" || tab === "staff-view") return "staff-view";
+    if (tab === "class" || tab === "class-view") return "class-view";
+    return "timetable";
+  });
   const [currentWeek, setCurrentWeek] = useState(new Date());
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
@@ -484,12 +493,19 @@ const AdminSchedule = () => {
       Array.isArray(cls.subjects) ? cls.subjects.map((s) => (typeof s === "string" ? s : s.subjectName || s.subjectId)) : []
     );
     const merged = new Map<string, ReferenceValue>();
-    refs.forEach((ref) => merged.set(ref.id, ref));
+    const seenNames = new Set<string>();
+    refs.forEach((ref) => {
+      const norm = ref.name?.trim().toLowerCase() ?? "";
+      if (norm && seenNames.has(norm)) return;
+      if (norm) seenNames.add(norm);
+      merged.set(ref.id, ref);
+    });
     [...staffSubjects, ...classSubjects].filter(Boolean).forEach((name) => {
-      const key = String(name);
-      if (!merged.has(key)) {
-        merged.set(key, { id: key, name: key } as ReferenceValue);
-      }
+      const key = String(name).trim();
+      const norm = key.toLowerCase();
+      if (!key || seenNames.has(norm) || merged.has(key)) return;
+      seenNames.add(norm);
+      merged.set(key, { id: key, name: key } as ReferenceValue);
     });
     return Array.from(merged.values());
   }, [referenceValues, staffMembers, classDetails]);
@@ -868,36 +884,25 @@ const AdminSchedule = () => {
   );
 
   const handleAddSchedule = async () => {
-    if (!newSchedule.day || !newSchedule.time || !newSchedule.subject || !newSchedule.room) {
+    const classId = newSchedule.classId || selectedClass;
+    const missing: string[] = [];
+    if (!newSchedule.day) missing.push("Day");
+    if (!newSchedule.time) missing.push("Time");
+    if (!newSchedule.subject) missing.push("Subject");
+    if (!newSchedule.room) missing.push("Room");
+    if (!classId) missing.push(termsMap.classNoun);
+    if (missing.length > 0) {
       toast({
         title: "Missing fields",
-        description: "Day, time, subject, and room are required.",
+        description: `Please fill in: ${missing.join(", ")}.`,
         variant: "destructive",
       });
       return;
     }
 
-    const teacherId = selectedStaff ? selectedStaff : newSchedule.teacherId;
-    if (!teacherId) {
-      toast({
-        title: "Missing teacher",
-        description: "Please select a teacher.",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    const classId = newSchedule.classId || selectedClass;
-    if (!classId) {
-      toast({
-        title: "Missing class",
-        description: "Please select a class.",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    const teacher = staffMembers.find((s) => s.id === teacherId);
+    const rawTeacherId = selectedStaff ? selectedStaff : newSchedule.teacherId;
+    const teacherId = !rawTeacherId || rawTeacherId === "unassigned" ? "" : rawTeacherId;
+    const teacher = teacherId ? staffMembers.find((s) => s.id === teacherId) : undefined;
     const selectedClassDetails = classDetails.find((c) => c.id === classId);
     const className = getClassNameById(classId);
     const subjectName = getReferenceNameById(subjectOptions, newSchedule.subject) || newSchedule.subject;
@@ -906,7 +911,7 @@ const AdminSchedule = () => {
     const times = resolvePeriodTimes(newSchedule.time, classId);
     const payload: Partial<StaffSchedule> = {
       staffId: teacherId,
-      staffName: teacher?.name || "",
+      staffName: teacher?.name || "Not assigned yet",
       day: toApiDay(newSchedule.day),
       startTime: times.startTime,
       endTime: times.endTime,
@@ -1310,7 +1315,7 @@ const AdminSchedule = () => {
             </h1>
             <p className="text-muted-foreground">
               See each {termsMap.classSingularLower} for the year in the sidebar. Record leave when a{" "}
-              {termsMap.teacher.toLowerCase()} is away.
+              {termsMap.teacher.toLowerCase()} is away. Teacher is optional on Add Schedule — use Not assigned yet until staff are added.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -1325,7 +1330,20 @@ const AdminSchedule = () => {
             <Button
               variant="hero"
               onClick={() => {
-                setNewSchedule({ day: "", time: "", subject: "", teacherId: "", classId: selectedClass, room: "" });
+                const classId = selectedClass || "";
+                const cls = classDetails.find((c) => c.id === classId);
+                const classRoomRaw = (cls?.room || "").trim();
+                const roomMatch =
+                  roomOptions.find((r) => r.id === classRoomRaw) ||
+                  roomOptions.find((r) => r.name === classRoomRaw);
+                setNewSchedule({
+                  day: "",
+                  time: "",
+                  subject: "",
+                  teacherId: "unassigned",
+                  classId,
+                  room: roomMatch?.id || classRoomRaw || "",
+                });
                 setAddDialogOpen(true);
               }}
             >
@@ -1443,19 +1461,24 @@ const AdminSchedule = () => {
                             <Calendar className="w-4 h-4 text-primary shrink-0" />
                             {c.name}
                           </CardTitle>
-                          {ctx.orderedGradePeriods.length === 0 ? (
-                            <CardDescription className="text-xs text-amber-800">
-                              No period times for this {termsMap.grade.toLowerCase()} —{" "}
-                              <a href="/admin/bell-schedule" className="underline font-medium">
-                                set period times
-                              </a>
-                            </CardDescription>
-                          ) : (
+                          {ctx.orderedGradePeriods.length > 0 ? (
                             <CardDescription className="text-xs">
                               {ctx.orderedGradePeriods.length} slots
                               {ctx.orderedGradePeriods.some((p) => isBreakPeriodCode(p.periodCode))
                                 ? " incl. breaks"
                                 : ""}
+                            </CardDescription>
+                          ) : (schedulesByClass[c.id] || []).length > 0 ? (
+                            <CardDescription className="text-xs">
+                              {(schedulesByClass[c.id] || []).length} scheduled periods
+                            </CardDescription>
+                          ) : (
+                            <CardDescription className="text-xs text-muted-foreground">
+                              Using default slots — bell times are optional ({" "}
+                              <a href="/admin/bell-schedule" className="text-primary underline font-medium">
+                                set period times
+                              </a>
+                              )
                             </CardDescription>
                           )}
                           {subjectWeekSummary.length > 0 ? (
@@ -2247,23 +2270,18 @@ const AdminSchedule = () => {
                   <Select
                     value={newSchedule.day}
                     onValueChange={(v) => setNewSchedule({ ...newSchedule, day: v })}
-                    disabled={!!newSchedule.day}
                   >
                     <SelectTrigger><SelectValue placeholder="Select day" /></SelectTrigger>
                     <SelectContent className="bg-card">
                       {days.map(day => <SelectItem key={day} value={day}>{day}</SelectItem>)}
                     </SelectContent>
                   </Select>
-                  {newSchedule.day && (
-                    <p className="text-xs text-muted-foreground">Pre-filled from selected slot</p>
-                  )}
                 </div>
                 <div className="space-y-2">
                   <Label>Time</Label>
                   <Select
                     value={newSchedule.time}
                     onValueChange={(v) => setNewSchedule({ ...newSchedule, time: v })}
-                    disabled={!!newSchedule.time}
                   >
                     <SelectTrigger><SelectValue placeholder="Select time" /></SelectTrigger>
                     <SelectContent className="bg-card">
@@ -2274,9 +2292,6 @@ const AdminSchedule = () => {
                       ))}
                     </SelectContent>
                   </Select>
-                  {newSchedule.time && (
-                    <p className="text-xs text-muted-foreground">Pre-filled from selected slot</p>
-                  )}
                 </div>
               </div>
               <div className="space-y-2">
@@ -2300,24 +2315,22 @@ const AdminSchedule = () => {
               </div>
               {!selectedStaff ? (
                 <div className="space-y-2">
-                  <Label>Teacher</Label>
-                  <Select value={newSchedule.teacherId} onValueChange={(v) => setNewSchedule({ ...newSchedule, teacherId: v })}>
-                    <SelectTrigger><SelectValue placeholder="Select teacher" /></SelectTrigger>
+                  <Label>Teacher (optional)</Label>
+                  <Select
+                    value={newSchedule.teacherId || "unassigned"}
+                    onValueChange={(v) => setNewSchedule({ ...newSchedule, teacherId: v })}
+                  >
+                    <SelectTrigger><SelectValue placeholder="Not assigned yet" /></SelectTrigger>
                     <SelectContent className="bg-card">
-                      {staffMembers.filter(s => s.status === "active").length === 0 ? (
-                        <SelectItem value="no-teachers" disabled>
-                          No active teachers
-                        </SelectItem>
-                      ) : (
-                        staffMembers.filter(s => s.status === "active").map(s => {
-                          const subjectLabel = (s.subjects || []).filter(Boolean).join(", ");
-                          return (
-                            <SelectItem key={s.id} value={s.id}>
-                              {subjectLabel ? `${s.name} — ${subjectLabel}` : s.name}
-                            </SelectItem>
-                          );
-                        })
-                      )}
+                      <SelectItem value="unassigned">Not assigned yet</SelectItem>
+                      {staffMembers.filter((s) => s.status === "active").map((s) => {
+                        const subjectLabel = (s.subjects || []).filter(Boolean).join(", ");
+                        return (
+                          <SelectItem key={s.id} value={s.id}>
+                            {subjectLabel ? `${s.name} — ${subjectLabel}` : s.name}
+                          </SelectItem>
+                        );
+                      })}
                     </SelectContent>
                   </Select>
                 </div>
@@ -2330,7 +2343,18 @@ const AdminSchedule = () => {
                 <Label>Class</Label>
                 <Select
                   value={newSchedule.classId || undefined}
-                  onValueChange={(v) => setNewSchedule({ ...newSchedule, classId: v })}
+                  onValueChange={(v) => {
+                    const cls = classDetails.find((c) => c.id === v);
+                    const classRoomRaw = (cls?.room || "").trim();
+                    const roomMatch =
+                      roomOptions.find((r) => r.id === classRoomRaw) ||
+                      roomOptions.find((r) => r.name === classRoomRaw);
+                    setNewSchedule({
+                      ...newSchedule,
+                      classId: v,
+                      room: roomMatch?.id || classRoomRaw || newSchedule.room,
+                    });
+                  }}
                 >
                   <SelectTrigger><SelectValue placeholder="Select class" /></SelectTrigger>
                   <SelectContent className="bg-card">

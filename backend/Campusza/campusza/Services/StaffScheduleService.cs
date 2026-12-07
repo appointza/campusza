@@ -103,12 +103,18 @@ namespace Campusza.Services.Campusza
             if (string.IsNullOrWhiteSpace(schedule.organizationid))
                 throw new AppException(AppException.ErrorCodes.BadRequest, "Organization ID is required.");
             schedule.academicyear = AcademicYearScope.Require(schedule.academicyear);
-            if (string.IsNullOrWhiteSpace(schedule.staffid) || string.IsNullOrWhiteSpace(schedule.classid))
-                throw new AppException(AppException.ErrorCodes.BadRequest, "Staff and class are required.");
+            if (string.IsNullOrWhiteSpace(schedule.classid))
+                throw new AppException(AppException.ErrorCodes.BadRequest, "Class is required. Pick a class, then save.");
 
             schedule.id = string.IsNullOrWhiteSpace(schedule.id) ? Guid.NewGuid().ToString() : schedule.id;
             schedule.isactive = true;
             schedule.isreplacement = schedule.isreplacement;
+            if (string.IsNullOrWhiteSpace(schedule.staffid))
+            {
+                schedule.staffid = "";
+                if (string.IsNullOrWhiteSpace(schedule.staffname))
+                    schedule.staffname = "Not assigned yet";
+            }
 
             await ApplyValidatedScheduleRoomTransaction(db, schedule);
 
@@ -127,8 +133,10 @@ namespace Campusza.Services.Campusza
 
             DbCommand command = db.GetCommand(query);
             db.AddParameter(command, "id", DbTypes.Types.String).Value = schedule.id;
-            db.AddParameter(command, "staff_id", DbTypes.Types.String).Value = schedule.staffid ?? "";
-            db.AddParameter(command, "staff_name", DbTypes.Types.String).Value = schedule.staffname ?? "";
+            db.AddParameter(command, "staff_id", DbTypes.Types.String).Value =
+                string.IsNullOrWhiteSpace(schedule.staffid) ? DBNull.Value : schedule.staffid;
+            db.AddParameter(command, "staff_name", DbTypes.Types.String).Value =
+                string.IsNullOrWhiteSpace(schedule.staffname) ? "Not assigned yet" : schedule.staffname;
             db.AddParameter(command, "day", DbTypes.Types.String).Value = schedule.day ?? "";
             db.AddParameter(command, "start_time", DbTypes.Types.Time).Value = schedule.starttime;
             db.AddParameter(command, "end_time", DbTypes.Types.Time).Value = schedule.endtime;
@@ -193,10 +201,19 @@ namespace Campusza.Services.Campusza
                 WHERE id = @id AND is_active = true
             ";
 
+            if (string.IsNullOrWhiteSpace(schedule.staffid))
+            {
+                schedule.staffid = "";
+                if (string.IsNullOrWhiteSpace(schedule.staffname))
+                    schedule.staffname = "Not assigned yet";
+            }
+
             DbCommand command = db.GetCommand(query);
             db.AddParameter(command, "id", DbTypes.Types.String).Value = schedule.id ?? "";
-            db.AddParameter(command, "staff_id", DbTypes.Types.String).Value = schedule.staffid ?? "";
-            db.AddParameter(command, "staff_name", DbTypes.Types.String).Value = schedule.staffname ?? "";
+            db.AddParameter(command, "staff_id", DbTypes.Types.String).Value =
+                string.IsNullOrWhiteSpace(schedule.staffid) ? DBNull.Value : schedule.staffid;
+            db.AddParameter(command, "staff_name", DbTypes.Types.String).Value =
+                string.IsNullOrWhiteSpace(schedule.staffname) ? "Not assigned yet" : schedule.staffname;
             db.AddParameter(command, "day", DbTypes.Types.String).Value = schedule.day ?? "";
             db.AddParameter(command, "start_time", DbTypes.Types.Time).Value = schedule.starttime;
             db.AddParameter(command, "end_time", DbTypes.Types.Time).Value = schedule.endtime;

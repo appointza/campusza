@@ -172,10 +172,8 @@ namespace Campusza.Services.Campusza
             return result;
         }
 
-        public async Task<string> InviteToApp(Staff req)
+        public async Task<StaffInviteRes> InviteToApp(Staff req)
         {
-            if (!authenticationService.CanSendEmail())
-                throw new AppException(AppException.ErrorCodes.BadRequest, "Email is turned off. Nothing was sent.");
             using IDb db = await dbprovider.GetDb();
             await db.Connect();
             var matches = await SelectTransaction(db, new StaffSelectReq
@@ -201,12 +199,10 @@ namespace Campusza.Services.Campusza
                 var displayName = string.IsNullOrWhiteSpace(staff.fullname)
                     ? $"{staff.firstname} {staff.lastname}".Trim()
                     : staff.fullname;
-                var sent = await authenticationService.IssueInitialSetupForUserAsync(
+                var invite = await authenticationService.IssueInitialSetupLinkAsync(
                     db, userId, staff.email, staff.organizationid ?? "", displayName);
-                if (!sent)
-                    throw new AppException(AppException.ErrorCodes.BadRequest, "The invite email could not be sent.");
                 await db.CommitTransaction();
-                return "invited";
+                return invite;
             }
             catch
             {
@@ -312,7 +308,8 @@ namespace Campusza.Services.Campusza
             db.AddParameter(command, "phone", DbTypes.Types.String).Value = staff.phone ?? "";
             db.AddParameter(command, "date_of_birth", DbTypes.Types.DateTime).Value =
                 staff.dateofbirth == DateTime.MinValue ? DBNull.Value : staff.dateofbirth;
-            db.AddParameter(command, "gender", DbTypes.Types.String).Value = staff.gender ?? "";
+            db.AddParameter(command, "gender", DbTypes.Types.String).Value =
+                string.IsNullOrWhiteSpace(staff.gender) ? "other" : staff.gender.Trim();
 
             db.AddParameter(command, "address_street", DbTypes.Types.String).Value = staff.addressstreet ?? "";
             db.AddParameter(command, "address_city", DbTypes.Types.String).Value = staff.addresscity ?? "";
@@ -428,7 +425,8 @@ namespace Campusza.Services.Campusza
             db.AddParameter(command, "phone", DbTypes.Types.String).Value = staff.phone ?? "";
             db.AddParameter(command, "date_of_birth", DbTypes.Types.DateTime).Value =
                 staff.dateofbirth == DateTime.MinValue ? DBNull.Value : staff.dateofbirth;
-            db.AddParameter(command, "gender", DbTypes.Types.String).Value = staff.gender ?? "";
+            db.AddParameter(command, "gender", DbTypes.Types.String).Value =
+                string.IsNullOrWhiteSpace(staff.gender) ? "other" : staff.gender.Trim();
             
             db.AddParameter(command, "address_street", DbTypes.Types.String).Value = staff.addressstreet ?? "";
             db.AddParameter(command, "address_city", DbTypes.Types.String).Value = staff.addresscity ?? "";

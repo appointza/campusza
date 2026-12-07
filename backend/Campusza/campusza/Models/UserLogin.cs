@@ -9,10 +9,22 @@ namespace Campusza.Models.Campusza
     public class UserMobileLoginReq
     {
         public string mobile { get; set; } = "";
-        /// <summary>Student date of birth (password), e.g. yyyy-MM-dd or dd-MM-yyyy.</summary>
+        /// <summary>Student date of birth or 4-6 digit PIN.</summary>
         public string password { get; set; } = "";
         public string organizationid { get; set; } = "";
         public string academicyear { get; set; } = "";
+    }
+
+    public class UserMobileCheckReq
+    {
+        public string mobile { get; set; } = "";
+        public string organizationid { get; set; } = "";
+    }
+
+    /// <summary>dob_required = first-time login still using date of birth; pin_required = PIN/password already set; none = not found.</summary>
+    public class UserMobileCheckRes
+    {
+        public string status { get; set; } = "none";
     }
 
     public class UserLoginRes
@@ -28,6 +40,7 @@ namespace Campusza.Models.Campusza
         /// <summary>students.id when logged in as student.</summary>
         public string studentId { get; set; } = "";
         public string mobile { get; set; } = "";
+        public string phone { get; set; } = "";
         public string displayname { get; set; } = "";
         public string classname { get; set; } = "";
         public string rollnumber { get; set; } = "";
@@ -65,5 +78,8 @@ namespace Campusza.Models.Campusza
         public string newEmail { get; set; } = "";
         /// <summary>If empty, password is unchanged.</summary>
         public string newPassword { get; set; } = "";
+        public string? fullName { get; set; } = "";
+        public string? phone { get; set; } = "";
+        public string? photoUrl { get; set; } = "";
     }
 }

@@ -36,6 +36,7 @@ function stampAcademicYear(item: Record<string, unknown>, url: string): Record<s
 }
 
 const apiClient: AxiosInstance = axios.create({
+  timeout: 20000,
   headers: {
     'Content-Type': 'application/json',
   },

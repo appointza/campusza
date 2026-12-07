@@ -8,7 +8,9 @@ import {
 
 export function useParentStudent() {
   const [children, setChildren] = useState<ParentChildSummary[]>([]);
-  const [studentId, setStudentId] = useState(getActiveParentStudentId());
+  // Wait until getLinkedChildren verifies a student belongs to the signed-in account
+  // so stale localStorage from a prior login never triggers unauthorized requests.
+  const [studentId, setStudentId] = useState("");
   const [loading, setLoading] = useState(true);
 
   const refresh = useCallback(async () => {
@@ -26,6 +28,7 @@ export function useParentStudent() {
         setActiveParentStudentId(pick);
         setStudentId(pick);
       } else {
+        setActiveParentStudentId("");
         setStudentId("");
       }
     } catch {

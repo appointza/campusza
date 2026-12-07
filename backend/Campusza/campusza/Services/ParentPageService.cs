@@ -3,7 +3,6 @@ using Campusza.Models.Campusza;
 using Campusza.Utils;
 using System.Globalization;
 using System.Linq;
-using System.Text.Json;
 
 namespace Campusza.Services.Campusza
 {
@@ -128,12 +127,13 @@ namespace Campusza.Services.Campusza
                 });
             }
 
-            var ok = DashboardAttendanceRiskRules.TryComputeRate(present, absent, late, out var rate, out var insufficient);
+            var displayRate = DashboardAttendanceRiskRules.ComputeRecordedRate(present, absent, late);
+            _ = DashboardAttendanceRiskRules.TryComputeRate(present, absent, late, out _, out var insufficient);
             return new ParentAttendancePageRes
             {
                 studentid = studentId,
                 studentname = await LoadStudentNameAsync(db, parent.organizationId, studentId),
-                attendancepercent30d = rate.HasValue ? $"{rate.Value.ToString("0.#", CultureInfo.InvariantCulture)}%" : "—",
+                attendancepercent30d = displayRate.HasValue ? $"{displayRate.Value.ToString("0.#", CultureInfo.InvariantCulture)}%" : "—",
                 insufficientdata = insufficient,
                 days = days,
             };
@@ -145,12 +145,7 @@ namespace Campusza.Services.Campusza
             await db.Connect();
             var parent = await parentAccessGuard.RequireParentApiAsync(db, req.email, req.organizationid);
             var studentId = await parentAccessGuard.RequireLinkedStudentAsync(db, parent, req.studentid);
-            return await homeworkService.GetStudentHomeworkPage(new StudentHomeworkPageReq
-            {
-                organizationid = parent.organizationId,
-                studentid = studentId,
-                date = req.date,
-            });
+            return await homeworkService.GetStudentHomeworkForAuthorizedOrgAsync(parent.organizationId, studentId, req.date);
         }
 
         public async Task<StudentTimetablePageRes> GetParentTimetablePageAsync(ParentPageReq req)
@@ -159,12 +154,7 @@ namespace Campusza.Services.Campusza
             await db.Connect();
             var parent = await parentAccessGuard.RequireParentApiAsync(db, req.email, req.organizationid);
             var studentId = await parentAccessGuard.RequireLinkedStudentAsync(db, parent, req.studentid);
-            return await pageService.GetStudentTimetablePage(new StudentTimetablePageReq
-            {
-                organizationid = parent.organizationId,
-                studentid = studentId,
-                date = req.date,
-            });
+            return await pageService.GetStudentTimetableForAuthorizedOrgAsync(parent.organizationId, studentId, req.date);
         }
 
         public async Task<StudentExamTimetablePageRes> GetParentExamTimetablePageAsync(ParentPageReq req)
@@ -173,11 +163,7 @@ namespace Campusza.Services.Campusza
             await db.Connect();
             var parent = await parentAccessGuard.RequireParentApiAsync(db, req.email, req.organizationid);
             var studentId = await parentAccessGuard.RequireLinkedStudentAsync(db, parent, req.studentid);
-            return await pageService.GetStudentExamTimetablePage(new StudentExamTimetablePageReq
-            {
-                organizationid = parent.organizationId,
-                studentid = studentId,
-            });
+            return await pageService.GetStudentExamTimetableForAuthorizedOrgAsync(parent.organizationId, studentId);
         }
 
         public async Task<ExamStudentResultsRes> GetParentStudentResultsAsync(ParentPageReq req)
@@ -235,10 +221,12 @@ namespace Campusza.Services.Campusza
             using IDb db = await dbprovider.GetDb();
             await db.Connect();
             var parent = await parentAccessGuard.RequireParentApiAsync(db, req.email, req.organizationid);
+            var studentId = await parentAccessGuard.RequireLinkedStudentAsync(db, parent, req.studentid);
             return await schoolNoticeService.GetNotificationsPage(new SchoolNotificationsPageReq
             {
                 organizationid = parent.organizationId,
-                audience = "student",
+                audience = "parent",
+                studentid = studentId,
             });
         }
 
@@ -249,81 +237,8 @@ namespace Campusza.Services.Campusza
             var parent = await parentAccessGuard.RequireParentApiAsync(db, req.email, req.organizationid);
             var studentId = await parentAccessGuard.RequireLinkedStudentAsync(db, parent, req.studentid);
             var enrollment = await LoadEnrollmentAsync(studentId, parent.organizationId);
-
-            var res = new ParentFeePageRes { studentid = studentId, notes = "Read-only summary. Payment is not available in the app." };
-
-            const string profileSql = @"
-                SELECT extended_profile FROM students
-                WHERE id = @id AND organization_id = @organization_id LIMIT 1";
-            var profileCmd = db.GetCommand(profileSql);
-            db.AddParameter(profileCmd, "id", DbTypes.Types.String).Value = studentId;
-            db.AddParameter(profileCmd, "organization_id", DbTypes.Types.String).Value = parent.organizationId;
-            using (var reader = await db.Execute(profileCmd))
-            {
-                if (await reader.ReadAsync())
-                {
-                    var json = reader["extended_profile"]?.ToString() ?? "{}";
-                    TryMapExtendedFee(json, res);
-                }
-            }
-
-            if (!string.IsNullOrWhiteSpace(enrollment?.classid))
-            {
-                var feeConfigs = await classConfigurationService.SelectFeeConfig(new ClassConfigurationSelectReq
-                {
-                    organizationid = parent.organizationId,
-                    classid = enrollment.classid,
-                });
-                var cfg = feeConfigs.FirstOrDefault(c => c.isactive);
-                if (cfg != null)
-                {
-                    res.classfeetotal = cfg.totalamount.ToString(CultureInfo.InvariantCulture);
-                    res.classfeecurrency = cfg.currency ?? "";
-                }
-            }
-
-            var ledger = await studentFeeService.Select(new StudentFeeSelectReq
-            {
-                organizationid = parent.organizationId,
-                email = req.email,
-                studentid = studentId,
-            });
-
-            decimal pendingSum = 0;
-            foreach (var row in ledger)
-            {
-                var pending = Math.Max(0, row.totalamount - row.paidamount);
-                pendingSum += pending;
-                res.lines.Add(new ParentStudentFeeLine
-                {
-                    id = row.id,
-                    title = row.title,
-                    status = row.status,
-                    currency = row.currency,
-                    totalamount = row.totalamount.ToString(CultureInfo.InvariantCulture),
-                    paidamount = row.paidamount.ToString(CultureInfo.InvariantCulture),
-                    pendingamount = pending.ToString(CultureInfo.InvariantCulture),
-                    duedate = row.duedate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "",
-                    academicyear = row.academicyear,
-                    termname = row.termname,
-                });
-            }
-
-            if (ledger.Count > 0)
-            {
-                res.pendingtotal = pendingSum.ToString(CultureInfo.InvariantCulture);
-                res.pendingcurrency = ledger[0].currency ?? "INR";
-                var worst = ledger.OrderByDescending(f => f.status == "overdue")
-                    .ThenByDescending(f => f.status == "unpaid")
-                    .First();
-                res.feestatuslabel = worst.status;
-            }
-            else if (string.IsNullOrWhiteSpace(res.feestatuslabel) || res.feestatuslabel == "—")
-            {
-                res.feestatuslabel = InferFeeStatusFromProfile(res);
-            }
-
-            return res;
+            return await StudentFeeSummaryHelper.BuildFeePageAsync(
+                db, parent.organizationId, studentId, enrollment, classConfigurationService, studentFeeService);
         }
 
         private async Task<string?> ResolveSelectedStudentAsync(
@@ -372,10 +287,12 @@ namespace Campusza.Services.Campusza
                     todayStatus = status;
             }
 
-            if (DashboardAttendanceRiskRules.TryComputeRate(present, absent, late, out var rate, out var insufficient))
+            var displayRate = DashboardAttendanceRiskRules.ComputeRecordedRate(present, absent, late);
+            _ = DashboardAttendanceRiskRules.TryComputeRate(present, absent, late, out _, out var insufficient);
+            if (displayRate.HasValue)
             {
-                res.attendancepercent30d = $"{rate!.Value.ToString("0.#", CultureInfo.InvariantCulture)}%";
-                res.attendanceinsufficientdata = false;
+                res.attendancepercent30d = $"{displayRate.Value.ToString("0.#", CultureInfo.InvariantCulture)}%";
+                res.attendanceinsufficientdata = insufficient;
             }
             else
             {
@@ -433,11 +350,7 @@ namespace Campusza.Services.Campusza
             if (enrollment == null || string.IsNullOrWhiteSpace(enrollment.classid))
                 return items;
 
-            var examPage = await pageService.GetStudentExamTimetablePage(new StudentExamTimetablePageReq
-            {
-                organizationid = parent.organizationId,
-                studentid = studentId,
-            });
+            var examPage = await pageService.GetStudentExamTimetableForAuthorizedOrgAsync(parent.organizationId, studentId);
             foreach (var session in examPage.exams.Take(3))
             {
                 items.Add(new ParentUpcomingItem
@@ -449,12 +362,10 @@ namespace Campusza.Services.Campusza
                 });
             }
 
-            var hw = await homeworkService.GetStudentHomeworkPage(new StudentHomeworkPageReq
-            {
-                organizationid = parent.organizationId,
-                studentid = studentId,
-                date = DashboardInsightService.FormatLocalDate(localToday),
-            });
+            var hw = await homeworkService.GetStudentHomeworkForAuthorizedOrgAsync(
+                parent.organizationId,
+                studentId,
+                DashboardInsightService.FormatLocalDate(localToday));
             foreach (var group in hw.subjects.Take(2))
             {
                 foreach (var h in group.homework.Take(1))
@@ -474,48 +385,26 @@ namespace Campusza.Services.Campusza
 
         private async Task<string> BuildFeeStatusLabelAsync(IDb db, string orgId, string studentId, string? classId)
         {
-            var page = new ParentFeePageRes();
-            const string profileSql = @"
-                SELECT extended_profile FROM students WHERE id = @id AND organization_id = @organization_id LIMIT 1";
-            var cmd = db.GetCommand(profileSql);
-            db.AddParameter(cmd, "id", DbTypes.Types.String).Value = studentId;
-            db.AddParameter(cmd, "organization_id", DbTypes.Types.String).Value = orgId;
-            using (var reader = await db.Execute(cmd))
+            var feePage = await StudentFeeSummaryHelper.BuildFeePageAsync(
+                db,
+                orgId,
+                studentId,
+                string.IsNullOrWhiteSpace(classId) ? null : new StudentEnrollmentWithProfile { classid = classId },
+                classConfigurationService,
+                studentFeeService);
+
+            if (decimal.TryParse(feePage.pendingtotal, NumberStyles.Number, CultureInfo.InvariantCulture, out var pending))
             {
-                if (await reader.ReadAsync())
-                    TryMapExtendedFee(reader["extended_profile"]?.ToString() ?? "{}", page);
+                if (pending > 0)
+                {
+                    var currency = string.IsNullOrWhiteSpace(feePage.pendingcurrency) ? "INR" : feePage.pendingcurrency.Trim();
+                    return $"{currency} {pending.ToString("0.##", CultureInfo.InvariantCulture)} due";
+                }
+                if (feePage.lines.Count > 0)
+                    return "Paid";
             }
 
-            return InferFeeStatusFromProfile(page);
-        }
-
-        private static void TryMapExtendedFee(string json, ParentFeePageRes res)
-        {
-            try
-            {
-                using var doc = JsonDocument.Parse(string.IsNullOrWhiteSpace(json) ? "{}" : json);
-                if (!doc.RootElement.TryGetProperty("fee", out var fee))
-                    return;
-                res.feeplan = fee.TryGetProperty("plan", out var plan) ? plan.GetString() ?? "" : "";
-                res.feecategory = fee.TryGetProperty("category", out var cat) ? cat.GetString() ?? "" : "";
-                if (fee.TryGetProperty("scholarship", out var sch) && sch.ValueKind == JsonValueKind.True)
-                    res.scholarshiplabel = "Scholarship";
-            }
-            catch
-            {
-                /* ignore malformed JSON */
-            }
-        }
-
-        private static string InferFeeStatusFromProfile(ParentFeePageRes res)
-        {
-            if (!string.IsNullOrWhiteSpace(res.scholarshiplabel))
-                return "Scholarship";
-            if (!string.IsNullOrWhiteSpace(res.feeplan))
-                return res.feeplan;
-            if (!string.IsNullOrWhiteSpace(res.feecategory))
-                return res.feecategory;
-            return "—";
+            return string.IsNullOrWhiteSpace(feePage.feestatuslabel) ? "—" : feePage.feestatuslabel;
         }
 
         private static string FormatAttendanceLabel(string? status)

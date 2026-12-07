@@ -11,7 +11,10 @@ let inflightOrgId = "";
 let inflightPromise: Promise<boolean | null> | null = null;
 
 function fetchOrgIsCollege(): Promise<boolean | null> {
-  const orgId = staffService.getOrganizationId();
+  const orgId = staffService.getOrganizationId().trim();
+  if (!orgId) {
+    return Promise.resolve(null);
+  }
   if (inflightPromise && inflightOrgId === orgId) {
     return inflightPromise;
   }

@@ -81,6 +81,8 @@ class SchoolNoticeService {
       title: String(data.title ?? ""),
       body: String(data.body ?? ""),
       audience: (data.audience ?? "all") as SchoolNoticeAudience,
+      classId: String(data.classid ?? data.class_id ?? ""),
+      className: String(data.classname ?? data.class_name ?? ""),
       publishFrom: String(data.publishfrom ?? data.publish_from ?? "").slice(0, 10),
       publishTo: String(data.publishto ?? data.publish_to ?? "").slice(0, 10),
       createdAt: String(data.createdat ?? data.created_at ?? ""),
@@ -92,12 +94,17 @@ class SchoolNoticeService {
     const weekly = (data.weeklyrules ?? data.weekly_rules ?? []) as Record<string, unknown>[];
     const overrides = (data.dayoverrides ?? data.day_overrides ?? []) as Record<string, unknown>[];
     const notices = (data.notices ?? []) as Record<string, unknown>[];
+    const assigned = (data.assignedclasses ?? data.assigned_classes ?? []) as Record<string, unknown>[];
     return {
       term: termRaw && Object.keys(termRaw).length ? this.mapTerm(termRaw) : null,
       weeklyRules: weekly.map((r) => this.mapWeeklyRule(r)),
       dayOverrides: overrides.map((o) => this.mapDayOverride(o)),
       notices: notices.map((n) => this.mapNotice(n)),
       canManage: Boolean(data.canmanage ?? data.can_manage ?? false),
+      assignedClasses: assigned.map((c) => ({
+        id: String(c.id ?? ""),
+        name: String(c.name ?? ""),
+      })),
     };
   }
 
@@ -119,6 +126,7 @@ class SchoolNoticeService {
     title: string;
     body: string;
     audience: SchoolNoticeAudience;
+    classId?: string;
     publishFrom?: string;
     publishTo?: string;
   }): Promise<SchoolNotice> {
@@ -129,6 +137,7 @@ class SchoolNoticeService {
         title: payload.title,
         body: payload.body,
         audience: payload.audience,
+        classid: payload.classId ?? "",
         publishfrom: payload.publishFrom ?? "",
         publishto: payload.publishTo ?? "",
       },

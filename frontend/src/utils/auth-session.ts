@@ -1,5 +1,6 @@
 import type { UserRole } from "@/config/navigation";
 import { userService } from "@/services/user.service";
+import { clearStoredInstitutionType } from "@/utils/org-terminology";
 
 export type AuthSession = {
   userId?: string;
@@ -12,6 +13,7 @@ export type AuthSession = {
 };
 
 const STORAGE_KEY = "campusza_user";
+const PARENT_STUDENT_STORAGE_KEY = "campusza_parent_active_student_id";
 
 function pickString(obj: Record<string, unknown>, keys: string[]): string {
   for (const key of keys) {
@@ -106,6 +108,7 @@ export function clearMustChooseSecret(): void {
 export function persistAuthSession(loginPayload: Record<string, unknown>): AuthSession | null {
   const session = normalizeAuthUser(loginPayload);
   if (!session) return null;
+  localStorage.removeItem(PARENT_STUDENT_STORAGE_KEY);
   const isFactory = parseIsFactoryRaw(loginPayload) || Boolean(session.isFactory);
   const stored = {
     ...loginPayload,
@@ -242,4 +245,6 @@ export function sessionMatchesRoles(role: string, allowed: UserRole[]): boolean 
 
 export function clearAuthSession(): void {
   localStorage.removeItem(STORAGE_KEY);
+  localStorage.removeItem(PARENT_STUDENT_STORAGE_KEY);
+  clearStoredInstitutionType();
 }

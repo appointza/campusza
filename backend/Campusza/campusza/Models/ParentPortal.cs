@@ -85,6 +85,21 @@ namespace Campusza.Models.Campusza
         public string termname { get; set; } = "";
     }
 
+    public class ParentStudentFeeReceiptRow
+    {
+        public string receiptid { get; set; } = "";
+        public string receiptnumber { get; set; } = "";
+        public string studentname { get; set; } = "";
+        public string classname { get; set; } = "";
+        public string feeheads { get; set; } = "";
+        public string paymentmode { get; set; } = "";
+        public string paymentreference { get; set; } = "";
+        public string paidon { get; set; } = "";
+        public decimal amount { get; set; }
+        public string status { get; set; } = "issued";
+        public string cashier { get; set; } = "";
+    }
+
     public class ParentFeePageRes
     {
         public string studentid { get; set; } = "";
@@ -97,6 +112,7 @@ namespace Campusza.Models.Campusza
         public string pendingtotal { get; set; } = "";
         public string pendingcurrency { get; set; } = "";
         public List<ParentStudentFeeLine> lines { get; set; } = new();
+        public List<ParentStudentFeeReceiptRow> receipts { get; set; } = new();
         public string notes { get; set; } = "";
     }
 

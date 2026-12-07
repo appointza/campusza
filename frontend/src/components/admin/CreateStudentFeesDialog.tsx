@@ -20,8 +20,10 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { collegeService, isCollegeInstitution } from "@/services/college.service";
 import { studentFeeService } from "@/services/student-fee.service";
+import { feeBillingService } from "@/services/fee-billing.service";
 import { studentService } from "@/services/student.service";
 import { classConfigurationService } from "@/services/class-configuration.service";
+import { describeApiError } from "@/utils/api-error";
 import {
   ReferenceValueCategory,
   resolveReferenceValueName,
@@ -36,6 +38,16 @@ import type { Class } from "@/models/class.model";
 import type { Student } from "@/models/student.model";
 
 const OPTIONAL = "__none__";
+
+const FEE_HEADS = [
+  { id: "tuition", label: "Tuition" },
+  { id: "transport", label: "Transport" },
+  { id: "admission", label: "Admission" },
+  { id: "exam", label: "Exam" },
+  { id: "other", label: "Other" },
+] as const;
+
+type FeeScheduleFrequency = "one_time" | "monthly" | "quarterly" | "term" | "yearly";
 
 type CreateStudentFeesDialogProps = {
   open: boolean;
@@ -94,8 +106,11 @@ export function CreateStudentFeesDialog({
   const [formYearId, setFormYearId] = useState("");
   const [formTermId, setFormTermId] = useState(OPTIONAL);
   const [formClassId, setFormClassId] = useState(OPTIONAL);
-  const [formStudentId, setFormStudentId] = useState(OPTIONAL);
+  const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>([]);
   const [classStudents, setClassStudents] = useState<Student[]>([]);
+  const [feeHead, setFeeHead] = useState("tuition");
+  const [frequency, setFrequency] = useState<FeeScheduleFrequency>("one_time");
+  const [lateFee, setLateFee] = useState("");
   const [draft, setDraft] = useState({
     title: "",
     totalAmount: "",
@@ -134,8 +149,11 @@ export function CreateStudentFeesDialog({
     setFormYearId(year);
     setFormTermId(initialTermId && initialTermId !== "all" ? initialTermId : OPTIONAL);
     setFormClassId(initialClassId && initialClassId !== "all" ? initialClassId : OPTIONAL);
-    setFormStudentId(OPTIONAL);
+    setSelectedStudentIds([]);
     setFeeTargetType("class");
+    setFeeHead("tuition");
+    setFrequency("one_time");
+    setLateFee("");
     setDraft({
       title: "",
       totalAmount: "",
@@ -182,7 +200,7 @@ export function CreateStudentFeesDialog({
   useEffect(() => {
     if (formClassId === OPTIONAL) {
       setClassStudents([]);
-      setFormStudentId(OPTIONAL);
+      setSelectedStudentIds([]);
       return;
     }
     let cancelled = false;
@@ -191,9 +209,8 @@ export function CreateStudentFeesDialog({
         const list = await studentService.getByClass(formClassId);
         if (!cancelled) {
           setClassStudents(list);
-          if (formStudentId !== OPTIONAL && !list.some((s) => s.id === formStudentId)) {
-            setFormStudentId(OPTIONAL);
-          }
+          const validIds = new Set(list.map((s) => s.id));
+          setSelectedStudentIds((prev) => prev.filter((id) => validIds.has(id)));
         }
       } catch {
         if (!cancelled) setClassStudents([]);
@@ -202,7 +219,7 @@ export function CreateStudentFeesDialog({
     return () => {
       cancelled = true;
     };
-  }, [formClassId, formStudentId]);
+  }, [formClassId]);
 
   const scopeSummary = useMemo(() => {
     if (!formYearId) return "Academic year is required.";
@@ -217,8 +234,13 @@ export function CreateStudentFeesDialog({
       parts.push(`${classesForForm.length} ${feeTerms.classOrClasses}`);
     }
     if (feeTargetType === "individual") {
-      const student = classStudents.find((s) => s.id === formStudentId);
-      parts.push(student ? (student.fullName || student.firstName) : "one student (select below)");
+      parts.push(
+        selectedStudentIds.length > 0
+          ? `${selectedStudentIds.length} student${selectedStudentIds.length === 1 ? "" : "s"} selected`
+          : "select students below"
+      );
+    } else if (frequency !== "one_time") {
+      parts.push(`${frequency} fee plan for ${feeTerms.classSingularLower}`);
     } else {
       parts.push("all enrolled students in scope");
     }
@@ -228,13 +250,14 @@ export function CreateStudentFeesDialog({
     yearName,
     formTermId,
     formClassId,
-    formStudentId,
+    selectedStudentIds.length,
     feeTargetType,
-    classStudents,
+    frequency,
     terms,
     allClasses,
     classesForForm.length,
     feeTerms.classOrClasses,
+    feeTerms.classSingularLower,
   ]);
 
   const termForClass = (cls: Class) => {
@@ -291,59 +314,117 @@ export function CreateStudentFeesDialog({
       return;
     }
     const total = Number(draft.totalAmount);
-    if (!draft.title.trim() || Number.isNaN(total) || total < 0) {
+    if (!draft.title.trim() || Number.isNaN(total) || total <= 0) {
       toast({ title: "Title and valid amount required", variant: "destructive" });
       return;
     }
     if (feeTargetType === "individual") {
       if (formClassId === OPTIONAL) {
-        toast({ title: `Select a ${feeTerms.classSingularLower} for the student`, variant: "destructive" });
+        toast({ title: `Select a ${feeTerms.classSingularLower} for the students`, variant: "destructive" });
         return;
       }
-      if (formStudentId === OPTIONAL) {
-        toast({ title: "Select a student", description: "Choose a student for this one-off fee.", variant: "destructive" });
-        return;
-      }
-    }
-    const targets = classesForForm;
-    if (formStudentId !== OPTIONAL) {
-      if (formClassId === OPTIONAL) {
-        toast({ title: "Select a class for the student", variant: "destructive" });
+      if (selectedStudentIds.length === 0) {
+        toast({
+          title: "Select at least one student",
+          description: "Choose one or more students for this one-off fee.",
+          variant: "destructive",
+        });
         return;
       }
       const cls = allClasses.find((c) => c.id === formClassId);
-      const student = classStudents.find((s) => s.id === formStudentId);
-      if (!cls || !student) return;
+      if (!cls) return;
       const { termId, termName } = termForClass(cls);
       setCreating(true);
       try {
-        await studentFeeService.save({
-          studentId: formStudentId,
-          studentName: student.fullName || student.firstName || "",
-          title: draft.title.trim(),
-          academicYear: yearName,
-          termId,
-          termName,
-          classId: cls.id,
-          className: cls.name,
-          currency: draft.currency || "INR",
-          totalAmount: total,
-          paidAmount: Number(draft.paidAmount) || 0,
-          dueDate: draft.dueDate || undefined,
-          notes: draft.notes,
-          source: "manual",
+        let count = 0;
+        for (const sid of selectedStudentIds) {
+          const student = classStudents.find((s) => s.id === sid);
+          if (!student) continue;
+          await studentFeeService.save({
+            studentId: sid,
+            studentName: student.fullName || `${student.firstName} ${student.lastName}`.trim() || "",
+            title: draft.title.trim(),
+            academicYear: yearName,
+            termId,
+            termName,
+            classId: cls.id,
+            className: cls.name,
+            currency: draft.currency || "INR",
+            totalAmount: total,
+            paidAmount: Number(draft.paidAmount) || 0,
+            dueDate: draft.dueDate || undefined,
+            notes: draft.notes,
+            source: "manual",
+          });
+          count += 1;
+        }
+        toast({
+          title: count === 1 ? "Fee record created" : `${count} fee records created`,
+          description: `Added "${draft.title.trim()}" for ${count} selected student${count === 1 ? "" : "s"}.`,
         });
-        toast({ title: "Fee record created" });
         onOpenChange(false);
         onCreated();
-      } catch {
-        toast({ title: "Could not create fee", variant: "destructive" });
+      } catch (error) {
+        toast({
+          title: "Could not create fee",
+          description: describeApiError(error, "Please try again."),
+          variant: "destructive",
+        });
       } finally {
         setCreating(false);
       }
       return;
     }
 
+    if (frequency !== "one_time") {
+      if (formClassId === OPTIONAL) {
+        toast({
+          title: `Select a ${feeTerms.classSingularLower}`,
+          description: `Recurring fee plans apply to a single ${feeTerms.classSingularLower}.`,
+          variant: "destructive",
+        });
+        return;
+      }
+      if (!draft.dueDate) {
+        toast({
+          title: "First due date is required",
+          description: "Pick when the first instalment is due.",
+          variant: "destructive",
+        });
+        return;
+      }
+      setCreating(true);
+      try {
+        const planId = await feeBillingService.savePlan({
+          academicyear: yearName,
+          classid: formClassId,
+          feehead: feeHead,
+          title: draft.title.trim(),
+          amount: total,
+          frequency,
+          latefee: Number(lateFee) || 0,
+          instalments: [{ duedate: draft.dueDate, amount: 0 }],
+        });
+        const assignedCount = await feeBillingService.assignPlan(planId);
+        toast({
+          title: "Fee plan assigned",
+          description: `${assignedCount} instalment row${assignedCount === 1 ? "" : "s"} created.`,
+        });
+        onOpenChange(false);
+        onCreated();
+      } catch (error) {
+        toast({
+          title: "Could not create fee plan",
+          description: describeApiError(error, "Please check the class students and try again."),
+          variant: "destructive",
+        });
+      } finally {
+        setCreating(false);
+      }
+      return;
+    }
+
+    const targets = classesForForm;
     if (targets.length === 0) {
       toast({ title: "No classes match this scope", variant: "destructive" });
       return;
@@ -375,11 +456,21 @@ export function CreateStudentFeesDialog({
       });
       onOpenChange(false);
       onCreated();
-    } catch {
-      toast({ title: "Could not create fees", variant: "destructive" });
+    } catch (error) {
+      toast({
+        title: "Could not create fees",
+        description: describeApiError(error, "Please try again."),
+        variant: "destructive",
+      });
     } finally {
       setCreating(false);
     }
+  };
+
+  const toggleStudent = (id: string) => {
+    setSelectedStudentIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
   };
 
   return (
@@ -389,8 +480,8 @@ export function CreateStudentFeesDialog({
           <DialogTitle className="font-display">Add fee</DialogTitle>
           <DialogDescription>
             {feeTargetType === "class"
-              ? `Generate fee ledger rows for an entire ${feeTerms.classSingularLower} or all ${feeTerms.classesLower} in the academic year.`
-              : "Create a one-off fee ledger row for an individual student."}
+              ? `Create fees or a scheduled fee plan for a whole ${feeTerms.classSingularLower} in one step.`
+              : "Create a one-off fee for one or more selected students."}
           </DialogDescription>
         </DialogHeader>
 
@@ -406,10 +497,10 @@ export function CreateStudentFeesDialog({
               )}
               onClick={() => {
                 setFeeTargetType("class");
-                setFormStudentId(OPTIONAL);
+                setSelectedStudentIds([]);
               }}
             >
-              For a whole {feeTerms.classSingularLower}
+              Whole {feeTerms.classSingularLower} (fee plan)
             </button>
             <button
               type="button"
@@ -421,12 +512,13 @@ export function CreateStudentFeesDialog({
               )}
               onClick={() => {
                 setFeeTargetType("individual");
+                setFrequency("one_time");
                 if (formClassId === OPTIONAL && classPickerOptions.length > 0) {
                   setFormClassId(classPickerOptions[0].id);
                 }
               }}
             >
-              One-off student fee
+              One-off for selected students
             </button>
           </div>
 
@@ -470,12 +562,19 @@ export function CreateStudentFeesDialog({
               </Select>
             </div>
             <div className="space-y-2">
-              <Label>{feeTerms.classNoun} {feeTargetType === "individual" ? <span className="text-destructive">*</span> : "(optional)"}</Label>
+              <Label>
+                {feeTerms.classNoun}{" "}
+                {feeTargetType === "individual" || frequency !== "one_time" ? (
+                  <span className="text-destructive">*</span>
+                ) : (
+                  "(optional)"
+                )}
+              </Label>
               <Select
                 value={formClassId}
                 onValueChange={(v) => {
                   setFormClassId(v);
-                  setFormStudentId(OPTIONAL);
+                  setSelectedStudentIds([]);
                 }}
                 disabled={!formYearId}
               >
@@ -483,7 +582,7 @@ export function CreateStudentFeesDialog({
                   <SelectValue placeholder={feeTerms.allClasses} />
                 </SelectTrigger>
                 <SelectContent>
-                  {feeTargetType === "class" ? (
+                  {feeTargetType === "class" && frequency === "one_time" ? (
                     <SelectItem value={OPTIONAL}>All {feeTerms.classesLower} in scope</SelectItem>
                   ) : null}
                   {classPickerOptions.map((c) => (
@@ -495,39 +594,115 @@ export function CreateStudentFeesDialog({
                 </SelectContent>
               </Select>
             </div>
-            {feeTargetType === "individual" ? (
+            {feeTargetType === "class" ? (
               <div className="space-y-2 sm:col-span-2">
-                <Label>Student <span className="text-destructive">*</span></Label>
+                <Label>Schedule / frequency</Label>
                 <Select
-                  value={formStudentId}
-                  onValueChange={setFormStudentId}
-                  disabled={formClassId === OPTIONAL || classStudents.length === 0}
+                  value={frequency}
+                  onValueChange={(val) => {
+                    const next = val as FeeScheduleFrequency;
+                    setFrequency(next);
+                    if (next !== "one_time" && formClassId === OPTIONAL && classPickerOptions.length > 0) {
+                      setFormClassId(classPickerOptions[0].id);
+                    }
+                  }}
                 >
                   <SelectTrigger className="h-9">
-                    <SelectValue
-                      placeholder={
-                        formClassId === OPTIONAL
-                          ? `Select a ${feeTerms.classSingularLower} first`
-                          : classStudents.length
-                            ? "Select student"
-                            : `No students in this ${feeTerms.classSingularLower}`
-                      }
-                    />
+                    <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {classStudents.map((s) => (
-                      <SelectItem key={s.id} value={s.id}>
-                        {s.fullName || `${s.firstName} ${s.lastName}`.trim()} ({s.studentId})
+                    <SelectItem value="one_time">One-time fee (single row per student)</SelectItem>
+                    <SelectItem value="monthly">Monthly fee plan (12 instalments)</SelectItem>
+                    <SelectItem value="quarterly">Every 3 months fee plan (4 instalments)</SelectItem>
+                    <SelectItem value="term">Once a term fee plan</SelectItem>
+                    <SelectItem value="yearly">Once a year fee plan</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            ) : null}
+            {feeTargetType === "individual" ? (
+              <div className="space-y-2 sm:col-span-2">
+                <div className="flex items-center justify-between">
+                  <Label>
+                    Students <span className="text-destructive">*</span>
+                  </Label>
+                  {classStudents.length > 0 ? (
+                    <div className="flex gap-2 text-xs">
+                      <button
+                        type="button"
+                        className="text-primary hover:underline"
+                        onClick={() => setSelectedStudentIds(classStudents.map((s) => s.id))}
+                      >
+                        Select all
+                      </button>
+                      {selectedStudentIds.length > 0 ? (
+                        <button
+                          type="button"
+                          className="text-muted-foreground hover:underline"
+                          onClick={() => setSelectedStudentIds([])}
+                        >
+                          Clear ({selectedStudentIds.length})
+                        </button>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </div>
+                {formClassId === OPTIONAL ? (
+                  <p className="text-xs text-muted-foreground rounded-md border px-3 py-2">
+                    Select a {feeTerms.classSingularLower} first to list students.
+                  </p>
+                ) : classStudents.length === 0 ? (
+                  <p className="text-xs text-muted-foreground rounded-md border px-3 py-2">
+                    No students in this {feeTerms.classSingularLower}.
+                  </p>
+                ) : (
+                  <div className="max-h-40 overflow-y-auto rounded-md border divide-y">
+                    {classStudents.map((s) => {
+                      const checked = selectedStudentIds.includes(s.id);
+                      const label = s.fullName || `${s.firstName} ${s.lastName}`.trim();
+                      return (
+                        <label
+                          key={s.id}
+                          className="flex items-center gap-2.5 px-3 py-2 text-sm cursor-pointer hover:bg-muted/40"
+                        >
+                          <input
+                            type="checkbox"
+                            className="h-4 w-4 rounded border-input accent-primary"
+                            checked={checked}
+                            onChange={() => toggleStudent(s.id)}
+                          />
+                          <span className="flex-1 truncate">{label}</span>
+                          {s.studentId ? (
+                            <span className="text-xs text-muted-foreground">{s.studentId}</span>
+                          ) : null}
+                        </label>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            ) : null}
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2 border-t pt-4">
+            {feeTargetType === "class" && frequency !== "one_time" ? (
+              <div className="space-y-2">
+                <Label>Fee head</Label>
+                <Select value={feeHead} onValueChange={setFeeHead}>
+                  <SelectTrigger className="h-9">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {FEE_HEADS.map((h) => (
+                      <SelectItem key={h.id} value={h.id}>
+                        {h.label}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </div>
             ) : null}
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-2 border-t pt-4">
-            <div className="space-y-2 sm:col-span-2">
+            <div className={cn("space-y-2", feeTargetType === "class" && frequency !== "one_time" ? "" : "sm:col-span-2")}>
               <Label>
                 Title <span className="text-destructive">*</span>
               </Label>
@@ -551,15 +726,30 @@ export function CreateStudentFeesDialog({
                 onChange={(e) => setDraft({ ...draft, totalAmount: e.target.value })}
               />
             </div>
-            <div className="space-y-2">
-              <Label>Currency</Label>
-              <Input
-                className="h-9"
-                value={draft.currency}
-                onChange={(e) => setDraft({ ...draft, currency: e.target.value })}
-              />
-            </div>
-            {formStudentId !== OPTIONAL ? (
+            {feeTargetType === "class" && frequency !== "one_time" ? (
+              <div className="space-y-2">
+                <Label>Late fee (optional)</Label>
+                <Input
+                  className="h-9"
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  value={lateFee}
+                  onChange={(e) => setLateFee(e.target.value)}
+                  placeholder="0"
+                />
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <Label>Currency</Label>
+                <Input
+                  className="h-9"
+                  value={draft.currency}
+                  onChange={(e) => setDraft({ ...draft, currency: e.target.value })}
+                />
+              </div>
+            )}
+            {feeTargetType === "individual" && selectedStudentIds.length === 1 ? (
               <div className="space-y-2">
                 <Label>Paid so far</Label>
                 <Input
@@ -573,7 +763,9 @@ export function CreateStudentFeesDialog({
               </div>
             ) : null}
             <div className="space-y-2">
-              <Label>Due date</Label>
+              <Label>
+                {feeTargetType === "class" && frequency !== "one_time" ? "First due date *" : "Due date"}
+              </Label>
               <Input
                 className="h-9"
                 type="date"
@@ -581,14 +773,20 @@ export function CreateStudentFeesDialog({
                 onChange={(e) => setDraft({ ...draft, dueDate: e.target.value })}
               />
             </div>
-            <div className="space-y-2 sm:col-span-2">
-              <Label>Notes</Label>
-              <Input
-                className="h-9"
-                value={draft.notes}
-                onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
-              />
-            </div>
+            {feeTargetType === "class" && frequency === "one_time" || feeTargetType === "individual" ? (
+              <div className="space-y-2 sm:col-span-2">
+                <Label>Notes</Label>
+                <Input
+                  className="h-9"
+                  value={draft.notes}
+                  onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
+                />
+              </div>
+            ) : (
+              <p className="text-xs text-muted-foreground sm:col-span-2">
+                Saves the fee plan and assigns it to the {feeTerms.classSingularLower}. Any student concessions saved below apply automatically.
+              </p>
+            )}
           </div>
         </div>
 
@@ -596,11 +794,13 @@ export function CreateStudentFeesDialog({
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={creating}>
             Cancel
           </Button>
-          <Button type="button" variant="secondary" onClick={() => void loadTemplate()} disabled={creating}>
-            {feeTerms.loadFromClassConfig}
-          </Button>
+          {frequency === "one_time" ? (
+            <Button type="button" variant="secondary" onClick={() => void loadTemplate()} disabled={creating}>
+              {feeTerms.loadFromClassConfig}
+            </Button>
+          ) : null}
           <Button type="button" onClick={() => void handleSubmit()} disabled={creating || !formYearId}>
-            {creating ? "Adding…" : "Add fee"}
+            {creating ? "Adding…" : feeTargetType === "class" && frequency !== "one_time" ? "Save & assign plan" : "Add fee"}
           </Button>
         </DialogFooter>
       </DialogContent>

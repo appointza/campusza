@@ -80,8 +80,11 @@ namespace Campusza.Services.Campusza
 
         public async Task<ExamSeries> Save(ExamSeriesSaveReq req)
         {
+            var series = req?.series ?? throw new AppException(AppException.ErrorCodes.BadRequest, "Exam series details are required.");
+            ValidateSeriesForSave(series);
+
             var orgId = await organizationIdResolver.RequireAsync(
-                req.organizationid ?? req.series.organizationid,
+                req.organizationid ?? series.organizationid,
                 req.email ?? "");
 
             using IDb db = await dbprovider.GetDb();
@@ -89,7 +92,7 @@ namespace Campusza.Services.Campusza
             await db.BeginTransaction();
             try
             {
-                var saved = await SaveTransaction(db, orgId, req.series);
+                var saved = await SaveTransaction(db, orgId, series);
                 await examAuditService.AppendAsync(db, orgId, "exam_series", saved.id, "Save", after: new { saved.status, saved.name });
                 await db.CommitTransaction();
                 return saved;
@@ -246,12 +249,17 @@ namespace Campusza.Services.Campusza
             }
         }
 
-        private static void ValidateSeriesForSave(ExamSeries series)
+        public static void ValidateSeriesForSave(ExamSeries series)
         {
             if (string.IsNullOrWhiteSpace(series.name))
                 throw new AppException(AppException.ErrorCodes.BadRequest, "Exam series name is required.");
             if (string.IsNullOrWhiteSpace(series.termid))
                 throw new AppException(AppException.ErrorCodes.BadRequest, "Term is required.");
+            if (string.IsNullOrWhiteSpace(series.examtyperefid)
+                || series.examtyperefid.Contains("From reference values", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new AppException(AppException.ErrorCodes.BadRequest, "Pick an assessment type.");
+            }
             if (series.enddate.Date < series.startdate.Date)
                 throw new AppException(AppException.ErrorCodes.BadRequest, "End date must be on or after start date.");
         }

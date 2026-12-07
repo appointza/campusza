@@ -109,7 +109,12 @@ namespace Campusza.Services.Campusza
         public async Task InsertTransaction(IDb db, StaffLeave leave)
         {
             leave.organizationid = ResolveOrgId(leave.organizationid, required: true);
-            leave.academicyear = AcademicYearScope.Require(leave.academicyear);
+            leave.academicyear = await ResolveAcademicYearAsync(db, leave.organizationid, leave.academicyear);
+
+            if (string.IsNullOrWhiteSpace(leave.leavetype))
+                throw new AppException(AppException.ErrorCodes.BadRequest, "Pick a leave type.");
+            if (string.IsNullOrWhiteSpace(leave.reason))
+                throw new AppException(AppException.ErrorCodes.BadRequest, "Enter a reason for your leave.");
 
             await EnforceLeaveWriteRulesAsync(db, leave, isCreate: true);
             if (string.IsNullOrWhiteSpace(leave.staffid))
@@ -121,7 +126,9 @@ namespace Campusza.Services.Campusza
 
             leave.id = string.IsNullOrWhiteSpace(leave.id) ? Guid.NewGuid().ToString() : leave.id;
             leave.status = string.IsNullOrWhiteSpace(leave.status) ? "pending" : leave.status;
-            leave.applieddate = leave.applieddate == default ? DateTime.UtcNow.Date : leave.applieddate;
+            leave.applieddate = !leave.applieddate.HasValue || leave.applieddate.Value == default
+                ? DateTime.UtcNow.Date
+                : leave.applieddate.Value.Date;
             leave.totaldays = leave.totaldays > 0
                 ? leave.totaldays
                 : Math.Max(1, (leave.enddate.Date - leave.startdate.Date).Days + 1);
@@ -149,7 +156,7 @@ namespace Campusza.Services.Campusza
             db.AddParameter(command, "end_date", DbTypes.Types.Date).Value = leave.enddate.Date;
             db.AddParameter(command, "reason", DbTypes.Types.String).Value = leave.reason ?? "";
             db.AddParameter(command, "status", DbTypes.Types.String).Value = leave.status ?? "pending";
-            db.AddParameter(command, "applied_date", DbTypes.Types.Date).Value = leave.applieddate.Date;
+            db.AddParameter(command, "applied_date", DbTypes.Types.Date).Value = (leave.applieddate ?? DateTime.UtcNow.Date).Date;
             db.AddParameter(command, "approved_by", DbTypes.Types.String).Value = leave.approvedby ?? "";
             db.AddParameter(command, "approved_date", DbTypes.Types.Date).Value = leave.approveddate == null ? DBNull.Value : leave.approveddate.Value.Date;
             db.AddParameter(command, "rejected_reason", DbTypes.Types.String).Value = leave.rejectedreason ?? "";
@@ -196,6 +203,9 @@ namespace Campusza.Services.Campusza
             if (string.Equals(leave.status, DashboardRules.StaffLeaveApprovedStatus, StringComparison.OrdinalIgnoreCase)
                 && leave.approveddate == null)
                 leave.approveddate = DateTime.UtcNow.Date;
+            var effectiveAppliedDate = !leave.applieddate.HasValue || leave.applieddate.Value == default
+                ? DateTime.UtcNow.Date
+                : leave.applieddate.Value.Date;
 
             string query = @"
                 UPDATE staff_leaves
@@ -225,7 +235,7 @@ namespace Campusza.Services.Campusza
             db.AddParameter(command, "end_date", DbTypes.Types.Date).Value = leave.enddate.Date;
             db.AddParameter(command, "reason", DbTypes.Types.String).Value = leave.reason ?? "";
             db.AddParameter(command, "status", DbTypes.Types.String).Value = leave.status ?? "";
-            db.AddParameter(command, "applied_date", DbTypes.Types.Date).Value = leave.applieddate.Date;
+            db.AddParameter(command, "applied_date", DbTypes.Types.Date).Value = effectiveAppliedDate;
             db.AddParameter(command, "approved_by", DbTypes.Types.String).Value = leave.approvedby ?? "";
             db.AddParameter(command, "approved_date", DbTypes.Types.Date).Value = leave.approveddate == null ? DBNull.Value : leave.approveddate.Value.Date;
             db.AddParameter(command, "rejected_reason", DbTypes.Types.String).Value = leave.rejectedreason ?? "";
@@ -341,7 +351,33 @@ namespace Campusza.Services.Campusza
             }
         }
 
-        private string ResolveOrgId(string fromReq, bool required)
+        private async Task<string> ResolveAcademicYearAsync(IDb db, string orgId, string? requested)
+        {
+            if (!string.IsNullOrWhiteSpace(requested))
+                return requested.Trim();
+
+            const string sql = @"
+                SELECT id::text
+                FROM reference_values
+                WHERE organization_id = @organization_id
+                  AND category = 'academic_year'
+                  AND is_active = true
+                ORDER BY display_order ASC, name DESC
+                LIMIT 1";
+            var cmd = db.GetCommand(sql);
+            db.AddParameter(cmd, "organization_id", DbTypes.Types.String).Value = orgId;
+            using var reader = await db.Execute(cmd);
+            if (await reader.ReadAsync() && reader[0] != DBNull.Value)
+            {
+                var found = reader[0]?.ToString()?.Trim() ?? "";
+                if (!string.IsNullOrWhiteSpace(found))
+                    return found;
+            }
+
+            return AcademicYearScope.Require(requested);
+        }
+
+        private string ResolveOrgId(string? fromReq, bool required)
         {
             if (!string.IsNullOrWhiteSpace(fromReq))
                 return fromReq.Trim();

@@ -22,8 +22,8 @@ namespace Campusza.Utils
             var keys = new HashSet<string>(parts.Select(p => p.Split('=')[0].Trim().ToLowerInvariant()));
             var extras = new List<string>();
             if (!keys.Contains("keepalive")) extras.Add("Keepalive=30");
-            if (!keys.Contains("timeout")) extras.Add("Timeout=30");
-            if (!keys.Contains("command timeout")) extras.Add("Command Timeout=60");
+            if (!keys.Contains("timeout")) extras.Add("Timeout=12");
+            if (!keys.Contains("command timeout")) extras.Add("Command Timeout=45");
             return extras.Count == 0 ? connectionString : connectionString.TrimEnd(';') + ";" + string.Join(";", extras);
         }
 
@@ -73,8 +73,8 @@ namespace Campusza.Utils
         }
         public async Task Connect()
         {
-            const int maxRetries = 3;
-            const int delayMs = 1000;
+            const int maxRetries = 2;
+            const int delayMs = 400;
             
             for (int attempt = 1; attempt <= maxRetries; attempt++)
             {

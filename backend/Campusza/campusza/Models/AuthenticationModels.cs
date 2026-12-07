@@ -27,6 +27,8 @@ namespace Campusza.Models.Campusza
     {
         public string status { get; set; } = "none";
         public string message { get; set; } = "";
+        public bool emailEnabled { get; set; } = true;
+        public string institutionType { get; set; } = "";
     }
 
     public class ResetPasswordReq

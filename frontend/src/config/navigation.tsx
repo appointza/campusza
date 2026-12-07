@@ -23,6 +23,7 @@ import {
   Building2,
   Wallet,
   Library,
+  BadgeCheck,
 } from "lucide-react";
 import { isNavItemActive } from "@/config/nav-active";
 
@@ -192,6 +193,12 @@ export const adminSidebarNav: AdminSidebarNav = {
           label: "Marks",
           href: "/admin/exam-marks",
           icon: navIcon(NotebookPen),
+          roles: ["admin", "admin_staff"],
+        },
+        {
+          label: "Approvals",
+          href: "/admin/approvals",
+          icon: navIcon(BadgeCheck),
           roles: ["admin", "admin_staff"],
         },
       ],
@@ -385,6 +392,12 @@ export const studentNavItems: NavItem[] = [
     label: "Results",
     href: "/student/exam-results",
     icon: navIcon(TrendingUp),
+    roles: ["student"],
+  },
+  {
+    label: "Fees",
+    href: "/student/fees",
+    icon: navIcon(Wallet),
     roles: ["student"],
   },
   {

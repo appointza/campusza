@@ -253,7 +253,7 @@ const AdminClasses = () => {
     academicYear: "",
     termId: "",
     room: "",
-    capacity: 30,
+    capacity: undefined,
   });
 
   const reloadStaffOptions = useCallback(async () => {
@@ -588,6 +588,9 @@ const AdminClasses = () => {
     if (current === 0 && historical > 0) {
       return `${historical} student${historical === 1 ? "" : "s"} completed`;
     }
+    if (current > 0 && historical > current) {
+      return `${current} student${current === 1 ? "" : "s"} · ${historical - current} completed`;
+    }
     return `${current} student${current === 1 ? "" : "s"}`;
   };
 
@@ -640,20 +643,6 @@ const AdminClasses = () => {
       return;
     }
     setSavingClassId(classId);
-    const roomOwner = classHomeroomOwner(
-      formWithGrade.room,
-      classId,
-      formWithGrade.academicYear
-    );
-    if (roomOwner) {
-      toast({
-        title: "Room already in use",
-        description: `${getRoomName(formWithGrade.room) || "This room"} is assigned to ${roomOwner.name}. Pick a different room.`,
-        variant: "destructive",
-      });
-      setSavingClassId(null);
-      return;
-    }
     try {
       const payload = buildClassPayload(formWithGrade);
       const updated = await classService.update(payload);
@@ -722,10 +711,10 @@ const AdminClasses = () => {
   };
 
   const handleAddClass = async () => {
-    if (!addFormData.grade || !addFormData.section || !addFormData.academicYear || !addFormData.termId || !addFormData.room || !addFormData.capacity) {
+    if (!addFormData.grade || !addFormData.section || !addFormData.academicYear || !addFormData.termId || !addFormData.capacity) {
       toast({
         title: "Missing fields",
-        description: "Grade, section, academic year, term, room, and capacity are required.",
+        description: "Grade, section, academic year, term, and capacity are required. Room can be Not set.",
         variant: "destructive",
       });
       return;
@@ -752,23 +741,13 @@ const AdminClasses = () => {
       status: "active",
     };
 
-    const roomOwner = classHomeroomOwner(payload.room, undefined, payload.academicYear);
-    if (roomOwner) {
-      toast({
-        title: "Room already in use",
-        description: `${getRoomName(payload.room) || "This room"} is assigned to ${roomOwner.name}. Pick a different room.`,
-        variant: "destructive",
-      });
-      return;
-    }
-
     setLoading(true);
     try {
       const created = await classService.create(buildClassPayload(payload));
       const createdUi = mapClassToUi(created);
       setClassesData(prev => [createdUi, ...prev]);
       setIsAddDialogOpen(false);
-      setAddFormData({ grade: "", section: "", academicYear: "", termId: "", room: "", capacity: 30 });
+      setAddFormData({ grade: "", section: "", academicYear: "", termId: "", room: "", capacity: undefined });
       toast({
         title: "Class Added",
         description: `${createdUi.name} has been created successfully.`,
@@ -908,14 +887,14 @@ const AdminClasses = () => {
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                   <div className="space-y-2 min-w-0">
-                    <Label htmlFor="grade">Grade</Label>
+                    <Label htmlFor="grade">{isCollege ? "Semester" : "Grade"}</Label>
                     <ClassLookupPicker
                       value={addFormData.grade ? String(addFormData.grade) : ""}
                       options={gradeOptions.map((grade) => ({ id: String(grade.id), name: grade.name }))}
-                      placeholder="Select grade"
-                      emptyText="No grades yet"
-                      addLabel="Add grade"
-                      namePlaceholder="Grade 1"
+                      placeholder={isCollege ? "Select semester" : "Select grade"}
+                      emptyText={isCollege ? "No semesters yet" : "No grades yet"}
+                      addLabel={isCollege ? "Add semester" : "Add grade"}
+                      namePlaceholder={isCollege ? "Semester 1" : "Grade 1"}
                       onChange={(value) => setAddFormData({ ...addFormData, grade: value })}
                       onCreate={({ name }) => createReference(ReferenceValueCategory.GRADE, name)}
                     />
@@ -943,27 +922,33 @@ const AdminClasses = () => {
                     selectValue={roomSelectValue}
                     homeroomOwner={classHomeroomOwner}
                     academicYear={addFormData.academicYear}
-                    defaultCapacity={addFormData.capacity ?? 30}
+                    defaultCapacity={addFormData.capacity}
                     onRoomListRefresh={reloadSchoolRooms}
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="capacity">Student Capacity</Label>
+                  <Label htmlFor="capacity">Capacity</Label>
                   <Input
                     id="capacity"
                     type="number"
-                    placeholder="35"
-                    value={addFormData.capacity ?? 30}
-                    onChange={(e) => setAddFormData({ ...addFormData, capacity: parseInt(e.target.value, 10) || 0 })}
+                    placeholder="e.g. 40"
+                    value={addFormData.capacity ?? ""}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      setAddFormData({
+                        ...addFormData,
+                        capacity: raw === "" ? undefined : parseInt(raw, 10) || 0,
+                      });
+                    }}
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="mentor">{isCollege ? "Faculty mentor" : "Class Mentor"}</Label>
+                  <Label htmlFor="mentor">{isCollege ? "Mentor" : "Teacher"}</Label>
                   <ClassStaffPicker
                     staffId={addFormData.mentorId}
                     staffName={addFormData.mentorName}
-                    emptyLabel="No Mentor"
-                    placeholder="Select mentor (optional)"
+                    emptyLabel="Not assigned"
+                    placeholder={isCollege ? "Select mentor (optional)" : "Select teacher (optional)"}
                     staffOptions={staffOptions}
                     departmentOptions={departmentOptions}
                     selectValue={staffSelectValue}
@@ -976,16 +961,14 @@ const AdminClasses = () => {
                       });
                     }}
                   />
-                  <p className="text-xs text-muted-foreground">
-                    {isCollege ? "Assign a faculty member as the section mentor" : "Assign a staff member as the class mentor/class teacher"}
-                  </p>
                 </div>
+                {isCollege ? (
                 <div className="space-y-2">
-                  <Label htmlFor="assistant-mentor">Assistant Mentor</Label>
+                  <Label htmlFor="assistant-mentor">Assistant mentor</Label>
                   <ClassStaffPicker
                     staffId={addFormData.assistantMentorId}
                     staffName={addFormData.assistantMentorName}
-                    emptyLabel="No Assistant Mentor"
+                    emptyLabel="Not assigned"
                     placeholder="Select assistant mentor (optional)"
                     staffOptions={staffOptions}
                     departmentOptions={departmentOptions}
@@ -999,10 +982,8 @@ const AdminClasses = () => {
                       });
                     }}
                   />
-                  <p className="text-xs text-muted-foreground">
-                    {isCollege ? "Assign a faculty member as the assistant section mentor" : "Assign a staff member as the assistant class mentor"}
-                  </p>
                 </div>
+                ) : null}
               </div>
               <DialogFooter>
                 <Button variant="outline" onClick={() => setIsAddDialogOpen(false)}>Cancel</Button>
@@ -1172,17 +1153,6 @@ const AdminClasses = () => {
                         />
                       </div>
                       ) : null}
-                      <div className="space-y-1.5 min-w-0 sm:col-span-2 lg:col-span-1">
-                        <Label htmlFor={`${cls.id}-teacher`} className="text-xs">
-                          {isCollege ? "Faculty / Mentor" : "Teacher"}
-                        </Label>
-                        <Input
-                          id={`${cls.id}-teacher`}
-                          className="h-9 min-w-0"
-                          value={form.teacher}
-                          onChange={(e) => setEditFormData({ ...form, teacher: e.target.value })}
-                        />
-                      </div>
                       <div className="space-y-1.5 min-w-0">
                         <Label className="text-xs">Room</Label>
                         <ClassRoomPicker
@@ -1193,14 +1163,14 @@ const AdminClasses = () => {
                           homeroomOwner={classHomeroomOwner}
                           exceptClassId={cls.id}
                           academicYear={form.academicYear}
-                          defaultCapacity={form.capacity ?? 30}
+                          defaultCapacity={form.capacity}
                           onRoomListRefresh={reloadSchoolRooms}
                           triggerClassName="h-9 w-full min-w-0 flex-1"
                         />
                       </div>
                       <div className="space-y-1.5 min-w-0">
                         <Label htmlFor={`${cls.id}-students`} className="text-xs">
-                          {isCollege ? "Students" : "Number of Students"}
+                          Students enrolled
                         </Label>
                         <Input
                           id={`${cls.id}-students`}
@@ -1227,12 +1197,12 @@ const AdminClasses = () => {
                       </div>
                       ) : null}
                       <div className="space-y-1.5 min-w-0 sm:col-span-2 lg:col-span-1">
-                        <Label className="text-xs">{isCollege ? "Faculty mentor" : "Class Mentor"}</Label>
+                        <Label className="text-xs">{isCollege ? "Mentor" : "Teacher"}</Label>
                         <ClassStaffPicker
                           staffId={form.mentorId}
                           staffName={form.mentorName}
-                          emptyLabel="No Mentor"
-                          placeholder="Select mentor"
+                          emptyLabel="Not assigned"
+                          placeholder={isCollege ? "Select mentor" : "Select teacher"}
                           staffOptions={staffOptions}
                           departmentOptions={departmentOptions}
                           selectValue={staffSelectValue}
@@ -1250,12 +1220,13 @@ const AdminClasses = () => {
                           }}
                         />
                       </div>
+                      {isCollege ? (
                       <div className="space-y-1.5 min-w-0 sm:col-span-2 lg:col-span-1">
-                        <Label className="text-xs">Assistant Mentor</Label>
+                        <Label className="text-xs">Assistant mentor</Label>
                         <ClassStaffPicker
                           staffId={form.assistantMentorId}
                           staffName={form.assistantMentorName}
-                          emptyLabel="No Assistant Mentor"
+                          emptyLabel="Not assigned"
                           placeholder="Select assistant mentor"
                           staffOptions={staffOptions}
                           departmentOptions={departmentOptions}
@@ -1272,6 +1243,7 @@ const AdminClasses = () => {
                           }}
                         />
                       </div>
+                      ) : null}
                     </div>
                   ) : (
                     <dl className="mt-2 grid grid-cols-1 min-[360px]:grid-cols-2 gap-x-2 gap-y-1.5 text-xs border-t border-border/50 pt-2 min-w-0">
@@ -1282,9 +1254,12 @@ const AdminClasses = () => {
                       </div>
                       ) : null}
                       <div className="min-w-0">
-                        <dt className="text-muted-foreground">{isCollege ? "Faculty / Mentor" : "Teacher"}</dt>
-                        <dd className="font-medium truncate" title={displayPersonName(cls.teacher, "—")}>
-                          {displayPersonName(cls.teacher, "—")}
+                        <dt className="text-muted-foreground">{isCollege ? "Mentor" : "Teacher"}</dt>
+                        <dd
+                          className="font-medium truncate"
+                          title={displayPersonName(cls.mentorName || cls.teacher, "Not assigned")}
+                        >
+                          {displayPersonName(cls.mentorName || cls.teacher, "Not assigned")}
                         </dd>
                       </div>
                       <div className="min-w-0">
@@ -1298,22 +1273,17 @@ const AdminClasses = () => {
                           {cls.schedule || "—"}
                         </dd>
                       </div>
-                      ) : null}
-                      <div className="min-w-0">
-                        <dt className="text-muted-foreground">Mentor</dt>
-                        <dd className="font-medium truncate" title={displayPersonName(cls.mentorName, "No Mentor")}>
-                          {displayPersonName(cls.mentorName, "No Mentor")}
-                        </dd>
-                      </div>
+                      ) : (
                       <div className="min-w-0">
                         <dt className="text-muted-foreground">Asst. mentor</dt>
                         <dd
                           className="font-medium truncate"
-                          title={displayPersonName(cls.assistantMentorName, "No Assistant Mentor")}
+                          title={displayPersonName(cls.assistantMentorName, "Not assigned")}
                         >
-                          {displayPersonName(cls.assistantMentorName, "No Assistant Mentor")}
+                          {displayPersonName(cls.assistantMentorName, "Not assigned")}
                         </dd>
                       </div>
+                      )}
                     </dl>
                   )}
 

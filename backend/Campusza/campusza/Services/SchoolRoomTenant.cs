@@ -131,11 +131,10 @@ namespace Campusza.Services.Campusza
             if (!await reader.ReadAsync())
                 return;
 
-            var otherClass = reader["class_name"]?.ToString() ?? "another class";
-            var roomName = reader["room_name"]?.ToString() ?? roomId;
-            throw new AppException(
-                AppException.ErrorCodes.BadRequest,
-                $"Room {roomName} is already assigned to {otherClass}. Each class must have a different homeroom.");
+            // Room reuse across classes is allowed (shared labs / temporary rooms).
+            // Keep the query for diagnostics but do not block save.
+            _ = reader["class_name"]?.ToString();
+            _ = reader["room_name"]?.ToString();
         }
 
         public static async Task EnsureNoStaffScheduleRoomConflictTransaction(

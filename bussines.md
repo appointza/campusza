@@ -1,7 +1,7 @@
 # Campusza — Business rules by screen
 
 > **Living document.** When you change a feature, workflow, or validation rule, update the matching section here in the same change.  
-> Last updated: 2026-11-28
+> Last updated: 2026-12-05
 
 ---
 
@@ -42,6 +42,7 @@ Routes: `school-hub/src/App.tsx`.
 | Day plan | Holidays | `/admin/school-calendar` | Closed days and half days for a term. |
 | **Exams** | Exams | `/admin/exams` | Series, sessions, seating |
 | **Exams** | Marks | `/admin/exam-marks` | Class registers & publish |
+| **Exams** | Approvals | `/admin/approvals` | Submitted class registers awaiting owner Approve |
 | Daily work | Attendance | `/admin/attendance` | |
 | Daily work | Homework | `/admin/homework` | |
 | More | Notices | `/admin/notifications` | Messages for everyone, staff, or students. |
@@ -193,7 +194,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 ### `/signin`
 - **Who:** Public
 - **Purpose:** Login; session stored for API calls (`campusza_user` in localStorage).
-- **Rules:** A sign-in with no email or password returns "Email and password are required." A sign-in with no mobile or password returns "Mobile number and password are required." Staff tab: enter email — if the account still needs a password, the page shows **Set password** (emails a link on this screen; no separate forgot-password steps). After setting password via the email link, use **I set my password — sign in** to show the password field. Normal accounts see email + password and **Sign In**; **Forgot your password?** sends a reset link inline (same email API). Students: mobile + DOB tab. **Public copy is neutral** (not school/college from cache): “Sign in to your Campusza dashboard”, `you@example.com`, “Teachers and faculty: use the invite email you received”, tab **Student & guardian**. Org type is remembered after a successful staff login for in-app screens only. After family PIN is saved, the chooser explains **Student app** (timetable, marks and fees) vs **Guardian view** (what a parent sees). **`users.isfactory = true`** marks a **platform super admin**; login response includes **`isfactory`** and the session stores it for future cross-org tooling (same admin UI as org admin today).
+- **Rules:** A sign-in with no email or password returns "Email and password are required." A sign-in with no mobile or password returns "Mobile number and password are required." Staff tab: enter email — if the account still needs a password, the page shows **Set password** (emails a link on this screen; no separate forgot-password steps). After setting password via the email link, use **I set my password — sign in** to show the password field. Normal accounts see email + password and **Sign In**; **Forgot your password?** sends a reset link inline (same email API). **Public copy is neutral** (not school/college from cache, and signed-out pages do not call `/college/Institution`): “Sign in to your Campusza dashboard”, `you@example.com`, “Teachers and faculty: use the invite email you received” (switching only when the typed email resolves to a known school or college account), tab **Student & guardian**. Students & guardians: enter mobile — `User/CheckMobile` checks whether a PIN was already set (`pin_required`) or DOB is still active (`dob_required`), showing the matching input with an explicit **Already set a PIN? / First time? Use date of birth** toggle so returning users sign in with mobile + PIN (no DOB lockout). Org type is remembered after a successful login and cleared on sign-out. After family PIN is saved, the chooser explains **Student app** (timetable, marks and fees) vs **Guardian view** (what a parent sees). **`users.isfactory = true`** marks a **platform super admin**; login response includes **`isfactory`** and the session stores it for future cross-org tooling (same admin UI as org admin today).
 
 ### `/auth/forgot-password`
 - **Who:** Public
@@ -261,7 +262,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
   - Finishing setup (and saving the first term) reloads the academic year list and selects the year used for the term, shown as 2026-27. Students and Classes do not ask you to add a year again after a full page reload.
   - Reference chips can be added; suggested/added chips are not shown as removable clutter on wrong steps.
   - Staff roles/departments belong on the staff step, not the grading step.
-  - **Terms step:** A school year can hold **Term 1, Term 2, and Term 3** (or more). A college year can hold **Semester 1, Semester 2**. Each name is unique in that year. Dates should cover the year and not overlap. The next year can reuse the first term/semester name. Duplicate name + year is blocked. Lists existing terms for the selected year.
+  - **Terms step:** A school year can hold **Term 1, Term 2, and Term 3** (or more). School onboarding defaults to **1 full-year term (`1 Jun – 31 Mar`)** or lets you pick **1, 2, or 3 terms** and create them together (first term saved **active**, later terms saved **upcoming** so Term 1 stays active). A college year can hold **Semester 1, Semester 2**. Each name is unique in that year. Dates should cover the year and not overlap. The next year can reuse the first term/semester name. Duplicate name + year is blocked. Lists existing terms for the selected year.
   - **Settings → References → Academic terms** lists **every** term (all years). The year column is the term’s academic year. Sidebar year does not hide terms on this screen. Dates show as **1 Jan 2017 – 13 Mar 2017**.
   - A **college** setup says "Set up your college". It suggests departments (Computer Science, Commerce, English, Mathematics), exam types (Internal Assessment 1 and 2, Model Exam, Semester End Exam), and faculty roles (Faculty, HOD, Class advisor). School grades such as LKG and 1–10 are not required and are not offered. The checklist says **First programme and batch** instead of First class. After the programme, batch, and section are saved, Continue is enabled and admin screens stop redirecting to onboarding. Re-saving the same programme code updates that programme instead of saying the course code is already used. **Save programme** shows a spinner while it saves. Register says "Set up your college" after College is chosen, and the student-count list includes "More than 1,000 students".
   - **College** organizations use these same terms as Odd/Even calendar terms. A course semester (Semester 5 of the degree) is not the same as a term.
@@ -344,7 +345,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
   - The student list shows grey placeholders until the year and the rows have loaded. It does not say "No students" or show a zero count before that.
   - The student list shows grey placeholders until the year and the rows have loaded. It does not say "No students" or show a zero count before that.
   - Typed values stay when you change tabs. Closing the form with unsaved edits asks "You have unsaved changes". If a required field is on another tab, the message names that tab and opens it (for example "Add a guardian on the Parents tab"). After a successful save, a green **Saved** stays next to the button.
-  - **Edit** opens `/admin/students/{studentId}/{tab}` (bookmarkable tabs: `overview`, `basic`, `academic`, `parents`, `address`, `medical`, `transport`, `fees`, `attendance`, `results`, `documents`, `history`). Clicking a student from `/admin/students` and `/admin/students/{id}` both open **`…/overview`** by default. **Overview** groups records by **enrollment (year + semester/class)** newest first (matching attendance, exam marks, fees, and promotions per placement, with normalized year fallback for orphan rows so UUIDs never duplicate cards and college semesters stay distinct). Empty attendance on Overview says **No attendance yet**. **Attendance**, **Results**, and **Fees** bypass the sidebar academic year filter (`listallyears`) so prior-year day marks, exam rows, and fee balances remain visible after promotion even when viewing another year in the sidebar. Current enrollment lookup also bypasses the sidebar year filter. **Fees** and **Documents** have **no year/term picker** on edit — **all** ledger rows and document statuses load for that student (fees show year, term, class/section, **Balance** = amount − paid, due date); **Add fee** / **From class/section template** use **current enrollment** only; **Mark paid** / **Record payment** on a row sets `paid_amount` (status auto: paid / partial / unpaid / overdue). Basic **Date of Birth** keeps `type="date"` with an `(dd/mm/yyyy)` hint. Academic **Section** resolves reference names and falls back to the class-name suffix when raw section is blank; Academic **Year** resolves reference names. College Academic tip links **Next semester** (`/admin/academic-progress`). College wording uses Section / Previous Institution labels and hides school-only Transfer text. **History** is read-only enrollments, transfers, promotions (college copy uses section/semester wording). **Back to students** returns to the list.
+  - **Edit** opens `/admin/students/{studentId}/{tab}` (bookmarkable tabs: `overview`, `basic`, `academic`, `parents`, `address`, `medical`, `transport`, `fees`, `attendance`, `results`, `documents`, `history`). Clicking a student from `/admin/students` and `/admin/students/{id}` both open **`…/overview`** by default. **Overview** groups records by **enrollment (year + semester/class)** newest first (matching attendance, exam marks, fees, and promotions per placement, with normalized year fallback for orphan rows so UUIDs never duplicate cards and college semesters stay distinct). Empty attendance on Overview says **No attendance yet**. **Attendance**, **Results**, and **Fees** bypass the sidebar academic year filter (`listallyears`) so prior-year day marks, exam rows, and fee balances remain visible after promotion even when viewing another year in the sidebar. Current enrollment lookup also bypasses the sidebar year filter. **Fees** and **Documents** have **no year/term picker** on edit — **all** ledger rows and document statuses load for that student (fees show year, term, class/section, **Balance** = amount − paid, due date); **Add fee** / **From class/section template** use **current enrollment** only; **Mark paid** / **Record payment** on a row sets `paid_amount` (status auto: paid / partial / unpaid / overdue). Basic **Date of Birth** on Add Student, Edit Student, Staff Students, and student Sign-in uses a masked **`dd/mm/yyyy`** input with matching `(dd/mm/yyyy)` hint (validated strictly as calendar date via `parseIndiaDob`). Academic **Section** resolves reference names and falls back to the class-name suffix when raw section is blank; Academic **Year** resolves reference names. College Academic tip links **Next semester** (`/admin/academic-progress`). College wording uses Section / Previous Institution labels and hides school-only Transfer text. **History** is read-only enrollments, transfers, promotions (college copy uses section/semester wording). **Back to students** returns to the list.
   - Enrollment is per academic year; history is not overwritten on promotion.
   - Add student requires first name, last name, sign-in mobile, date of birth, class, and academic year. Empty required fields are marked. Sign-in uses that mobile, not the parent phone. The signed-in person's email is never written into the student's email, phone, or parent email.
   - A college student list always opens, even when there is no school grade. Add Student asks for the programme, batch, and section (for example BSC-CS · 2026-29 · Sem 1 · A).
@@ -361,9 +362,9 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 - **Rules:**
   - **Academic year** comes from the admin sidebar (no year picker on this page). Filter by **term** and **class**; search student/title/class. **Class** list appears after **academic year** is chosen (narrowed further when a term is chosen).
   - The ledger shows **50 fee rows at a time**. Search runs on the server. **Pending** is the total for the filtered year, term, class, and search, including rows on other pages. Opening one student still loads that student's own fees.
-  - **Create fees** button opens a dialog: **academic year** required; **term**, **class**, and **student** optional. Scope summary updates live. Creates one row per enrolled student via `GenerateForClass` (or single `Save` when a student is chosen). Optional **Load from class config**.
+  - **Add fee** button opens one unified dialog with two modes: **Whole class (fee plan)** (one-time via `GenerateForClass`, or recurring monthly/quarterly/term/yearly plan saved & assigned to the class/section in one step) and **One-off for selected students** (multi-select student checkboxes with `Save` per selected student). **Academic year** comes from the sidebar; term, class/section, and optional template from class config update scope live.
   - For a **school**, the year’s classes stay available when Term 1, Term 2, or Term 3 is chosen. The fee row stores the term you picked. A **college** section is offered only for its own term.
-  - **Fee plan** (upper card) is a reusable template/head for a class: fee head, amount, schedule, due dates, optional late fee. Assigning the plan writes ledger rows. **Create fees** (ledger card) writes one-off ledger rows students pay against. The two flows stay separate.
+  - Below the ledger table, **FeeDesk** keeps **Concession** (save sibling / staff child / scholarship concession before assigning a whole-class fee plan above), **Who still has to pay** (dues & Excel/reminder), and **Money collected** (daily collection report).
   - The ledger table shows **Amount**, **Paid**, and **Balance** (`total − paid`).
   - A concession (sibling, staff child, scholarship, or other) needs a reason and is taken off before the plan is assigned.
   - **Record payment** is on the Fees list and on the student Fees tab. The form shows the student name, fee title, and balance. The date starts as today, written as 18/11/2026. After saving, the form becomes the receipt (receipt no., amount, balance) with **Print receipt** and **Done**. **Save payment** is hidden so it cannot be clicked twice. A smaller amount is a partial payment.
@@ -371,7 +372,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
   - **Who still has to pay** filters by class and days late, downloads Excel, and records a reminder. Reminders are not texted or emailed.
   - **Money collected** shows the day's total by payment type and by the person who recorded it.
   - The due date is saved as the calendar day you pick.
-  - No archive on this screen (read-only ledger aside from **Create fees** and **Record payment**). Archive remains under **Students → Edit → Fees**.
+  - No archive on this screen (read-only ledger aside from **Add fee** and **Record payment**). Archive remains under **Students → Edit → Fees**.
 
 ### `/admin/promotion`
 - **Who:** Admin, admin_staff
@@ -380,7 +381,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 - **Rules:**
   - **Confirm before promote:** Modal shows student count, From → To, and warns when selected students have unpaid fee balances or unpublished exam marks. Cancel/Promote stay disabled with a spinner while promoting.
   - Promotion candidate checkboxes default to **selected**.
-  - **Recent promotions** card lists date, from→to placement, student count, and a link to view students.
+  - **Recent promotions** card lists date, `fromYear fromClass → toYear toClass` (for example `2026-2027 1-A → 2027-2028 2-A`), student count, and a link to view students.
   - **Promote:** Pick **From class** to load current enrollments (matches class id, or same class name + academic year when duplicate class rows exist). Section labels may be reference ids or names — both are accepted.
   - **Source match:** Bulk promote only closes a row that is still **current** and matches **organization**, **source class**, **source academic year** (reference id or display name), and **from section** when provided (empty = whole class).
   - **Promote and repeat:** New enrollment **academic year** always comes from the selected **To academic year** (resolved via reference values), with class row year as fallback only if the request omits a resolvable label.
@@ -431,7 +432,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
   - Remove uses a confirmation dialog.
   - Create and edit require first name, last name, email, department, and role. If department is not selected, **Save** is blocked and an inline error is shown under the department field (and a toast). Subjects are optional. Status is edited only on the edit screen / inline card. College email placeholder uses the college domain hint.
   - After save, the screen returns to the roster. A new person is **Not invited** until someone clicks **Invite to app**.
-  - **Invite to app** on a staff card and on Add Staff emails a set-password link. The button shows a spinner, then **Invite sent to** that email. The owner is told the teacher/faculty receives an email with a link to choose a password. If the email fails, the error is shown and the status stays **Not invited**. The card then says **Invited**. After the person sets a password, the card says **Active**. **Resend invite** sends the link again.
+  - **Invite to app** on a staff card and on Add Staff emails a set-password link. If SMTP email is turned off or delivery fails on the server, it still opens the user challenge, marks the admin-invited email verified, and shows a **Share password setup link** modal with a copyable one-time `/auth/setup-password?token=...` link so teachers can set a password and sign in. On `/signin`, if email is turned off for a `setup_required` account, the page prompts the teacher to ask their admin for that setup link. After the person sets a password, the card says **Active**. **Resend invite** sends/regenerates the link again.
   - The sign-in page tells teachers to use the invite email their school sent.
 
 ### `/admin/staff/new`
@@ -459,7 +460,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
   - **Class cards** follow the **sidebar academic year**. A section from an earlier year stays on that year's list and appears when that year is selected. The timetable uses the same year.
   - **School terms:** Create the class once for the year. Do not copy it for Term 1, Term 2, and Term 3. Those terms are periods inside the year.
   - **Class cards** list the same summary fields as edit: academic year, term, subject, teacher, room, student count, schedule, class mentor, assistant mentor (empty assistant shows **No Assistant Mentor**).
-  - **Student count:** Current enrollments are shown as `N students`. When current is **0** but past enrollments exist (e.g. after promote), the card shows **`N student(s) completed`** using historical enrollment totals from the classes page API.
+  - **Student count:** `GetAdminClassesPage` counts distinct students per class from active and historical enrollments (with `0` fallback when current enrollments are empty, avoiding stale `classes.current_enrollment`). Current enrollments show as `N students`; when current is **0** and past enrollments exist (e.g. after promote), cards on Classes and **Settings → Academic structure** show **`N student(s) completed`** / **`N completed`**.
   - Card actions: **Edit** (inline on card, Save/Cancel) and **Delete** icon buttons; one class editable at a time (no edit dialog).
   - Roster cards are **compact** in view mode (summary line + short grid); editing expands one **full-width** row for the form (from `sm` breakpoint up; single column on small phones).
 
@@ -502,7 +503,8 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 - **Rules:**
   - **List layout:** **Cards** (default) or **List** table toggle on the series list; search filters by name, term, type, and status. Choice is remembered for the browser session.
   - **Save details** on edit keeps you on the list; **Edit grade timetable** / **Save & open timetable** opens `/admin/exams/:seriesId` for subject dates. Create flow still opens timetable after save.
-  - Series dates must fall within the selected **term**; academic year must match the term.
+  - Series save validates an explicit assessment type (`Pick an assessment type` if left blank or on the `"From reference values (assessment)"` placeholder, and auto-selects the first real assessment type when available) **before** tenant/DB queries; both Axios (`20s` timeout) and PostgreSQL connection retries (`12s` connect, 2 retries × 400ms) fail fast, show a spinner while disabling controls, and always display server/network error toasts.
+  - Series dates must fall within the selected **term**; academic year must match the term. The create/edit dialog shows the selected term's date range directly under the date inputs, constrains the date pickers (`min`/`max`) to that term, and shows **`No term covers these dates. Add a term`** linking to **Settings → Academic terms** when no term covers the chosen dates.
   - The **Term** dropdown on create and edit shows the term with its year, for example **Term 1 (2026-2027)**.
   - Lifecycle: **Draft → Scheduled → Published** (Cancel allowed with reason). **Validate** runs calendar, overlap, and session checks before publishing.
   - **Publish exam dates** is the primary Exams action: from Draft with sessions it schedules then publishes; from Scheduled it publishes. Greyed out until at least one session exists (tooltip explains why). Save and publish show a spinner and stay disabled until the request settles. **Publish results** on Marks publishes series results after registers are approved.
@@ -551,12 +553,18 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
   - Registers are keyed by **exam series + class**; combined sessions (e.g. 10-A + 10-B Maths) use the **same** `exam_session_id` but **separate** registers per class roster.
   - **Access:** `GetRegister` treats `users.role` **admin** / **admin_staff** as full register access (no staff row required). Staff users need a matching **staff** profile (by `profile_id` or staff email).
   - Workflow on `exam_class_mark_registers`: **Draft → Submitted → Approved**; reopen requires reason and audit; approved registers block edits until reopen.
+  - **Submit marks** is available to staff and admin while the register is Draft. **Approve** appears for admin when Submitted. Series dropdown labels use **Dates published** vs **Results published** (never a bare “Published”).
+  - Owner **Publish results** auto-approves complete submitted/draft registers for that series so publish is not blocked when the owner enters marks themselves. Errors name the **class + section**, never a raw register GUID.
   - Marks: `Present` within `max_marks`; **Absent / Excused / Exempt ⇒ NULL marks**; **Pending + NULL** = not entered (distinct from zero).
   - Score box stays enabled while status is Pending or Present; typing a score sets status to **Present** (hint: “Enter a score to mark Present”). Absent / Excused / Exempt still clear and block the score.
-  - Staff submit drafts; **admin** approves and publishes results after all class registers are approved and complete.
   - **Staff save:** class mentor / assistant mentor may edit **any subject column** on that class register; timetable teachers may edit columns for subjects they teach on `staff_schedules`; others may edit if the subject is on their staff profile. (Exam sessions are already limited to the selected class.)
   - `exam_marks` is separate from legacy **`/staff/grades`** (`student_grades`); no sync between them.
   - Print-friendly register view via browser print CSS.
+
+### `/admin/approvals`
+- **Who:** Admin / admin_staff
+- **Purpose:** List submitted class mark registers and **Approve** them (or open the marks page).
+- **Rules:** Empty state when nothing is waiting. Approve uses the same rules as Marks (complete attendance/scores). Linked from the Exams sidebar group.
 
 ### `/staff/exam-marks`
 - **Who:** Staff (class teacher, scheduled subject teacher, or subject on profile for that class)
@@ -627,22 +635,15 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 
 ### `/staff/students`, `/staff/students/:studentId`
 - **Who:** Staff
-- **Purpose:** **Class roster hub** — pick a class, view students in that class, add new students to the selected class.
+- **Purpose:** Read-only **class roster hub** — pick an assigned class, search students by name or admission number, export CSV, and open **View profile** (`/staff/students/:studentId`).
 - **Rules:**
   - Left panel = assigned classes with student count; right panel = roster for **active class**.
-  - URL: `?classId=` deep-links from Classes page **Roster** button.
-  - **Add to this class** pre-fills class and academic year; roll number defaults to next in class.
-  - Search and status filter apply within the selected class roster.
-  - **Edit** opens a tabbed dialog: Basic, Academic, Parents, Address, Medical, Transport, Fee (+ app login), Documents (upload placeholder).
-  - **Required on save:** admission no, first name, gender, guardian name/phone, class roll number.
-  - **Academic tab:** academic year, class, and section are **read-only** (from current enrollment); roll number updates the enrollment record. Class changes use **Transfer**, not edit.
-  - **Extended fields** (father/mother, transport, fees, house, category, etc.) stored in `students.extended_profile` JSON; core identity/contact on `students`.
-  - On **add student**, backend auto-creates a `users` row (`role=student`) with **mobile** (from student phone) and **password = date of birth** (DOB required on add form).
-  - Promote / import / export still available; detail view at `/staff/students/:studentId`.
+  - Zero-class empty state says `"You have no classes yet. Your admin needs to assign you."`
+  - Teachers cannot add, edit, import CSV, transfer, or promote students from `/staff/students`, and personal student login phone numbers are hidden from teacher student tables/profiles (admin screens retain full management).
 
 ### `/staff/notifications`
 - **Who:** Staff
-- **Purpose:** Read-only feed: **today’s** school calendar status, upcoming closed/half days, and admin notices (`all` + `staff` audiences within publish dates).
+- **Purpose:** View school calendar today + upcoming closed/half days, admin notices (`all` + `staff`), and **post/delete class notices** for assigned classes (`student` audience scoped to `class_id`).
 
 ### `/staff/grades`
 - **Who:** Staff
@@ -657,7 +658,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 
 ### `/staff/profile`
 - **Who:** Staff
-- **Purpose:** Profile.
+- **Purpose:** Update staff name, phone, and photo (without re-entering password), plus email and password (`User/UpdateProfile`).
 
 ---
 
@@ -683,7 +684,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
   - **Timetable** slice from **`GetStudentTimetablePage`** for org-local today (period, subject, teacher, room, slot status).
   - **Notices** count = up to 5 visible **`student` + `all`** notices (not unread/read tracking).
   - **Calendar events** = upcoming non-open **day overrides** from the notifications/calendar bundle (next 45 days).
-  - Widgets link to existing routes (`/student/timetable`, `/student/homework`, `/student/exam-results`, `/student/exams`, `/student/notifications`, `/student/profile`).
+  - Widgets link to existing routes (`/student/timetable`, `/student/homework`, `/student/exam-results`, `/student/exams`, `/student/fees`, `/student/notifications`, `/student/profile`).
   - **Unavailable on dashboard:** letter grades (not in results API), unread notification badges, homework submission state, achievements/certificates (P2).
 
 ### `/student/homework`
@@ -718,6 +719,11 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 - **Purpose:** Calendar today/upcoming closed or half days plus admin notices (`all` + `student`).
 - **Rules:** Student layout uses a compact hero header, today strip, timeline for upcoming non-working days, and notice cards with left accent; empty state when no notices.
 
+### `/student/fees`
+- **Who:** Student (signed in with mobile + DOB/PIN)
+- **Nav:** Bottom nav & sidebar **Fees**
+- **Purpose:** Read-only fee status, pending balance, fee plan/scholarship info, and student ledger lines via `GetStudentFeePage` (shared fee builder with `GetParentFeePage`, scoped to `users.profile_id`).
+
 ### `/student/profile`
 - **Who:** Student
 - **Nav:** Sidebar (when student layout is used).
@@ -725,7 +731,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 
 ## Parent
 
-**Portal status:** **MVP live** — `/parent/*`, Parent tab on `/signin`, APIs under `api/campusza/Parent` and `GetParent*Page`. Link management on **`/admin/students/:id`** → **Parent access** tab.
+**Portal status:** **MVP live** — `/parent/*` (including `/parent/schedule` + `/parent/timetable` and `/parent/results` + `/parent/exam-results` route aliases), Student & parent tab on `/signin`, APIs under `api/campusza/Parent` and `GetParent*Page`. `ParentPageService` delegates homework, timetable, exam timetable, and fees to internal org-verified helpers after checking caller + child link (`RequireParentApiAsync` + `RequireLinkedStudentAsync`), and `useParentStudent` / `auth-session` clear stale child IDs on session changes so background requests never fail with `Sign-in email is required` or `You are not authorized for this student`. Link management on **`/admin/students/:id`** → **Parent access** tab.
 
 ---
 
@@ -740,7 +746,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 | **Assets** | Org files live in **`organization_assets`** (metadata + storage key). Upload via API → store **`photo_asset_id`**, **`logo_asset_id`**, or **`document_uploads.asset_id`**. Max **25 MB**; images, PDF, common Office docs. Local disk under server **`AssetStorage/`** when S3 is off; enable **`ApplicationSettings:awss3config:iss3enabled`** for S3. Download: `GET .../OrganizationAsset/Download/{id}?organizationid=&email=`. |
 | **Migrations** | Run SQL in `backend/Campusza/Database/migrations/` before using new columns (e.g. **`add_student_fees.sql`**, homework, school calendar, **organization_assets**). |
 | **API** | Frontend: `school-hub`; backend: `campusza_server` (.NET). Restart API after server changes. |
-| **Email** | SMTP via `Mail` (or `Email:*` / `CAMPUSZA_SMTP_*` env) in `appsettings.json`. Links use `ApplicationSettings:frontendBaseUrl` (e.g. `http://localhost:8087`). Used for staff/admin initial setup, forgot password, and password-changed notices. Students use mobile + DOB, not email reset. |
+| **Email** | SMTP via `Mail` (or `Email:*` / `CAMPUSZA_SMTP_*` env) in `appsettings.json`. Invite/reset links resolve from `CAMPUSZA_PUBLIC_BASE_URL` / `App:PublicBaseUrl` / live HTTP request (`X-Forwarded-Host`, `Origin`, `Referer`, or non-localhost `Host`) before falling back to `ApplicationSettings:frontendBaseUrl`. Used for staff/admin initial setup, forgot password, and password-changed notices. Students use mobile + DOB/PIN, not email reset. |
 
 ---
 
@@ -748,6 +754,11 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 
 | Date | Area | Change |
 |------|------|--------|
+| 2026-12-05 | UX pass (P1–P3) | **Approvals:** `/admin/approvals` + sidebar link; Submit marks / Approve on Marks; owner publish auto-approves complete registers; friendly class labels (no GUIDs). **Timetable:** teacher optional (“Not assigned yet”), class room prefilled, missing-field list. **Classes/rooms:** room reuse allowed, Not set + inline + New room, capacity blank by default; cards show Teacher or Mentor only with “Not assigned”; Students enrolled. **Exams:** past series → Completed; hide Publish exam dates after published; Marks status Dates/Results published. **Students:** add-form defaults current year, gender required, next roll; Import students link. **Fees:** reminder posts guardian notices; receipt PDF + roll + cashier name. **Notices:** Guardians audience + edit posted notices. **Parent/student:** upcoming exams filter; PIN confirm + trivial block; Forgot PIN link; parent greeting Parent of child; schedule empty state; skeletons; leave link `?tab=leave`; promotion Select a class / disable Run until selected. |
+| 2026-12-04 | Polish fixes (11 items) | Class timetable hides bell-schedule warning once periods exist and notes bell times are optional; Add Schedule de-duplicates subjects by name and keeps pre-filled day/time editable; `ClassStaffPicker` shows clean staff names without raw numbers; Parent Fee tile displays due balance (e.g. `INR 600 due`) and Parent Attendance tile is labeled `Last 30 days`; `/student/profile` displays student Attendance % and days; Admin Fees Receipts loads immediately on open; Staff Dashboard `Next Class In` falls back to the next upcoming slot (e.g. `Mon 8:00 AM`); `StaffClassAttendanceSection` counts saved rows separately from unsaved selections and shows `Attendance saved` toasts consistently; staff email is read-only on `/staff/profile` (client + server). |
+| 2026-12-04 | School & college fixes (16 items) | **Auth/URLs/Org scope:** `User/CheckMobile` lets returning students/guardians sign in with mobile + PIN (with DOB/PIN toggle and clearer mismatch errors); `EmailService.ResolveFrontendBaseUrl` resolves public URL from config/request host instead of localhost; `useOrgType` skips `/college/Institution` while signed out and `CheckSignInEmail` supplies account org type cleanly. **Staff leave & timezone:** `StaffLeave` nullable DTO + `applieddate` / academic-year fallback fix `400` validation errors with field-level errors; org registration & `ExamOrganizationTimeService` standardize on `Asia/Kolkata` (`Next class in`, attendance dates, notices); `AttendanceCompletionRules` requires saved `attendanceid` + non-blank status. **Teacher UX & rooms:** Staff classes & timetable resolve room UUIDs to `school_rooms.name`; zero-class empty state says `"You have no classes yet. Your admin needs to assign you."`; `AdminClasses` removes duplicate plain-text Teacher box and uses Semester/Section wording in college mode; college setup wizard defaults semester dates; `StaffNotifications` supports teacher class notices; `Profile` allows teachers to edit name, phone, and photo; `StaffStudents` hides student phone numbers and admin-only add/edit/promote/transfer controls. **Fees/Attendance/Results/Schedule:** Added searchable Admin Receipts table (`FeeBilling/Receipts`) and student/parent payment history & View/Download receipts (`StudentFeeSummaryHelper` + `FeeBilling/Receipt` ownership check); attendance `%` computes from any recorded days (`>= 1` record) and normalizes `REF_ATT_STAT_*` codes; Marks register shows helpful admin link / teacher prompt when sessions are missing; `resolveGradePeriodsForClass` matches grades by ID/name/code/semester; Student/Parent results show `"No results published yet."`; Parent greeting adapts to local time. |
+| 2026-12-04 | Launch blockers (P1 fixes) | Staff **Invite to app** returns a copyable one-time `/auth/setup-password?token=...` link (and marks admin-verified) when email is off or SMTP fails, and `/signin` explains when email is off; added `/student/fees` (`StudentFees` + `GetStudentFeePage` + nav/bottom-tab/dashboard links); added `/parent/timetable` & `/parent/exam-results` route aliases; fixed `ParentPageService` calling student-gated endpoints without caller context (`Sign-in email is required`) and cleared stale `campusza_parent_active_student_id` + guarded `useParentStudent` (`You are not authorized for this student`); `BuildFeeStatusLabelAsync` reads real `student_fees` via shared `StudentFeeSummaryHelper`. |
+| 2026-12-02 | School onboarding fixes | Exam series save validates assessment type before DB calls, auto-picks default ref, shows spinner/toast with 20s client timeout & shorter Postgres connect retries, displays selected term range below date pickers with `min`/`max` + `"Add a term"` link; onboarding term step defaults full-year term (`1 Jun – 31 Mar`) or 1–3 term split; DOB fields use `dd/mm/yyyy` masked input; Fees unified **Add fee** merges Whole class (fee plan) and One-off for selected students; Recent promotions shows `fromYear class → toYear class`; promoted classes report `0` current + `X student(s) completed` without stale `current_enrollment`. |
 | 2026-11-28 | Launch blockers & polish | Staff save checks `pg_constraint` outside write transactions, blocks duplicate emails cleanly, and maps college `Faculty` role reliably; exam planner hides unlinked subjects and shows `section/semester` inline links; `describeApiError` extracts ASP.NET validation errors and SQLSTATE codes; Recent promotions resolves and shows `from → to` academic years; `parseIndiaDob` validates calendar dates and fee hints match layout. |
 | 2026-11-20 | All-years visibility | Bypassed sidebar year stamping when `listallyears` is set; added backend `listallyears` to student fees, attendance, and admin students page; fixed per-student attendance date deserialization; current enrollment lookup works across years and Academic Section falls back to class suffix. |
 | 2026-11-20 | Pre-launch | Onboarding room sticks to first class/section (room id + Finish gate); Fees Balance + Fee plan vs Create fees copy; college org-aware labels; completed classes show historical student counts; exam/payment/signup/promote spinners; Publish on series detail; single Active term; DOB hint; promote checkboxes default on; Overview “No attendance yet”. |

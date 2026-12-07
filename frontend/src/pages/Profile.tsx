@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { userService, type UserLoginRes } from "@/services/user.service";
+import { studentPortalService } from "@/services/student-portal.service";
 import type { UserRole } from "@/config/navigation";
 import { Eye, EyeOff } from "lucide-react";
 
@@ -18,6 +19,7 @@ function readStoredUser(): UserLoginRes | null {
     return {
       ...parsed,
       displayName: String(parsed.displayName || parsed.displayname || ""),
+      phone: String(parsed.phone || ""),
       className: String(parsed.className || parsed.classname || ""),
       rollNumber: String(parsed.rollNumber || parsed.rollnumber || ""),
       photoUrl: String(parsed.photoUrl || parsed.photourl || ""),
@@ -42,6 +44,9 @@ const Profile = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
   const [session, setSession] = useState<UserLoginRes | null>(() => readStoredUser());
+  const [fullName, setFullName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [photoUrl, setPhotoUrl] = useState("");
   const [email, setEmail] = useState("");
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -49,6 +54,12 @@ const Profile = () => {
   const [showCurrent, setShowCurrent] = useState(false);
   const [showNew, setShowNew] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [studentAttendance, setStudentAttendance] = useState<{
+    percent: string;
+    present: number;
+    absent: number;
+    insufficientData: boolean;
+  } | null>(null);
 
   useEffect(() => {
     const u = readStoredUser();
@@ -57,34 +68,73 @@ const Profile = () => {
       return;
     }
     setSession(u);
+    setFullName(u.displayName || "");
+    setPhone(u.phone || "");
+    setPhotoUrl(u.photoUrl || "");
     setEmail(u.email || "");
+    if (layoutRoleFromUser(u) === "student") {
+      studentPortalService
+        .getDashboard()
+        .then((d) => {
+          setStudentAttendance({
+            percent: String(d.attendancepercent ?? "—"),
+            present: Number(d.presentdays ?? 0),
+            absent: Number(d.absentdays ?? 0),
+            insufficientData: Boolean(d.attendanceinsufficientdata),
+          });
+        })
+        .catch(() => setStudentAttendance(null));
+    }
   }, [navigate]);
 
   const role = layoutRoleFromUser(session);
+  const isStaffProfile = (role === "staff" || role === "admin" || role === "admin_staff") && Boolean(session?.staffId);
+  const canEditEmail = role !== "staff";
   const generatedEmail = (session?.email || "").toLowerCase().endsWith("@campusza.local");
   const neverSetPassword = session?.passwordSetupRequired === true;
   const displayName = session?.displayName || (generatedEmail ? "Student" : session?.email?.split("@")[0] || "User");
+
+  const handlePhotoFile = (file?: File) => {
+    if (!file) return;
+    if (file.size > 400 * 1024) {
+      toast({
+        title: "Photo too large",
+        description: "Pick an image smaller than 400 KB.",
+        variant: "destructive",
+      });
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") setPhotoUrl(reader.result);
+    };
+    reader.readAsDataURL(file);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!session?.userId) return;
 
-    if (!neverSetPassword && !currentPassword.trim()) {
+    const emailChanged = canEditEmail && email.trim().toLowerCase() !== (session.email || "").toLowerCase();
+    const wantsPassword = newPassword.length > 0 || confirmPassword.length > 0;
+    const nameChanged = isStaffProfile && fullName.trim() !== (session.displayName || "").trim();
+    const phoneChanged = isStaffProfile && phone.trim() !== (session.phone || "").trim();
+    const photoChanged = isStaffProfile && photoUrl.trim() !== (session.photoUrl || "").trim();
+    const profileChanged = nameChanged || phoneChanged || photoChanged;
+
+    if ((emailChanged || wantsPassword) && !neverSetPassword && !currentPassword.trim()) {
       toast({
         title: "Current password required",
-        description: "Enter your current password to save changes.",
+        description: "Enter your current password to change email or password.",
         variant: "destructive",
       });
       return;
     }
 
-    const emailChanged = email.trim().toLowerCase() !== (session.email || "").toLowerCase();
-    const wantsPassword = newPassword.length > 0 || confirmPassword.length > 0;
-
-    if (!emailChanged && !wantsPassword) {
+    if (!emailChanged && !wantsPassword && !profileChanged) {
       toast({
         title: "Nothing to update",
-        description: "Change your email or enter a new password.",
+        description: "Change a detail, your email, or enter a new password.",
         variant: "destructive",
       });
       return;
@@ -116,10 +166,16 @@ const Profile = () => {
         currentPassword,
         newEmail: emailChanged ? email.trim() : undefined,
         newPassword: wantsPassword ? newPassword : undefined,
+        fullName: isStaffProfile ? fullName.trim() : undefined,
+        phone: isStaffProfile ? phone.trim() : undefined,
+        photoUrl: isStaffProfile ? photoUrl.trim() : undefined,
       });
 
       localStorage.setItem("campusza_user", JSON.stringify(updated));
       setSession(updated);
+      setFullName(updated.displayName || "");
+      setPhone(updated.phone || "");
+      setPhotoUrl(updated.photoUrl || "");
       setEmail(updated.email || "");
       setCurrentPassword("");
       setNewPassword("");
@@ -162,7 +218,13 @@ const Profile = () => {
       <div className="max-w-lg space-y-6">
         <div>
           <h1 className="text-3xl font-display font-bold text-foreground">Profile</h1>
-          <p className="text-muted-foreground mt-1">Update your email and password</p>
+          <p className="text-muted-foreground mt-1">
+            {role === "staff"
+              ? "Update your name, phone, photo, or password"
+              : isStaffProfile
+                ? "Update your name, phone, photo, email, or password"
+                : "Update your email and password"}
+          </p>
         </div>
 
         {role === "student" ? (
@@ -173,6 +235,28 @@ const Profile = () => {
               </p>
               <Button variant="secondary" size="sm" asChild className="shrink-0">
                 <Link to="/parent">Open parent view</Link>
+              </Button>
+              </CardContent>
+            </Card>
+          ) : null}
+
+        {role === "student" ? (
+          <Card className="shadow-lg border-border/50">
+            <CardHeader className="pb-2">
+              <CardTitle className="font-display text-lg">Attendance</CardTitle>
+              <CardDescription>Current enrollment attendance</CardDescription>
+            </CardHeader>
+            <CardContent className="flex items-center justify-between gap-4">
+              <div>
+                <p className="text-3xl font-bold">{studentAttendance ? studentAttendance.percent : "—"}</p>
+                {studentAttendance ? (
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Present {studentAttendance.present} · Absent {studentAttendance.absent}
+                  </p>
+                ) : null}
+              </div>
+              <Button variant="outline" size="sm" asChild>
+                <Link to="/student">Back to Home</Link>
               </Button>
             </CardContent>
           </Card>
@@ -190,6 +274,28 @@ const Profile = () => {
                   {[session.className, session.rollNumber ? `Roll no. ${session.rollNumber}` : ""].filter(Boolean).join(" · ") || "Class details load after you sign in again."}
                 </p>
               </div>
+              </CardContent>
+            </Card>
+          ) : null}
+
+        {role === "student" ? (
+          <Card className="shadow-lg border-border/50">
+            <CardHeader className="pb-2">
+              <CardTitle className="font-display text-lg">Attendance</CardTitle>
+              <CardDescription>Current enrollment attendance</CardDescription>
+            </CardHeader>
+            <CardContent className="flex items-center justify-between gap-4">
+              <div>
+                <p className="text-3xl font-bold">{studentAttendance ? studentAttendance.percent : "—"}</p>
+                {studentAttendance ? (
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Present {studentAttendance.present} · Absent {studentAttendance.absent}
+                  </p>
+                ) : null}
+              </div>
+              <Button variant="outline" size="sm" asChild>
+                <Link to="/student">Back to Home</Link>
+              </Button>
             </CardContent>
           </Card>
         ) : null}
@@ -210,6 +316,60 @@ const Profile = () => {
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-4">
+              {isStaffProfile ? (
+                <div className="space-y-4 pb-3 border-b border-border">
+                  <div className="flex items-center gap-4">
+                    <div className="h-14 w-14 overflow-hidden rounded-full bg-muted flex items-center justify-center text-sm font-semibold shrink-0">
+                      {photoUrl ? (
+                        <img src={photoUrl} alt={fullName || displayName} className="h-full w-full object-cover" />
+                      ) : (
+                        (fullName || displayName).slice(0, 2).toUpperCase()
+                      )}
+                    </div>
+                    <div className="space-y-1.5 flex-1">
+                      <Label htmlFor="profile-photo-file">Photo</Label>
+                      <Input
+                        id="profile-photo-file"
+                        type="file"
+                        accept="image/*"
+                        onChange={(e) => handlePhotoFile(e.target.files?.[0])}
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="profile-photo-url">Photo URL (optional)</Label>
+                    <Input
+                      id="profile-photo-url"
+                      type="url"
+                      placeholder="https://…"
+                      value={photoUrl.startsWith("data:") ? "" : photoUrl}
+                      onChange={(e) => setPhotoUrl(e.target.value)}
+                      className="h-11"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="profile-name">Full name</Label>
+                    <Input
+                      id="profile-name"
+                      type="text"
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      className="h-11"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="profile-phone">Phone</Label>
+                    <Input
+                      id="profile-phone"
+                      type="tel"
+                      placeholder="9876543210"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      className="h-11"
+                    />
+                  </div>
+                </div>
+              ) : null}
               {generatedEmail ? null : (
               <div className="space-y-2">
                 <Label htmlFor="profile-email">Email</Label>
@@ -218,9 +378,16 @@ const Profile = () => {
                   type="email"
                   autoComplete="email"
                   value={email}
+                  disabled={!canEditEmail}
+                  readOnly={!canEditEmail}
                   onChange={(e) => setEmail(e.target.value)}
                   className="h-11"
                 />
+                {!canEditEmail ? (
+                  <p className="text-xs text-muted-foreground">
+                    Only your admin can change your sign-in email.
+                  </p>
+                ) : null}
               </div>
               )}
 
@@ -244,7 +411,7 @@ const Profile = () => {
                     {showCurrent ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
-                <p className="text-xs text-muted-foreground">Required to confirm any change.</p>
+                <p className="text-xs text-muted-foreground">Required only when changing email or password.</p>
               </div>
               )}
 

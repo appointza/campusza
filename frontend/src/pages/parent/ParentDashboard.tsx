@@ -31,31 +31,59 @@ function sessionName(): string {
   }
 }
 
+function localTimeGreeting(): string {
+  const hour = new Date().getHours();
+  if (hour < 12) return "Good morning";
+  if (hour < 17) return "Good afternoon";
+  return "Good evening";
+}
+
 export default function ParentDashboard() {
-  const { children, studentId, loading: childrenLoading, selectStudent } = useParentStudent();
+  const { children, studentId, activeChild, loading: childrenLoading, selectStudent } = useParentStudent();
   const [page, setPage] = useState<ParentDashboardPage>(emptyDashboard);
   const [loading, setLoading] = useState(true);
+  const childFirst = (activeChild?.studentname || "").trim().split(/\s+/)[0] || "";
+  const parentLabel = sessionName().startsWith("Parent")
+    ? sessionName()
+    : childFirst
+      ? `Parent of ${childFirst}`
+      : sessionName() || "Parent";
 
   useEffect(() => {
+    if (childrenLoading) return;
     if (!studentId) {
       setPage(emptyDashboard());
       setLoading(false);
       return;
     }
+    let cancelled = false;
     setLoading(true);
     parentService
       .getDashboard(studentId)
-      .then(setPage)
-      .catch(() => setPage(emptyDashboard()))
-      .finally(() => setLoading(false));
-  }, [studentId]);
+      .then((res) => {
+        if (!cancelled) setPage(res);
+      })
+      .catch(() => {
+        if (!cancelled) setPage(emptyDashboard());
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [studentId, childrenLoading]);
 
   return (
-    <DashboardLayout role="parent" userName={sessionName() || "Parent"}>
+    <DashboardLayout role="parent" userName={parentLabel}>
       <div className="mx-auto max-w-lg space-y-6">
         <div>
-          <h1 className="text-2xl font-display font-bold">Good morning{sessionName() ? `, ${sessionName().split(" ")[0]}` : ""}!</h1>
-          <p className="text-muted-foreground text-sm">Welcome to Campusza Parent Portal</p>
+          <h1 className="text-2xl font-display font-bold">
+            {localTimeGreeting()}, {parentLabel}!
+          </h1>
+          <p className="text-muted-foreground text-sm">
+            {childFirst ? `Viewing ${activeChild?.studentname || childFirst}` : "Welcome to Campusza Parent Portal"}
+          </p>
         </div>
 
         <ParentChildSelector
@@ -73,10 +101,14 @@ export default function ParentDashboard() {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-2xl font-bold">{loading ? "—" : page.attendancepercent30d}</p>
-              {page.attendanceinsufficientdata ? (
-                <p className="text-[10px] text-muted-foreground mt-1">Fewer than 5 recorded days</p>
-              ) : null}
+              {loading ? (
+                <div className="h-8 w-16 animate-pulse rounded bg-muted" />
+              ) : (
+                <p className="text-2xl font-bold">{page.attendancepercent30d}</p>
+              )}
+              <p className="text-[10px] text-muted-foreground mt-1">
+                Last 30 days{page.attendanceinsufficientdata ? " · fewer than 5 recorded" : ""}
+              </p>
             </CardContent>
           </Card>
           <Card className="shadow-sm">
@@ -86,7 +118,11 @@ export default function ParentDashboard() {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-2xl font-bold">{loading ? "—" : page.homeworkpendingcount}</p>
+              {loading ? (
+                <div className="h-8 w-10 animate-pulse rounded bg-muted" />
+              ) : (
+                <p className="text-2xl font-bold">{page.homeworkpendingcount}</p>
+              )}
               <p className="text-[10px] text-muted-foreground mt-1">Follow-up due</p>
             </CardContent>
           </Card>
@@ -97,7 +133,11 @@ export default function ParentDashboard() {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-2xl font-bold">{loading ? "—" : page.latestpublishedresultpercent}</p>
+              {loading ? (
+                <div className="h-8 w-16 animate-pulse rounded bg-muted" />
+              ) : (
+                <p className="text-2xl font-bold">{page.latestpublishedresultpercent}</p>
+              )}
               {page.latestpublishedseriesname ? (
                 <p className="text-[10px] text-muted-foreground mt-1 truncate">{page.latestpublishedseriesname}</p>
               ) : null}

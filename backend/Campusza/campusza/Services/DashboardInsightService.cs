@@ -498,6 +498,20 @@ namespace Campusza.Services.Campusza
         public async Task<(long count, List<DashboardPendingMarkRow> list)> GetDraftMarksPendingAsync(
             IDb db, string orgId, IReadOnlySet<string>? classIds, int limit)
         {
+            return await GetMarksPendingByStatusAsync(
+                db, orgId, classIds, limit, ExamMarksWorkflowStatuses.Draft);
+        }
+
+        public async Task<(long count, List<DashboardPendingMarkRow> list)> GetSubmittedMarksPendingAsync(
+            IDb db, string orgId, IReadOnlySet<string>? classIds, int limit)
+        {
+            return await GetMarksPendingByStatusAsync(
+                db, orgId, classIds, limit, ExamMarksWorkflowStatuses.Submitted);
+        }
+
+        private async Task<(long count, List<DashboardPendingMarkRow> list)> GetMarksPendingByStatusAsync(
+            IDb db, string orgId, IReadOnlySet<string>? classIds, int limit, string marksStatus)
+        {
             const string sql = @"
                 SELECT r.exam_series_id, ser.name AS series_name, r.class_id,
                        COALESCE(c.name, '') AS class_name, r.marks_status
@@ -505,14 +519,14 @@ namespace Campusza.Services.Campusza
                 INNER JOIN exam_series ser ON ser.id = r.exam_series_id AND ser.organization_id = r.organization_id
                 LEFT JOIN classes c ON c.id = r.class_id AND c.organization_id = r.organization_id
                 WHERE r.organization_id = @organization_id
-                  AND lower(r.marks_status) = lower(@draft)
+                  AND lower(r.marks_status) = lower(@status)
                   AND ser.is_active = true
                   AND lower(ser.status) NOT IN ('draft', 'cancelled')
                 ORDER BY ser.end_date DESC, c.name";
 
             var cmd = db.GetCommand(sql);
             db.AddParameter(cmd, "organization_id", DbTypes.Types.String).Value = orgId;
-            db.AddParameter(cmd, "draft", DbTypes.Types.String).Value = ExamMarksWorkflowStatuses.Draft;
+            db.AddParameter(cmd, "status", DbTypes.Types.String).Value = marksStatus;
 
             var allRows = new List<DashboardPendingMarkRow>();
             using (var reader = await db.Execute(cmd))
@@ -529,7 +543,7 @@ namespace Campusza.Services.Campusza
                         seriesname = reader["series_name"]?.ToString() ?? "",
                         classid = classId,
                         classname = reader["class_name"]?.ToString() ?? "",
-                        marksstatus = reader["marks_status"]?.ToString() ?? ExamMarksWorkflowStatuses.Draft,
+                        marksstatus = reader["marks_status"]?.ToString() ?? marksStatus,
                     });
                 }
             }

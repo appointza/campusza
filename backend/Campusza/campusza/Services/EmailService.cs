@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Mail;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 
 namespace Campusza.Services.Campusza
@@ -7,10 +8,12 @@ namespace Campusza.Services.Campusza
     public class EmailService : IEmailSender
     {
         private readonly IConfiguration config;
+        private readonly IHttpContextAccessor? httpContextAccessor;
 
-        public EmailService(IConfiguration config)
+        public EmailService(IConfiguration config, IHttpContextAccessor? httpContextAccessor = null)
         {
             this.config = config;
+            this.httpContextAccessor = httpContextAccessor;
         }
 
         private string? Resolve(string envKey, string configKey, string? defaultValue = null, params string[] alternateConfigKeys)
@@ -87,15 +90,89 @@ namespace Campusza.Services.Campusza
 
         public string ResolveFrontendBaseUrl()
         {
-            var fromEnv = Environment.GetEnvironmentVariable("CAMPUSZA_FRONTEND_BASE_URL");
+            var fromEnv = Environment.GetEnvironmentVariable("CAMPUSZA_PUBLIC_BASE_URL")
+                ?? Environment.GetEnvironmentVariable("CAMPUSZA_FRONTEND_BASE_URL");
             if (!string.IsNullOrWhiteSpace(fromEnv))
                 return fromEnv.Trim().TrimEnd('/');
+
+            var explicitConfig = config["App:PublicBaseUrl"] ?? config["Frontend:BaseUrl"];
+            if (!string.IsNullOrWhiteSpace(explicitConfig))
+                return explicitConfig.Trim().TrimEnd('/');
+
+            var fromRequest = ResolvePublicBaseUrlFromRequest(httpContextAccessor?.HttpContext?.Request);
+            if (!string.IsNullOrWhiteSpace(fromRequest))
+                return fromRequest;
+
             var fromConfig = config["ApplicationSettings:frontendBaseUrl"]
-                ?? config["Frontend:BaseUrl"]
                 ?? config["ApplicationSettings:baseUrl"];
             if (!string.IsNullOrWhiteSpace(fromConfig))
                 return fromConfig.Trim().TrimEnd('/');
             return "";
+        }
+
+        private string ResolvePublicBaseUrlFromRequest(HttpRequest? request)
+        {
+            if (request == null)
+                return "";
+
+            var forwardedHost = FirstHeaderValue(request.Headers["X-Forwarded-Host"]);
+            if (!string.IsNullOrWhiteSpace(forwardedHost))
+            {
+                var forwardedProto = FirstHeaderValue(request.Headers["X-Forwarded-Proto"]);
+                var scheme = !string.IsNullOrWhiteSpace(forwardedProto) ? forwardedProto : request.Scheme;
+                if (IsHttpScheme(scheme))
+                    return $"{scheme}://{forwardedHost}".TrimEnd('/');
+            }
+
+            var origin = FirstHeaderValue(request.Headers["Origin"]);
+            if (TryExtractBaseOrigin(origin, out var originBase))
+                return originBase;
+
+            var referer = FirstHeaderValue(request.Headers["Referer"]);
+            if (TryExtractBaseOrigin(referer, out var refererBase))
+                return refererBase;
+
+            if (request.Host.HasValue && IsHttpScheme(request.Scheme))
+            {
+                var hostOnly = request.Host.Host;
+                if (!IsLocalHost(hostOnly))
+                    return $"{request.Scheme}://{request.Host.Value}".TrimEnd('/');
+
+                var configuredFrontend = config["ApplicationSettings:frontendBaseUrl"];
+                if (string.IsNullOrWhiteSpace(configuredFrontend))
+                    return $"{request.Scheme}://{request.Host.Value}".TrimEnd('/');
+            }
+
+            return "";
+        }
+
+        private static string FirstHeaderValue(Microsoft.Extensions.Primitives.StringValues values)
+        {
+            var raw = values.ToString();
+            if (string.IsNullOrWhiteSpace(raw))
+                return "";
+            var comma = raw.IndexOf(',');
+            return (comma >= 0 ? raw[..comma] : raw).Trim();
+        }
+
+        private static bool IsHttpScheme(string? scheme) =>
+            string.Equals(scheme, "http", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(scheme, "https", StringComparison.OrdinalIgnoreCase);
+
+        private static bool IsLocalHost(string? host) =>
+            string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(host, "127.0.0.1", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(host, "::1", StringComparison.OrdinalIgnoreCase);
+
+        private static bool TryExtractBaseOrigin(string? rawUrl, out string baseOrigin)
+        {
+            baseOrigin = "";
+            if (string.IsNullOrWhiteSpace(rawUrl) || string.Equals(rawUrl, "null", StringComparison.OrdinalIgnoreCase))
+                return false;
+            if (!Uri.TryCreate(rawUrl.Trim(), UriKind.Absolute, out var uri) || !IsHttpScheme(uri.Scheme))
+                return false;
+            baseOrigin = uri.GetLeftPart(UriPartial.Authority).TrimEnd('/');
+            return !string.IsNullOrWhiteSpace(baseOrigin);
         }
     }
 }

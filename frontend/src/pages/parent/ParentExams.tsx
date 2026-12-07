@@ -9,8 +9,10 @@ export default function ParentExams() {
   const [exams, setExams] = useState<{ subjectname: string; examdate: string; seriesname: string }[]>([]);
 
   useEffect(() => {
-    if (!studentId) return;
+    if (childLoading || !studentId) return;
+    let cancelled = false;
     parentService.getExamTimetablePage(studentId).then((data) => {
+      if (cancelled) return;
       const raw = data as Record<string, unknown>;
       setExams(
         Array.isArray(raw.exams)
@@ -24,8 +26,13 @@ export default function ParentExams() {
             })
           : [],
       );
+    }).catch(() => {
+      if (!cancelled) setExams([]);
     });
-  }, [studentId]);
+    return () => {
+      cancelled = true;
+    };
+  }, [studentId, childLoading]);
 
   return (
     <DashboardLayout role="parent" userName="Parent">

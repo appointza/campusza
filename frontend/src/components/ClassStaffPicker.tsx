@@ -187,7 +187,7 @@ export function ClassStaffPicker({
           ) : (
             staffOptions.map((staff) => (
               <SelectItem key={staff.id} value={staff.id}>
-                {staff.department?.trim() ? `${staff.name} - ${staff.department.trim()}` : staff.name}
+                {staff.name}
               </SelectItem>
             ))
           )}

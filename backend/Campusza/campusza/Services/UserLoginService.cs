@@ -45,7 +45,7 @@ namespace Campusza.Services.Campusza
 
                 var effectiveRole = await ResolveEffectiveLoginRoleAsync(db, user, staffId);
 
-                return new UserLoginRes
+                var loginRes = new UserLoginRes
                 {
                     userId = user.id,
                     email = user.email,
@@ -57,7 +57,29 @@ namespace Campusza.Services.Campusza
                     isfactory = user.isFactory,
                     displayname = OwnerDisplayName(user.username, user.email),
                 };
+                await AttachStaffCard(db, loginRes);
+                return loginRes;
             }
+        }
+
+        public async Task<UserMobileCheckRes> CheckMobile(UserMobileCheckReq? req)
+        {
+            string mobile = StudentUserService.NormalizeMobile(req?.mobile ?? "");
+            if (mobile.Length < 8)
+                return new UserMobileCheckRes { status = "none" };
+
+            using IDb db = await dbprovider.GetDb();
+            await db.Connect();
+
+            var user = await GetStudentUserByMobile(db, mobile, req?.organizationid?.Trim() ?? "");
+            if (user == null || !string.Equals(user.status, "active", StringComparison.OrdinalIgnoreCase))
+                return new UserMobileCheckRes { status = "none" };
+
+            var stillUsingDob = await IsStudentPasswordStillDobAsync(db, user);
+            return new UserMobileCheckRes
+            {
+                status = stillUsingDob ? "dob_required" : "pin_required",
+            };
         }
 
         public async Task<UserLoginRes> LoginWithMobile(UserMobileLoginReq req)
@@ -81,10 +103,23 @@ namespace Campusza.Services.Campusza
             bool matchedSecret = string.Equals(user.passwordHash, rawHash, StringComparison.OrdinalIgnoreCase);
             bool matchedDob = !string.IsNullOrEmpty(dobHash) && string.Equals(user.passwordHash, dobHash, StringComparison.OrdinalIgnoreCase);
             if (!matchedSecret && !matchedDob)
+            {
+                var stillUsingDob = await IsStudentPasswordStillDobAsync(db, user);
+                if (dobShaped && !stillUsingDob)
+                {
+                    throw new AppException(AppException.ErrorCodes.InvalidCredential,
+                        "You already set a PIN. Switch to PIN and enter your 4 to 6 digit PIN.");
+                }
+                if (!dobShaped && stillUsingDob)
+                {
+                    throw new AppException(AppException.ErrorCodes.InvalidCredential,
+                        "First time signing in? Use your date of birth (dd/mm/yyyy).");
+                }
                 throw new AppException(AppException.ErrorCodes.InvalidCredential,
                     dobShaped
                         ? "That date of birth does not match this mobile number."
                         : "That PIN or password does not match this mobile number.");
+            }
 
             if (!string.Equals(user.status, "active", StringComparison.OrdinalIgnoreCase))
                 throw new AppException(AppException.ErrorCodes.InvalidCredential, "User is not active.");
@@ -213,6 +248,27 @@ namespace Campusza.Services.Campusza
             await SetFamilySecret(new FamilySecretReq { userId = req.userId, pin = code });
         }
 
+        private static async Task AttachStaffCard(IDb db, UserLoginRes res)
+        {
+            if (string.IsNullOrWhiteSpace(res.staffId)) return;
+            var cmd = db.GetCommand(@"
+                SELECT full_name, first_name, last_name, phone, photo_url
+                FROM staff
+                WHERE id = @id
+                LIMIT 1");
+            db.AddParameter(cmd, "id", DbTypes.Types.String).Value = res.staffId.Trim();
+            using var reader = await db.Execute(cmd);
+            if (!await reader.ReadAsync()) return;
+            string full = reader["full_name"]?.ToString() ?? "";
+            string first = reader["first_name"]?.ToString() ?? "";
+            string last = reader["last_name"]?.ToString() ?? "";
+            var resolvedName = string.IsNullOrWhiteSpace(full) ? $"{first} {last}".Trim() : full.Trim();
+            if (!string.IsNullOrWhiteSpace(resolvedName))
+                res.displayname = resolvedName;
+            res.phone = reader["phone"]?.ToString() ?? "";
+            res.photourl = reader["photo_url"]?.ToString() ?? "";
+        }
+
         private static async Task AttachStudentCard(IDb db, UserLoginRes res)
         {
             if (string.IsNullOrWhiteSpace(res.studentId)) return;
@@ -247,8 +303,12 @@ namespace Campusza.Services.Campusza
                 if (user == null)
                     throw new AppException(AppException.ErrorCodes.UserNotFound, "User not found.");
 
+                var wantsCredentialChange =
+                    (!string.IsNullOrWhiteSpace(req.newEmail) && !req.newEmail.Trim().Equals(user.email, StringComparison.OrdinalIgnoreCase))
+                    || !string.IsNullOrWhiteSpace(req.newPassword);
+
                 skipCurrent = user.passwordSetupRequired;
-                if (!skipCurrent)
+                if (!skipCurrent && wantsCredentialChange)
                 {
                     if (string.IsNullOrWhiteSpace(req.currentPassword))
                         throw new AppException(AppException.ErrorCodes.BadRequest, "Current password is required.");
@@ -258,13 +318,15 @@ namespace Campusza.Services.Campusza
                 }
 
                 string targetEmail = user.email;
-                if (!string.IsNullOrWhiteSpace(req.newEmail))
+                if (!string.IsNullOrWhiteSpace(req.newEmail)
+                    && !req.newEmail.Trim().Equals(user.email, StringComparison.OrdinalIgnoreCase))
                 {
+                    if (string.Equals(user.role, "staff", StringComparison.OrdinalIgnoreCase))
+                        throw new AppException(AppException.ErrorCodes.BadRequest, "Only your admin can change your sign-in email.");
                     targetEmail = req.newEmail.Trim();
                     if (targetEmail.Length < 3 || targetEmail.IndexOf('@') < 1)
                         throw new AppException(AppException.ErrorCodes.BadRequest, "Enter a valid email address.");
-                    if (!targetEmail.Equals(user.email, StringComparison.OrdinalIgnoreCase)
-                        && await EmailTakenByAnotherUser(db, targetEmail, user.id))
+                    if (await EmailTakenByAnotherUser(db, targetEmail, user.id))
                     {
                         throw new AppException(AppException.ErrorCodes.BadRequest, "That email is already in use.");
                     }
@@ -292,6 +354,7 @@ namespace Campusza.Services.Campusza
                     && !string.IsNullOrWhiteSpace(user.profileId))
                 {
                     await SyncStaffEmail(db, user.profileId, user.organizationId, targetEmail);
+                    await SyncStaffContactDetailsAsync(db, user.profileId, user.organizationId, req.fullName, req.phone, req.photoUrl);
                 }
 
                 var org = await GetOrganization(db, user.organizationId);
@@ -312,8 +375,51 @@ namespace Campusza.Services.Campusza
                     passwordsetuprequired = user.passwordSetupRequired && string.IsNullOrWhiteSpace(req.newPassword)
                 };
                 await AttachStudentCard(db, profileResult);
+                await AttachStaffCard(db, profileResult);
                 return profileResult;
             }
+        }
+
+        private static async Task SyncStaffContactDetailsAsync(
+            IDb db,
+            string staffProfileId,
+            string organizationId,
+            string? fullName,
+            string? phone,
+            string? photoUrl)
+        {
+            var hasName = fullName != null;
+            var hasPhone = phone != null;
+            var hasPhoto = photoUrl != null;
+            if (!hasName && !hasPhone && !hasPhoto)
+                return;
+
+            var nameTrim = (fullName ?? "").Trim();
+            var parts = nameTrim.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            var first = parts.Length > 0 ? parts[0] : "";
+            var last = parts.Length > 1 ? string.Join(" ", parts.Skip(1)) : "";
+
+            var cmd = db.GetCommand(@"
+                UPDATE staff
+                SET full_name = CASE WHEN @has_name AND @full_name <> '' THEN @full_name ELSE full_name END,
+                    first_name = CASE WHEN @has_name AND @first_name <> '' THEN @first_name ELSE first_name END,
+                    last_name = CASE WHEN @has_name THEN @last_name ELSE last_name END,
+                    phone = CASE WHEN @has_phone THEN @phone ELSE phone END,
+                    photo_url = CASE WHEN @has_photo THEN @photo_url ELSE photo_url END,
+                    updated_at = @updated_at
+                WHERE id = @id AND organization_id = @organization_id");
+            db.AddParameter(cmd, "has_name", DbTypes.Types.Boolean).Value = hasName && !string.IsNullOrWhiteSpace(nameTrim);
+            db.AddParameter(cmd, "full_name", DbTypes.Types.String).Value = nameTrim;
+            db.AddParameter(cmd, "first_name", DbTypes.Types.String).Value = first;
+            db.AddParameter(cmd, "last_name", DbTypes.Types.String).Value = last;
+            db.AddParameter(cmd, "has_phone", DbTypes.Types.Boolean).Value = hasPhone;
+            db.AddParameter(cmd, "phone", DbTypes.Types.String).Value = (phone ?? "").Trim();
+            db.AddParameter(cmd, "has_photo", DbTypes.Types.Boolean).Value = hasPhoto;
+            db.AddParameter(cmd, "photo_url", DbTypes.Types.String).Value = (photoUrl ?? "").Trim();
+            db.AddParameter(cmd, "updated_at", DbTypes.Types.DateTime).Value = DateTime.UtcNow;
+            db.AddParameter(cmd, "id", DbTypes.Types.String).Value = staffProfileId;
+            db.AddParameter(cmd, "organization_id", DbTypes.Types.String).Value = organizationId;
+            await db.ExecuteNonQuery(cmd);
         }
 
         private sealed class UserRow
@@ -355,6 +461,25 @@ namespace Campusza.Services.Campusza
             if (await reader.ReadAsync())
                 return MapUserRow(reader);
             return null;
+        }
+
+        private async Task<bool> IsStudentPasswordStillDobAsync(IDb db, UserRow user)
+        {
+            if (string.IsNullOrWhiteSpace(user.profileId))
+                return false;
+
+            var cmd = db.GetCommand("SELECT date_of_birth FROM students WHERE id = @id LIMIT 1");
+            db.AddParameter(cmd, "id", DbTypes.Types.String).Value = user.profileId;
+            using var reader = await db.Execute(cmd);
+            if (!await reader.ReadAsync() || reader[0] == DBNull.Value)
+                return false;
+
+            var dob = Convert.ToDateTime(reader[0]);
+            if (!StudentUserService.TryFormatDobPassword(dob, out var dobPassword))
+                return false;
+
+            var dobHash = cryptography.CalculateSHA256Hash(dobPassword);
+            return string.Equals(user.passwordHash, dobHash, StringComparison.OrdinalIgnoreCase);
         }
 
         private static string OwnerDisplayName(string? username, string? email)

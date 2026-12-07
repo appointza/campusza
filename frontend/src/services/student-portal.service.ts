@@ -251,4 +251,18 @@ export const studentPortalService = {
     );
     return mapDashboard(response.data.item ?? {});
   },
+
+  async getFeePage(): Promise<Record<string, unknown>> {
+    const response = await apiClient.post<ActionRes<Record<string, unknown>>>(
+      "/campusza/page/GetStudentFeePage",
+      {
+        item: {
+          email: sessionEmail(),
+          organizationid: sessionOrg(),
+          studentid: sessionStudentId(),
+        },
+      },
+    );
+    return response.data.item ?? {};
+  },
 };

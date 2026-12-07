@@ -23,8 +23,11 @@ namespace Campusza.Services.Campusza
                     if (doc.RootElement.TryGetProperty("timezone", out var tzEl))
                     {
                         var raw = tzEl.GetString()?.Trim();
-                        if (!string.IsNullOrWhiteSpace(raw))
+                        if (!string.IsNullOrWhiteSpace(raw)
+                            && !string.Equals(raw, "UTC", StringComparison.OrdinalIgnoreCase))
+                        {
                             tzId = raw;
+                        }
                     }
                 }
                 catch

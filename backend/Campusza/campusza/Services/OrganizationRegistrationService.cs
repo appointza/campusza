@@ -301,7 +301,7 @@ namespace Campusza.Services.Campusza
                 termsPerYear = 2,
                 dateFormat = "YYYY-MM-DD",
                 timeFormat = "24h",
-                timezone = "UTC",
+                timezone = ExamOrganizationTimeService.DefaultTimeZoneId,
                 currency = "USD",
                 language = "en",
                 allowStudentRegistration = false,

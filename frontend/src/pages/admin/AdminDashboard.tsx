@@ -158,7 +158,7 @@ const AdminDashboard = () => {
             count={page.staffabsenttoday}
             loading={loading}
             emptyMessage="No approved leave today."
-            footerHref="/admin/schedule"
+            footerHref="/admin/schedule?tab=leave"
             footerLabel="Manage leave"
           >
             {!loading && page.staffabsenttodaylist.length === 0 ? (

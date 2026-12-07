@@ -74,7 +74,7 @@ namespace Campusza.Controllers.Campusza
         }
 
         [HttpPost("Invite")]
-        public async Task<ActionResult<ActionRes<string>>> Invite(ActionReq<CampusModels.StaffInviteReq> req)
+        public async Task<ActionResult<ActionRes<CampusModels.StaffInviteRes>>> Invite(ActionReq<CampusModels.StaffInviteReq> req)
         {
             var staff = new CampusModels.Staff
             {
@@ -83,7 +83,7 @@ namespace Campusza.Controllers.Campusza
                 organizationid = req.item.organizationid,
                 email = req.item.email,
             };
-            return Ok(new ActionRes<string> { item = await staffService.InviteToApp(staff) });
+            return Ok(new ActionRes<CampusModels.StaffInviteRes> { item = await staffService.InviteToApp(staff) });
         }
 
         [HttpPost("Delete")]
