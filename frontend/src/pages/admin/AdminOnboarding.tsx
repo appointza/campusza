@@ -29,7 +29,7 @@ import { rememberInstitutionType } from "@/utils/org-terminology";
 import { useAdminAcademicYear } from "@/contexts/AdminAcademicYearContext";
 import { shortYear } from "@/utils/class-label";
 import { formatShortDate } from "@/utils/date";
-import { formatDateIndia } from "@/utils/format-date-india";
+import { formatDateIndian } from "@/utils/format-date-india";
 import { orgTerms } from "@/utils/org-terminology";
 import { writeAcademicYearId } from "@/utils/academic-year-session";
 import { withGradeSubjectIdsForScope } from "@/utils/grade-period-scope";
@@ -1180,7 +1180,7 @@ const AdminOnboarding = () => {
         (s) => s.isActive !== false
       );
       const subjectIds = subjectRefs.map((s) => s.id);
-      // Same data Period times → Save grade subjects writes, so exams can use these subjects immediately.
+      // Save grade subjects so exams can use these subjects immediately.
       if (subjectIds.length > 0) {
         const updatedGrade = await referenceValueService.update({
           ...grade,
@@ -1194,9 +1194,18 @@ const AdminOnboarding = () => {
         setRefs((prev) => prev.map((r) => (r.id === updatedGrade.id ? updatedGrade : r)));
       }
 
-      // Don't auto-assign all subjects to every class during setup.
-      // Owner can configure subjects later under Classes or Bell Schedule.
-      const classSubjects: ClassSubject[] = [];
+      // Assign all subjects for exam marks to work
+      const classSubjects: ClassSubject[] = subjectRefs.map((s) => ({
+        id: crypto.randomUUID(),
+        subjectId: s.id,
+        subjectName: s.name,
+        teacherId: "",
+        teacherName: "",
+        weeklyHours: 0,
+        isOptional: false,
+        organizationId: "",
+        isActive: true,
+      }));
 
       const created = await classService.create({
         name: `${grade.name}-${section.name}`,
@@ -1219,7 +1228,9 @@ const AdminOnboarding = () => {
       setClassForm({ grade: "", section: "", roomId: rooms.length === 1 ? rooms[0].id : room.id });
       toast({
         title: "Class created",
-        description: `${grade.name}-${section.name} is ready. Add subjects under Classes or Bell Schedule.`,
+        description: subjectIds.length > 0
+          ? `${grade.name}-${section.name} is ready with ${subjectIds.length} subject(s) for exams.`
+          : `${grade.name}-${section.name} is ready.`,
       });
     } catch {
       toast({ title: "Could not create the class", description: "Check the room and term, then try again.", variant: "destructive" });
@@ -1883,7 +1894,7 @@ const AdminOnboarding = () => {
                     {termsForSelectedYear.map((t) => (
                       <li key={t.id}>
                         {t.name}
-                        {t.startDate && t.endDate ? ` (${formatDateIndia(t.startDate)} → ${formatDateIndia(t.endDate)})` : ""}
+                        {t.startDate && t.endDate ? ` (${formatDateIndian(t.startDate)} → ${formatDateIndian(t.endDate)})` : ""}
                       </li>
                     ))}
                   </ul>

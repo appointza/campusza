@@ -78,12 +78,12 @@ export function isDateInRange(ymd: string, startYmd: string, endYmd: string): bo
 }
 
 const SHORT_DATE_OPTS: Intl.DateTimeFormatOptions = {
-  day: "numeric",
+  day: "2-digit",
   month: "short",
   year: "numeric",
 };
 
-/** e.g. 21 Sep 2026 (en-GB, matches admin schedule week labels). */
+/** e.g. 07 Dec 2026 (Indian format with 2-digit day). */
 export function formatShortDate(ymd: string): string {
   const key = ymd.slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) return ymd;

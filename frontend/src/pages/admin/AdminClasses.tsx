@@ -587,12 +587,19 @@ const AdminClasses = () => {
     const capacity = Number(cls.capacity) || 0;
     const historical = Number(cls.historicalStudents) || 0;
     
+    // Show historical count if meaningful
     if (enrolled === 0 && historical > 0) {
-      return `${historical} student${historical === 1 ? "" : "s"} completed`;
+      return `${historical} completed`;
     }
     
+    // Show enrolled/seats when capacity is set
     if (capacity > 0) {
-      return `${enrolled} enrolled / ${capacity} seats`;
+      const base = `${enrolled} enrolled / ${capacity} seats`;
+      // Add completed count if there are completed students beyond enrolled
+      if (historical > enrolled) {
+        return `${base} · ${historical - enrolled} completed`;
+      }
+      return base;
     }
     
     return `${enrolled} enrolled`;
@@ -1251,6 +1258,12 @@ const AdminClasses = () => {
                     </div>
                   ) : (
                     <dl className="mt-2 grid grid-cols-1 min-[360px]:grid-cols-2 gap-x-2 gap-y-1.5 text-xs border-t border-border/50 pt-2 min-w-0">
+                      {isCollege && cls.subject && cls.subject !== "All Subjects" ? (
+                      <div className="min-w-0 col-span-2">
+                        <dt className="text-muted-foreground">Subject</dt>
+                        <dd className="font-medium truncate">{cls.subject}</dd>
+                      </div>
+                      ) : null}
                       <div className="min-w-0">
                         <dt className="text-muted-foreground">{isCollege ? "Mentor" : "Class teacher"}</dt>
                         <dd
@@ -1264,6 +1277,17 @@ const AdminClasses = () => {
                         <dt className="text-muted-foreground">Room</dt>
                         <dd className="font-medium truncate">{displayRoom(cls.room)}</dd>
                       </div>
+                      {isCollege ? (
+                      <div className="min-w-0">
+                        <dt className="text-muted-foreground">Asst. mentor</dt>
+                        <dd
+                          className="font-medium truncate"
+                          title={displayPersonName(cls.assistantMentorName, "Not assigned")}
+                        >
+                          {displayPersonName(cls.assistantMentorName, "Not assigned")}
+                        </dd>
+                      </div>
+                      ) : null}
                     </dl>
                   )}
 

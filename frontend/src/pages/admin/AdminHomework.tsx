@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { classDisplayName } from "@/utils/class-label";
-import { formatDateIndia } from "@/utils/format-date-india";
+import { formatDateIndian } from "@/utils/format-date-india";
 import {
   homeworkService,
   type AdminHomeworkClassCard,
@@ -152,7 +152,7 @@ const AdminHomework = () => {
                           {item.staffname}
                         </span>
                       )}
-                      {item.duedate ? <span>Due: {formatDateIndia(item.duedate)}</span> : <span>No due date</span>}
+                      {item.duedate ? <span>Due: {formatDateIndian(item.duedate)}</span> : <span>No due date</span>}
                     </div>
                   </div>
                 ))}
