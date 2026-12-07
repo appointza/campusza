@@ -390,30 +390,48 @@ export function ExamMarksRegisterPage({ role }: Props) {
               </div>
             ) : null}
             {isAdmin ? (
-              <Button
-                variant="default"
-                onClick={async () => {
-                  if (!window.confirm("Publish exam results for this entire series? Students will see results after this.")) {
-                    return;
-                  }
-                  try {
-                    const res = (await examService.publishExamResults(seriesId)) as Record<string, unknown>;
-                    if (res.success === false) {
-                      toast({
-                        title: "Publication blocked",
-                        description: Array.isArray(res.errors) ? (res.errors as string[]).join(" ") : "",
-                        variant: "destructive",
-                      });
-                    } else {
-                      toast({ title: "Results published" });
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="default"
+                  onClick={async () => {
+                    if (!window.confirm("Publish exam results for this entire series? This auto-approves complete registers and makes results visible to students.")) {
+                      return;
                     }
-                  } catch {
-                    toast({ title: "Publish failed", variant: "destructive" });
-                  }
-                }}
-              >
-                Publish results
-              </Button>
+                    try {
+                      const res = (await examService.publishExamResults(seriesId)) as Record<string, unknown>;
+                      if (res.success === false) {
+                        const errors = Array.isArray(res.errors) ? (res.errors as string[]) : [];
+                        const readable = errors.map(err => {
+                          // Replace any GUIDs with friendly text
+                          return err.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, 'this class');
+                        }).join(" ");
+                        toast({
+                          title: "Publication blocked",
+                          description: readable || "Some class registers are not ready. Check marks and try again.",
+                          variant: "destructive",
+                        });
+                      } else {
+                        toast({ title: "Results published successfully" });
+                        await reload();
+                      }
+                    } catch (error) {
+                      const msg = error instanceof Error ? error.message : String(error);
+                      toast({ 
+                        title: "Publish failed", 
+                        description: msg.includes('GUID') || msg.match(/[0-9a-f]{8}-[0-9a-f]{4}/i) 
+                          ? "Some registers need approval. Open Approvals to review."
+                          : "Check your connection and try again.",
+                        variant: "destructive" 
+                      });
+                    }
+                  }}
+                >
+                  Approve & publish results
+                </Button>
+                <p className="text-sm text-muted-foreground self-center">
+                  Auto-approves complete registers · Students will see results
+                </p>
+              </div>
             ) : null}
           </div>
         ) : null}
