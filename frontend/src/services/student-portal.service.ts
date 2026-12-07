@@ -237,6 +237,51 @@ function mapDashboard(raw: Record<string, unknown>): StudentDashboardPage {
   };
 }
 
+export interface StudentProfileData {
+  studentId: string;
+  studentName: string;
+  admissionNumber: string;
+  photoUrl: string;
+  className: string;
+  grade: string;
+  section: string;
+  rollNumber?: number;
+  dateOfBirth?: string;
+  mobile?: string;
+  guardians: Array<{
+    name: string;
+    relation: string;
+    mobile: string;
+  }>;
+  usesPin: boolean;
+}
+
+function mapProfile(raw: Record<string, unknown>): StudentProfileData {
+  return {
+    studentId: String(raw.studentid ?? ""),
+    studentName: String(raw.studentname ?? ""),
+    admissionNumber: String(raw.admissionnumber ?? ""),
+    photoUrl: String(raw.photourl ?? ""),
+    className: String(raw.classname ?? ""),
+    grade: String(raw.grade ?? ""),
+    section: String(raw.section ?? ""),
+    rollNumber: raw.rollnumber != null ? Number(raw.rollnumber) : undefined,
+    dateOfBirth: String(raw.dateofbirth ?? ""),
+    mobile: String(raw.mobile ?? ""),
+    guardians: Array.isArray(raw.guardians)
+      ? raw.guardians.map((g) => {
+          const item = g as Record<string, unknown>;
+          return {
+            name: String(item.name ?? ""),
+            relation: String(item.relation ?? ""),
+            mobile: String(item.mobile ?? ""),
+          };
+        })
+      : [],
+    usesPin: Boolean(raw.usespin),
+  };
+}
+
 export const studentPortalService = {
   async getDashboard(): Promise<StudentDashboardPage> {
     const response = await apiClient.post<ActionRes<Record<string, unknown>>>(
@@ -250,6 +295,20 @@ export const studentPortalService = {
       },
     );
     return mapDashboard(response.data.item ?? {});
+  },
+
+  async getProfile(): Promise<StudentProfileData> {
+    const response = await apiClient.post<ActionRes<Record<string, unknown>>>(
+      "/campusza/page/GetStudentProfilePage",
+      {
+        item: {
+          email: sessionEmail(),
+          organizationid: sessionOrg(),
+          studentid: sessionStudentId(),
+        },
+      },
+    );
+    return mapProfile(response.data.item ?? {});
   },
 
   async getFeePage(): Promise<Record<string, unknown>> {
