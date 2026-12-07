@@ -1,7 +1,30 @@
 import type { WeekRange } from "../types";
 import { isPastDateYmd, localDateYmd } from "@/utils/date";
+import type { SchoolCalendarWeeklyRule } from "@/models/school-calendar.model";
+import { WEEKDAY_LABELS } from "@/models/school-calendar.model";
 
 export const WORKING_DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
+
+/**
+ * Calculate working days based on weekly off-day settings.
+ * Returns days that are NOT marked as closed in weeklyRules.
+ */
+export function getWorkingDaysFromRules(weeklyRules: SchoolCalendarWeeklyRule[]): typeof WORKING_DAYS[number][] {
+  if (!weeklyRules || weeklyRules.length === 0) {
+    return [...WORKING_DAYS];
+  }
+  
+  const closedWeekdays = new Set(
+    weeklyRules
+      .filter((rule) => rule.dayType === "closed")
+      .map((rule) => rule.weekday)
+  );
+  
+  return WORKING_DAYS.filter((day) => {
+    const weekdayIndex = WEEKDAY_LABELS.indexOf(day as typeof WEEKDAY_LABELS[number]);
+    return weekdayIndex >= 0 && !closedWeekdays.has(weekdayIndex);
+  });
+}
 
 export function startOfWeek(date: Date, weekStartsOnMonday = true): Date {
   const d = new Date(date);

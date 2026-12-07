@@ -582,21 +582,32 @@ const AdminClasses = () => {
     return terms.find((t) => t.id === termId)?.name || termId;
   };
 
-  const formatClassStudentCount = (cls: Pick<ClassData, "students" | "historicalStudents">) => {
-    const current = Number(cls.students) || 0;
+  const formatClassStudentCount = (cls: Pick<ClassData, "students" | "capacity" | "historicalStudents">) => {
+    const enrolled = Number(cls.students) || 0;
+    const capacity = Number(cls.capacity) || 0;
     const historical = Number(cls.historicalStudents) || 0;
-    if (current === 0 && historical > 0) {
-      return `${historical} student${historical === 1 ? "" : "s"} completed`;
+    
+    // Show historical count if meaningful
+    if (enrolled === 0 && historical > 0) {
+      return `${historical} completed`;
     }
-    if (current > 0 && historical > current) {
-      return `${current} student${current === 1 ? "" : "s"} · ${historical - current} completed`;
+    
+    // Show enrolled/seats when capacity is set
+    if (capacity > 0) {
+      const base = `${enrolled} enrolled / ${capacity} seats`;
+      // Add completed count if there are completed students beyond enrolled
+      if (historical > enrolled) {
+        return `${base} · ${historical - enrolled} completed`;
+      }
+      return base;
     }
-    return `${current} student${current === 1 ? "" : "s"}`;
+    
+    return `${enrolled} enrolled`;
   };
 
   const displayRoom = (roomId?: string) => {
     const name = getRoomName(roomId)?.trim();
-    return name || "Not set";
+    return name || "Not assigned";
   };
 
   const filteredClasses = classesData.filter((cls) => {
@@ -714,7 +725,7 @@ const AdminClasses = () => {
     if (!addFormData.grade || !addFormData.section || !addFormData.academicYear || !addFormData.termId || !addFormData.capacity) {
       toast({
         title: "Missing fields",
-        description: "Grade, section, academic year, term, and capacity are required. Room can be Not set.",
+        description: "Grade, section, academic year, term, and capacity are required. Room can be Not assigned.",
         variant: "destructive",
       });
       return;
@@ -1254,7 +1265,7 @@ const AdminClasses = () => {
                       </div>
                       ) : null}
                       <div className="min-w-0">
-                        <dt className="text-muted-foreground">{isCollege ? "Mentor" : "Teacher"}</dt>
+                        <dt className="text-muted-foreground">{isCollege ? "Mentor" : "Class teacher"}</dt>
                         <dd
                           className="font-medium truncate"
                           title={displayPersonName(cls.mentorName || cls.teacher, "Not assigned")}
@@ -1266,14 +1277,7 @@ const AdminClasses = () => {
                         <dt className="text-muted-foreground">Room</dt>
                         <dd className="font-medium truncate">{displayRoom(cls.room)}</dd>
                       </div>
-                      {!isCollege ? (
-                      <div className="min-w-0 col-span-2">
-                        <dt className="text-muted-foreground">Schedule</dt>
-                        <dd className="font-medium truncate" title={cls.schedule || "—"}>
-                          {cls.schedule || "—"}
-                        </dd>
-                      </div>
-                      ) : (
+                      {isCollege ? (
                       <div className="min-w-0">
                         <dt className="text-muted-foreground">Asst. mentor</dt>
                         <dd
@@ -1283,7 +1287,7 @@ const AdminClasses = () => {
                           {displayPersonName(cls.assistantMentorName, "Not assigned")}
                         </dd>
                       </div>
-                      )}
+                      ) : null}
                     </dl>
                   )}
 

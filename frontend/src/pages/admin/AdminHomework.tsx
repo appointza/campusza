@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { classDisplayName } from "@/utils/class-label";
-import { formatShortDate } from "@/utils/date";
+import { formatDateIndian } from "@/utils/format-date-india";
 import {
   homeworkService,
   type AdminHomeworkClassCard,
@@ -152,7 +152,7 @@ const AdminHomework = () => {
                           {item.staffname}
                         </span>
                       )}
-                      {item.duedate ? <span>Due: {formatShortDate(item.duedate)}</span> : <span>No due date</span>}
+                      {item.duedate ? <span>Due: {formatDateIndian(item.duedate)}</span> : <span>No due date</span>}
                     </div>
                   </div>
                 ))}
@@ -171,7 +171,7 @@ const AdminHomework = () => {
           <div>
             <h1 className="text-3xl font-display font-bold text-foreground">Homework</h1>
             <p className="text-muted-foreground mt-1">
-              View homework by class — click a card or press Enter to see details
+              View homework by class — click a card or press Enter to see details. Teachers add homework from their portal.
             </p>
           </div>
           <div className="flex items-center gap-2">

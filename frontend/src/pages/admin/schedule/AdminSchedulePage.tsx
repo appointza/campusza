@@ -53,7 +53,7 @@ import {
   getOverridesForWeek,
   setOverridesForWeek,
 } from "./utils/weekly-overrides";
-import { WORKING_DAYS } from "./utils/schedule-week";
+import { WORKING_DAYS, getWorkingDaysFromRules } from "./utils/schedule-week";
 import {
   getAffectedSchedulesForWeek,
   isReplacementTeacherBusy,
@@ -87,7 +87,10 @@ export default function AdminSchedulePage() {
     gradePeriodsByGrade,
     classGradeMap,
     replacementsForWeek,
+    weeklyRules,
   } = useScheduleData(weekRange, overrideVersion);
+  
+  const workingDays = useMemo(() => getWorkingDaysFromRules(weeklyRules), [weeklyRules]);
 
   const [viewMode, setViewMode] = useState<ScheduleViewMode>("teacher");
   const [teacherSearch, setTeacherSearch] = useState("");
@@ -200,7 +203,7 @@ export default function AdminSchedulePage() {
     [teacherEntries]
   );
 
-  const totalTeachingSlots = teacherRows.filter((r) => !r.isBreak).length * WORKING_DAYS.length;
+  const totalTeachingSlots = teacherRows.filter((r) => !r.isBreak).length * workingDays.length;
   const freePeriods = Math.max(0, totalTeachingSlots - teacherEntries.length);
 
   const leavesForTeacherWeek = useMemo(() => {
@@ -725,6 +728,7 @@ export default function AdminSchedulePage() {
                 ) : null}
                 <ScheduleTimetableGrid
                   rows={teacherRows}
+                  days={workingDays}
                   loading={loading}
                   getEntries={(day, time) =>
                     teacherEntries.filter((e) => e.day === day && e.time === time)
@@ -776,6 +780,7 @@ export default function AdminSchedulePage() {
               ) : (
                 <ScheduleTimetableGrid
                   rows={classRows}
+                  days={workingDays}
                   loading={loading}
                   getEntries={(day, time) => classEntries.filter((e) => e.day === day && e.time === time)}
                   onAdd={(day, row) => openAdd(day, row, selectedClassId)}
@@ -812,6 +817,7 @@ export default function AdminSchedulePage() {
             <CardContent>
               <ScheduleTimetableGrid
                 rows={roomRows}
+                days={workingDays}
                 loading={loading}
                 readOnly={false}
                 getEntries={(day, time) => {

@@ -231,6 +231,16 @@ const SignIn = () => {
 
       try {
         const setup = await onboardingService.getStatus();
+        const isFirstSignIn = !setup.complete;
+        
+        // Show different welcome message for first sign-in
+        if (isFirstSignIn) {
+          toast({
+            title: "Welcome!",
+            description: "Let's set up your school together",
+          });
+        }
+        
         if (setup.complete) {
           navigate(resolvePostLoginPath(session.role, returnTo));
         } else {

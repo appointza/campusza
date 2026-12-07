@@ -268,8 +268,16 @@ const AdminGradePeriods = () => {
       setSubjectOptions(getReferenceValuesByCategory(subjectRefs, ReferenceValueCategory.SUBJECT));
       setGrades(gradeList);
       setAllPeriods(all);
-      const gid = gradeId || selectedGradeId || gradeList[0]?.id || "";
-      if (!selectedGradeId && gradeList[0]?.id) setSelectedGradeId(gradeList[0].id);
+      
+      // Default to first real class (skip LKG/UKG/Pre-K)
+      const firstRealGrade = gradeList.find((g) => {
+        const name = g.name.trim().toUpperCase();
+        return !name.includes("LKG") && !name.includes("UKG") && !name.includes("PRE");
+      });
+      const defaultGradeId = firstRealGrade?.id || gradeList[0]?.id || "";
+      
+      const gid = gradeId || selectedGradeId || defaultGradeId;
+      if (!selectedGradeId && defaultGradeId) setSelectedGradeId(defaultGradeId);
       if (gid) {
         const rows = await gradePeriodService.getByGrade(gid, periodScope);
         setPeriods(rows);

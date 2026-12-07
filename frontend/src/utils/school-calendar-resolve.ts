@@ -48,6 +48,15 @@ export function resolveSchoolCalendarDay(
     };
   }
 
+  // Default: Sunday (weekday 0) is a weekly off unless rules say otherwise
+  if (weekday === 0) {
+    return {
+      type: "closed",
+      reason: "Weekly off",
+      source: "default",
+    };
+  }
+
   return { type: "open", source: "default" };
 }
 

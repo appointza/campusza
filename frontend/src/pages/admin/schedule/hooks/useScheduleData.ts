@@ -8,6 +8,9 @@ import { staffLeaveService } from "@/services/staff-leave.service";
 import { staffReplacementService } from "@/services/staff-replacement.service";
 import { gradePeriodService } from "@/services/grade-period.service";
 import { schoolRoomApi } from "@/services/school-room.service";
+import { schoolCalendarService } from "@/services/school-calendar.service";
+import { termService } from "@/services/term.service";
+import type { SchoolCalendarWeeklyRule } from "@/models/school-calendar.model";
 import {
   ReferenceValueCategory,
   getReferenceValuesByCategory,
@@ -36,10 +39,24 @@ export function useScheduleData(weekRange: WeekRange, overrideVersion = 0) {
   const [classDetails, setClassDetails] = useState<Class[]>([]);
   const [referenceValues, setReferenceValues] = useState<ReferenceValue[]>([]);
   const [gradePeriodsByGrade, setGradePeriodsByGrade] = useState<Record<string, GradePeriod[]>>({});
+  const [weeklyRules, setWeeklyRules] = useState<SchoolCalendarWeeklyRule[]>([]);
 
   const reload = useCallback(async () => {
     setLoading(true);
     try {
+      // Fetch current term to get weekly rules
+      let calendarRules: SchoolCalendarWeeklyRule[] = [];
+      try {
+        const terms = await termService.getAll();
+        const activeTerm = terms.find((t) => t.status === "active") || terms[0];
+        if (activeTerm?.id) {
+          const calendarPage = await schoolCalendarService.getPage(activeTerm.id);
+          calendarRules = calendarPage.weeklyRules || [];
+        }
+      } catch {
+        // Calendar data is optional; continue without it
+      }
+
       const [staff, classes, subjectRefs, periodRefs, schedules, leaveItems, replacementItems, allGradePeriods, schoolRooms] =
         await Promise.all([
           staffService.getAll(),
@@ -95,6 +112,7 @@ export function useScheduleData(weekRange: WeekRange, overrideVersion = 0) {
       setLeaves(leaveItems);
       setReplacements(replacementItems);
       setGradePeriodsByGrade(byGrade);
+      setWeeklyRules(calendarRules);
     } catch {
       toast({
         title: "Unable to load timetable",
@@ -156,6 +174,7 @@ export function useScheduleData(weekRange: WeekRange, overrideVersion = 0) {
     gradePeriodsByGrade,
     classGradeMap,
     replacementsForWeek,
+    weeklyRules,
   };
 }
 
