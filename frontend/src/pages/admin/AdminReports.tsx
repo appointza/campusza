@@ -39,7 +39,7 @@ const AdminReports = () => {
         setYears(
           values
             .filter((item) => item.category === ReferenceValueCategory.ACADEMIC_YEAR && item.isActive !== false)
-            .sort((a, b) => b.name.localeCompare(a.name))
+            .sort((a, b) => a.name.localeCompare(b.name))
         );
       })
       .catch((error) => {
