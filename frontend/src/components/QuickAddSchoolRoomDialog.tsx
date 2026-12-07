@@ -52,15 +52,13 @@ export function QuickAddSchoolRoomDialog({
   const { toast } = useToast();
   const [saving, setSaving] = useState(false);
   const [name, setName] = useState("");
-  const [capacity, setCapacity] = useState<number | "">(
-    defaultCapacity && defaultCapacity > 0 ? defaultCapacity : ""
-  );
+  const [capacity, setCapacity] = useState<number | "">("");
 
   useEffect(() => {
     if (!open) return;
     setName("");
-    setCapacity(defaultCapacity && defaultCapacity > 0 ? defaultCapacity : "");
-  }, [open, defaultCapacity]);
+    setCapacity("");
+  }, [open]);
 
   const handleSave = async () => {
     const trimmed = name.trim();
@@ -115,12 +113,12 @@ export function QuickAddSchoolRoomDialog({
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="quick-room-capacity">Capacity</Label>
+            <Label htmlFor="quick-room-capacity">Capacity (optional)</Label>
             <Input
               id="quick-room-capacity"
               type="number"
               min={1}
-              placeholder="e.g. 40"
+              placeholder="e.g. 40 or leave blank"
               value={capacity}
               onChange={(e) => {
                 const raw = e.target.value;
@@ -199,7 +197,7 @@ export function ClassRoomPicker({
 
   const startAdd = () => {
     setName("");
-    setCapacity(defaultCapacity && defaultCapacity > 0 ? defaultCapacity : "");
+    setCapacity("");
     setAdding(true);
   };
 
