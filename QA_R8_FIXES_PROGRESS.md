@@ -1,5 +1,8 @@
 # QA Round R8 Comprehensive Fixes - Progress Tracker
 
+**Pull Request**: [#1](https://github.com/appointza/campusza/pull/1)  
+**Branch**: `cursor/qa-r8-comprehensive-fixes-b1bd`
+
 ## Overview
 This document tracks the 26 issues found in QA round R8 and their fix status.
 
