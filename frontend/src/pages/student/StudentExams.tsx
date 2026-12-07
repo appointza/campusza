@@ -86,10 +86,20 @@ const StudentExams = () => {
 
   const today = localDateYmd();
   const upcoming = useMemo(
-    () =>
-      exams
-        .filter((e) => (e.examDate || "").slice(0, 10) >= today)
-        .sort((a, b) => a.examDate.localeCompare(b.examDate)),
+    () => {
+      const todayDate = new Date(today);
+      todayDate.setHours(0, 0, 0, 0);
+      
+      return exams
+        .filter((e) => {
+          const examDateStr = (e.examDate || "").slice(0, 10);
+          if (!examDateStr) return false;
+          const examDate = new Date(examDateStr);
+          examDate.setHours(0, 0, 0, 0);
+          return examDate >= todayDate;
+        })
+        .sort((a, b) => a.examDate.localeCompare(b.examDate));
+    },
     [exams, today]
   );
 

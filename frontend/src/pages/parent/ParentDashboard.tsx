@@ -43,11 +43,9 @@ export default function ParentDashboard() {
   const [page, setPage] = useState<ParentDashboardPage>(emptyDashboard);
   const [loading, setLoading] = useState(true);
   const childFirst = (activeChild?.studentname || "").trim().split(/\s+/)[0] || "";
-  const parentLabel = sessionName().startsWith("Parent")
-    ? sessionName()
-    : childFirst
-      ? `Parent of ${childFirst}`
-      : sessionName() || "Parent";
+  const parentName = sessionName();
+  const parentGreeting = parentName && !parentName.includes(childFirst) ? parentName : "Parent";
+  const parentLabel = childFirst ? `Parent · ${activeChild?.studentname || childFirst}` : "Parent";
 
   useEffect(() => {
     if (childrenLoading) return;
@@ -79,10 +77,10 @@ export default function ParentDashboard() {
       <div className="mx-auto max-w-lg space-y-6">
         <div>
           <h1 className="text-2xl font-display font-bold">
-            {localTimeGreeting()}, {parentLabel}!
+            {localTimeGreeting()}, {parentGreeting}!
           </h1>
           <p className="text-muted-foreground text-sm">
-            {childFirst ? `Viewing ${activeChild?.studentname || childFirst}` : "Welcome to Campusza Parent Portal"}
+            {childFirst ? `${activeChild?.studentname || childFirst}'s dashboard` : "Welcome to Campusza Parent Portal"}
           </p>
         </div>
 
