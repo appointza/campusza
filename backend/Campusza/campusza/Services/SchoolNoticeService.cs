@@ -10,6 +10,8 @@ namespace Campusza.Services.Campusza
     {
         private static readonly SemaphoreSlim SchemaLock = new(1, 1);
         private static volatile bool _classColumnsEnsured;
+        private static volatile bool _studentIdColumnChecked;
+        private static volatile bool _studentIdColumnExists;
 
         private readonly IDbProvider dbprovider;
         private readonly IQueryBuilderProvider querybuilderprovider;
@@ -50,6 +52,34 @@ namespace Campusza.Services.Campusza
             catch
             {
                 _classColumnsEnsured = true;
+            }
+            finally
+            {
+                SchemaLock.Release();
+            }
+        }
+
+        private async Task EnsureStudentIdColumnCheckAsync(IDb db)
+        {
+            if (_studentIdColumnChecked) return;
+            await SchemaLock.WaitAsync();
+            try
+            {
+                if (_studentIdColumnChecked) return;
+                var cmd = db.GetCommand(@"
+                    SELECT column_name 
+                    FROM information_schema.columns 
+                    WHERE table_name = 'school_notices' 
+                      AND column_name = 'student_id'
+                    LIMIT 1");
+                using var reader = await db.Execute(cmd);
+                _studentIdColumnExists = await reader.ReadAsync();
+                _studentIdColumnChecked = true;
+            }
+            catch
+            {
+                _studentIdColumnExists = false;
+                _studentIdColumnChecked = true;
             }
             finally
             {
@@ -133,11 +163,18 @@ namespace Campusza.Services.Campusza
         public async Task<List<SchoolNotice>> SelectTransaction(IDb db, SchoolNoticeSelectReq req)
         {
             await EnsureClassColumnsAsync(db);
+            await EnsureStudentIdColumnCheckAsync(db);
+            
             var result = new List<SchoolNotice>();
-            const string query = @"
+            var studentIdSelect = _studentIdColumnExists 
+                ? "COALESCE(student_id, '') AS student_id" 
+                : "'' AS student_id";
+            
+            var query = $@"
                 SELECT
                     id, organization_id, academic_year, title, body, audience,
                     COALESCE(class_id, '') AS class_id, COALESCE(class_name, '') AS class_name,
+                    {studentIdSelect},
                     publish_from, publish_to, is_active,
                     created_at, updated_at, created_by, updated_by
                 FROM school_notices
@@ -193,6 +230,14 @@ namespace Campusza.Services.Campusza
                 if (readerAudience == "student" && !string.IsNullOrWhiteSpace(notice.classid))
                 {
                     if (!studentClassIds.Contains(notice.classid))
+                        continue;
+                }
+
+                // Filter by student_id for parent/student audience
+                if ((readerAudience == "student" || readerAudience == "parent") && !string.IsNullOrWhiteSpace(notice.studentid))
+                {
+                    // This notice is targeted to a specific student; only show if it matches
+                    if (string.IsNullOrWhiteSpace(req.studentid) || !string.Equals(notice.studentid, req.studentid, StringComparison.OrdinalIgnoreCase))
                         continue;
                 }
 

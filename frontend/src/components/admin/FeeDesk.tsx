@@ -22,7 +22,21 @@ const heads = [
   { id: "other", label: "Other" },
 ];
 
-export function FeeDesk({ classes, yearId }: { classes: Class[]; yearId: string }) {
+export function FeeDesk({ 
+  classes, 
+  yearId, 
+  onPaymentRecorded,
+  showOnlyReceipts = false,
+  showOnlyDues = false,
+  showOnlySetup = false,
+}: { 
+  classes: Class[]; 
+  yearId: string; 
+  onPaymentRecorded?: () => void;
+  showOnlyReceipts?: boolean;
+  showOnlyDues?: boolean;
+  showOnlySetup?: boolean;
+}) {
   const { toast } = useToast();
   const [isCollege, setIsCollege] = useState(() => {
     const stored = readStoredInstitutionType();
@@ -33,10 +47,10 @@ export function FeeDesk({ classes, yearId }: { classes: Class[]; yearId: string 
   const [classId, setClassId] = useState("");
   const [students, setStudents] = useState<{ id: string; name: string }[]>([]);
   const [studentId, setStudentId] = useState("");
-  const [dueHead, setDueHead] = useState("all");
   const [concessionKind, setConcessionKind] = useState("sibling");
   const [concessionAmount, setConcessionAmount] = useState("");
   const [reason, setReason] = useState("");
+  const [dueHead, setDueHead] = useState("all");
   const [overdue, setOverdue] = useState("0");
   const [dues, setDues] = useState<FeeDue[]>([]);
   const [duesReady, setDuesReady] = useState(false);
@@ -122,11 +136,13 @@ export function FeeDesk({ classes, yearId }: { classes: Class[]; yearId: string 
     }
   };
 
-  return (
-    <div className="space-y-4">
-      <Card>
-        <CardHeader>
-          <CardTitle>Concession</CardTitle>
+  // Show only the requested section based on props
+  if (showOnlySetup) {
+    return (
+      <div className="space-y-4">
+        <Card>
+          <CardHeader>
+            <CardTitle>Concession</CardTitle>
           <CardDescription>
             Sibling, staff child, or scholarship discount. Save this before assigning a whole-{terms.classSingularLower} fee plan via Add fee above.
           </CardDescription>
@@ -167,11 +183,18 @@ export function FeeDesk({ classes, yearId }: { classes: Class[]; yearId: string 
           <Button type="button" disabled={busy} onClick={() => void feeBillingService.saveConcession({ studentid: studentId, planid: "", kind: concessionKind, amount: Number(concessionAmount), reason }).then(() => toast({ title: "Concession saved" })).catch((error) => toast({ title: "Could not save", description: error instanceof Error ? error.message : "", variant: "destructive" }))}>Save concession</Button>
         </CardContent>
       </Card>
-      <Card>
+      </div>
+    );
+  }
+
+  if (showOnlyDues) {
+    return (
+      <div className="space-y-4">
+        <Card>
         <CardHeader>
-          <CardTitle>Who still has to pay</CardTitle>
+          <CardTitle>Outstanding dues</CardTitle>
           <CardDescription>
-            Filter by {terms.classSingularLower}, fee, and how many days late. Send reminder posts an in-app notice for guardians.
+            Find students with unpaid fees. Send reminder creates an in-app notification visible to the student's guardian.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -242,22 +265,32 @@ export function FeeDesk({ classes, yearId }: { classes: Class[]; yearId: string 
           ) : busy ? (
             <div className="h-16 animate-pulse rounded bg-muted" />
           ) : duesReady ? (
-            <p className="text-sm text-muted-foreground">No fee rows</p>
+            <p className="text-sm text-muted-foreground">No outstanding dues found.</p>
           ) : null}
         </CardContent>
       </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>Money collected</CardTitle>
-          <CardDescription>Total by how it was paid, and by who recorded it.</CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-wrap items-end gap-2">
-          <div className="space-y-1"><Label>Date</Label><Input type="date" value={day} onChange={(event) => setDay(event.target.value)} /></div>
-          <Button type="button" variant="outline" onClick={() => void feeBillingService.daily(day).then((result) => setReport(`Total INR ${result.total.toFixed(2)}. By payment: ${result.bymode.map((item) => `${item.label} ${item.amount.toFixed(2)}`).join(", ") || "none"}. By person: ${result.bycashier.map((item) => `${item.label} ${item.amount.toFixed(2)}`).join(", ") || "none"}.`))}>Show</Button>
-          {report ? <p className="text-sm">{report}</p> : null}
-        </CardContent>
-      </Card>
-      <Card>
+        <RecordFeePaymentDialog
+          feeId={payId}
+          summary={(() => {
+            const row = dues.find((item) => item.studentfeeid === payId);
+            return row ? { studentName: row.studentname, title: row.title, balance: row.balance } : undefined;
+          })()}
+          open={!!payId}
+          onOpenChange={(open) => !open && setPayId("")}
+          onSaved={() => {
+            void loadDues();
+            void loadReceipts();
+            onPaymentRecorded?.();
+          }}
+        />
+      </div>
+    );
+  }
+
+  if (showOnlyReceipts) {
+    return (
+      <div className="space-y-4">
+        <Card>
         <CardHeader>
           <CardTitle>Receipts</CardTitle>
           <CardDescription>Search by receipt number, student, {terms.classSingularLower}, or fee.</CardDescription>
@@ -346,19 +379,21 @@ export function FeeDesk({ classes, yearId }: { classes: Class[]; yearId: string 
           )}
         </CardContent>
       </Card>
-      <RecordFeePaymentDialog
-        feeId={payId}
-        summary={(() => {
-          const row = dues.find((item) => item.studentfeeid === payId);
-          return row ? { studentName: row.studentname, title: row.title, balance: row.balance } : undefined;
-        })()}
-        open={!!payId}
-        onOpenChange={(open) => !open && setPayId("")}
-        onSaved={() => {
-          void loadDues();
-          void loadReceipts();
-        }}
-      />
-    </div>
-  );
+      <Card>
+        <CardHeader>
+          <CardTitle>Money collected</CardTitle>
+          <CardDescription>Total by how it was paid, and by who recorded it.</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-wrap items-end gap-2">
+          <div className="space-y-1"><Label>Date</Label><Input type="date" value={day} onChange={(event) => setDay(event.target.value)} /></div>
+          <Button type="button" variant="outline" onClick={() => void feeBillingService.daily(day).then((result) => setReport(`Total INR ${result.total.toFixed(2)}. By payment: ${result.bymode.map((item) => `${item.label} ${item.amount.toFixed(2)}`).join(", ") || "none"}. By person: ${result.bycashier.map((item) => `${item.label} ${item.amount.toFixed(2)}`).join(", ") || "none"}.`))}>Show</Button>
+          {report ? <p className="text-sm">{report}</p> : null}
+        </CardContent>
+      </Card>
+      </div>
+    );
+  }
+
+  // Default: show nothing (all content is now in tabs)
+  return null;
 }

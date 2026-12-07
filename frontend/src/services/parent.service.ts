@@ -133,9 +133,11 @@ export const parentService = {
   },
 
   async getNotificationsPage() {
+    // Send the active student ID so guardian sees only that child's targeted notices
+    const studentid = getActiveParentStudentId();
     const response = await apiClient.post<ActionRes<Record<string, unknown>>>(
       "/campusza/page/GetParentNotificationsPage",
-      { item: { email: sessionEmail(), organizationid: sessionOrg(), studentid: "" } },
+      { item: { email: sessionEmail(), organizationid: sessionOrg(), studentid } },
     );
     return response.data.item ?? {};
   },
