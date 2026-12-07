@@ -63,86 +63,58 @@ namespace Campusza.Services.Campusza
                 var localToday = await dashboardInsightService.GetOrgLocalTodayAsync(db, orgId);
                 var todayDay = DashboardInsightService.LocalWeekdayName(localToday);
 
-                var studentCountTask = ExecuteCountAsync(db, @"
-                    SELECT COUNT(*)
-                    FROM students
-                    WHERE organization_id = @organization_id
-                      AND is_active = true", orgId);
+                const string countsSql = @"
+                    SELECT 
+                        (SELECT COUNT(*) FROM students WHERE organization_id = @organization_id AND is_active = true) AS student_count,
+                        (SELECT COUNT(*) FROM staff WHERE organization_id = @organization_id AND is_active = true) AS staff_count,
+                        (SELECT COUNT(DISTINCT class_id) FROM staff_schedules WHERE organization_id = @organization_id AND is_active = true AND class_id IS NOT NULL AND day = @day) AS classes_today";
 
-                var staffCountTask = ExecuteCountAsync(db, @"
-                    SELECT COUNT(*)
-                    FROM staff
-                    WHERE organization_id = @organization_id
-                      AND is_active = true", orgId);
+                var countsCmd = db.GetCommand(countsSql);
+                db.AddParameter(countsCmd, "organization_id", DbTypes.Types.String).Value = orgId;
+                db.AddParameter(countsCmd, "day", DbTypes.Types.String).Value = todayDay;
 
-                var classesTodayTask = ExecuteCountAsync(db, @"
-                    SELECT COUNT(DISTINCT class_id)
-                    FROM staff_schedules
-                    WHERE organization_id = @organization_id
-                      AND is_active = true
-                      AND class_id IS NOT NULL
-                      AND day = @day", orgId, ("day", todayDay));
+                using (var countsReader = await db.Execute(countsCmd))
+                {
+                    if (await countsReader.ReadAsync())
+                    {
+                        page.totalstudents = countsReader["student_count"] == DBNull.Value ? 0 : Convert.ToInt64(countsReader["student_count"]);
+                        page.totalstaff = countsReader["staff_count"] == DBNull.Value ? 0 : Convert.ToInt64(countsReader["staff_count"]);
+                        page.classestoday = countsReader["classes_today"] == DBNull.Value ? 0 : Convert.ToInt64(countsReader["classes_today"]);
+                    }
+                }
 
-                var attendanceRateTask = dashboardInsightService.GetTodayAttendanceRateAsync(db, orgId, localToday);
-                var recentActivitiesTask = GetRecentActivitiesAsync(db, orgId);
-                var absentStudentsTask = dashboardInsightService.GetAbsentStudentsTodayAsync(
+                page.attendancerate = await dashboardInsightService.GetTodayAttendanceRateAsync(db, orgId, localToday);
+                page.recentactivities = await GetRecentActivitiesAsync(db, orgId);
+
+                var absent = await dashboardInsightService.GetAbsentStudentsTodayAsync(
                     db, orgId, localToday, DashboardRules.DefaultListLimit);
-                var staffLeaveTask = dashboardInsightService.GetStaffOnLeaveTodayAsync(
-                    db, orgId, localToday, DashboardRules.DefaultListLimit);
-                var upcomingExamsTask = dashboardInsightService.GetUpcomingExamsAsync(
-                    db, orgId, localToday, DashboardRules.UpcomingExamsLimit);
-                var lowAttTask = dashboardInsightService.GetLowAttendanceStudentsAsync(
-                    db, orgId, localToday, null, DashboardRules.DefaultListLimit);
-                var academicallyWeakTask = dashboardInsightService.GetAcademicallyWeakStudentsAsync(
-                    db, orgId, null, DashboardRules.DefaultListLimit);
-                var marksPendingTask = dashboardInsightService.GetDraftMarksPendingAsync(
-                    db, orgId, null, DashboardRules.DefaultListLimit);
-                var importantNoticesTask = dashboardInsightService.GetImportantNoticesAsync(
-                    orgId, DashboardRules.ImportantNoticesLimit);
-
-                await Task.WhenAll(
-                    studentCountTask,
-                    staffCountTask,
-                    classesTodayTask,
-                    attendanceRateTask,
-                    recentActivitiesTask,
-                    absentStudentsTask,
-                    staffLeaveTask,
-                    upcomingExamsTask,
-                    lowAttTask,
-                    academicallyWeakTask,
-                    marksPendingTask,
-                    importantNoticesTask
-                );
-
-                page.totalstudents = await studentCountTask;
-                page.totalstaff = await staffCountTask;
-                page.classestoday = await classesTodayTask;
-                page.attendancerate = await attendanceRateTask;
-                page.recentactivities = await recentActivitiesTask;
-
-                var absent = await absentStudentsTask;
                 page.absentstudentstoday = absent.count;
                 page.absentstudentstodaylist = absent.list;
 
-                var staffLeave = await staffLeaveTask;
+                var staffLeave = await dashboardInsightService.GetStaffOnLeaveTodayAsync(
+                    db, orgId, localToday, DashboardRules.DefaultListLimit);
                 page.staffabsenttoday = staffLeave.count;
                 page.staffabsenttodaylist = staffLeave.list;
 
-                page.upcomingexams = await upcomingExamsTask;
+                page.upcomingexams = await dashboardInsightService.GetUpcomingExamsAsync(
+                    db, orgId, localToday, DashboardRules.UpcomingExamsLimit);
 
-                var lowAtt = await lowAttTask;
+                var lowAtt = await dashboardInsightService.GetLowAttendanceStudentsAsync(
+                    db, orgId, localToday, null, DashboardRules.DefaultListLimit);
                 page.lowattendancestudents = lowAtt.lowList;
                 page.lowattendancecount = lowAtt.lowList.Count;
                 page.insufficientattendancedatacount = lowAtt.insufficientCount;
 
-                page.academicallyweakstudents = await academicallyWeakTask;
+                page.academicallyweakstudents = await dashboardInsightService.GetAcademicallyWeakStudentsAsync(
+                    db, orgId, null, DashboardRules.DefaultListLimit);
                 page.academicallyweakcount = page.academicallyweakstudents.Count;
 
-                var marksPending = await marksPendingTask;
+                var marksPending = await dashboardInsightService.GetDraftMarksPendingAsync(
+                    db, orgId, null, DashboardRules.DefaultListLimit);
                 page.marksentrypendingcount = marksPending.count;
 
-                page.importantannouncements = await importantNoticesTask;
+                page.importantannouncements = await dashboardInsightService.GetImportantNoticesAsync(
+                    orgId, DashboardRules.ImportantNoticesLimit);
             }
 
             return page;

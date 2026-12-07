@@ -98,7 +98,8 @@ namespace Campusza.Models.Campusza
 
     public class ChangePinReq
     {
-        public string userId { get; set; } = "";
+        public string email { get; set; } = "";
+        public string organizationId { get; set; } = "";
         public string currentPin { get; set; } = "";
         public string newPin { get; set; } = "";
     }

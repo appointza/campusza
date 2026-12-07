@@ -854,13 +854,17 @@ namespace Campusza.Services.Campusza
 
         public async Task ChangePin(ChangePinReq req)
         {
-            if (string.IsNullOrWhiteSpace(req.userId))
-                throw new AppException(AppException.ErrorCodes.BadRequest, "User ID is required.");
+            if (string.IsNullOrWhiteSpace(req.email))
+                throw new AppException(AppException.ErrorCodes.BadRequest, "Email is required.");
+            if (string.IsNullOrWhiteSpace(req.organizationId))
+                throw new AppException(AppException.ErrorCodes.BadRequest, "Organization ID is required.");
             if (string.IsNullOrWhiteSpace(req.currentPin))
                 throw new AppException(AppException.ErrorCodes.BadRequest, "Current PIN is required.");
             if (string.IsNullOrWhiteSpace(req.newPin))
                 throw new AppException(AppException.ErrorCodes.BadRequest, "New PIN is required.");
 
+            var email = req.email.Trim();
+            var orgId = req.organizationId.Trim();
             var currentPin = req.currentPin.Trim();
             var newPin = req.newPin.Trim();
 
@@ -874,12 +878,33 @@ namespace Campusza.Services.Campusza
             using IDb db = await dbprovider.GetDb();
             await db.Connect();
 
-            var user = await GetUserById(db, req.userId.Trim());
-            if (user == null)
+            const string userSql = @"
+                SELECT id, email, password_hash, organization_id, role, is_active
+                FROM users
+                WHERE LOWER(email) = LOWER(@email)
+                  AND organization_id = @organization_id
+                  AND is_active = true
+                LIMIT 1";
+            var userCmd = db.GetCommand(userSql);
+            db.AddParameter(userCmd, "email", DbTypes.Types.String).Value = email;
+            db.AddParameter(userCmd, "organization_id", DbTypes.Types.String).Value = orgId;
+
+            string? userId = null;
+            string? passwordHash = null;
+            using (var reader = await db.Execute(userCmd))
+            {
+                if (await reader.ReadAsync())
+                {
+                    userId = reader["id"]?.ToString();
+                    passwordHash = reader["password_hash"]?.ToString();
+                }
+            }
+
+            if (string.IsNullOrWhiteSpace(userId) || string.IsNullOrWhiteSpace(passwordHash))
                 throw new AppException(AppException.ErrorCodes.UserNotFound, "User not found.");
 
             var currentHash = cryptography.CalculateSHA256Hash(currentPin);
-            if (!string.Equals(user.passwordHash, currentHash, StringComparison.OrdinalIgnoreCase))
+            if (!string.Equals(passwordHash, currentHash, StringComparison.OrdinalIgnoreCase))
                 throw new AppException(AppException.ErrorCodes.InvalidCredential, "Current PIN is incorrect.");
 
             var newHash = cryptography.CalculateSHA256Hash(newPin);
@@ -889,7 +914,7 @@ namespace Campusza.Services.Campusza
                 WHERE id = @id AND is_active = true");
             db.AddParameter(cmd, "password_hash", DbTypes.Types.String).Value = newHash;
             db.AddParameter(cmd, "updated_at", DbTypes.Types.DateTime).Value = DateTime.UtcNow;
-            db.AddParameter(cmd, "id", DbTypes.Types.String).Value = user.id;
+            db.AddParameter(cmd, "id", DbTypes.Types.String).Value = userId;
             if (await db.ExecuteNonQuery(cmd) == 0)
                 throw new AppException(AppException.ErrorCodes.BadRequest, "Could not update PIN.");
         }

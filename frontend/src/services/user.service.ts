@@ -194,13 +194,15 @@ class UserService {
     }
 
     public async changePin(data: {
-        userId: string;
+        email: string;
+        organizationId: string;
         currentPin: string;
         newPin: string;
     }): Promise<void> {
         await apiClient.post(`${this.endpoint}/ChangePin`, {
             item: {
-                userId: data.userId,
+                email: data.email,
+                organizationId: data.organizationId,
                 currentPin: data.currentPin,
                 newPin: data.newPin,
             },

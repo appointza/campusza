@@ -132,7 +132,8 @@ export default function StudentProfile() {
     setSavingPin(true);
     try {
       await userService.changePin({
-        userId: session.userId,
+        email: session.email,
+        organizationId: session.organizationId,
         currentPin,
         newPin,
       });
