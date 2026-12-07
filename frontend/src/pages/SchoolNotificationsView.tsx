@@ -37,6 +37,7 @@ import { schoolNoticeService } from "@/services/school-notice.service";
 import { schoolCalendarDayTypeLabel } from "@/models/school-calendar.model";
 import { resolveSchoolCalendarDay } from "@/utils/school-calendar-resolve";
 import { formatDisplayDate, localDateYmd, shiftYmd } from "@/utils/date";
+import { formatDateIndia } from "@/utils/format-date-india";
 
 const emptyPage = (): SchoolNotificationsPage => ({
   term: null,
@@ -440,7 +441,7 @@ export function SchoolNotificationsView({
                           />
                           <div className="min-w-0 flex-1 space-y-1">
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                              <p className="font-medium text-foreground">{formatDisplayDate(row.ymd)}</p>
+                              <p className="font-medium text-foreground">{formatDateIndia(row.ymd)}</p>
                               <span className={statusBadgeClass(row.type)}>{row.label}</span>
                             </div>
                             {row.reason ? (
@@ -465,7 +466,7 @@ export function SchoolNotificationsView({
                         className="flex flex-wrap items-center justify-between gap-2 border-b pb-2 last:border-0 last:pb-0"
                       >
                         <div>
-                          <p className="font-medium">{formatDisplayDate(row.ymd)}</p>
+                          <p className="font-medium">{formatDateIndia(row.ymd)}</p>
                           {row.reason ? (
                             <p className="text-sm text-muted-foreground">{row.reason}</p>
                           ) : null}
