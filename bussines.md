@@ -1,7 +1,7 @@
 # Campusza — Business rules by screen
 
 > **Living document.** When you change a feature, workflow, or validation rule, update the matching section here in the same change.  
-> Last updated: 2026-12-05
+> Last updated: 2026-12-07
 
 ---
 
@@ -368,9 +368,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
   - The ledger table shows **Amount**, **Paid**, and **Balance** (`total − paid`).
   - A concession (sibling, staff child, scholarship, or other) needs a reason and is taken off before the plan is assigned.
   - **Record payment** is on the Fees list and on the student Fees tab. The form shows the student name, fee title, and balance. The date starts as today, written as 18/11/2026. After saving, the form becomes the receipt (receipt no., amount, balance) with **Print receipt** and **Done**. **Save payment** is hidden so it cannot be clicked twice. A smaller amount is a partial payment.
-  - A receipt has a running number, the school name, the student, class, roll number, parent, the fee, the amount in figures and words, the payment, and the cashier. Print A4 or A5. Reprint the same receipt. Cancel it with a reason. A cancelled receipt stays cancelled and is not edited.
-  - **Who still has to pay** filters by class and days late, downloads Excel, and records a reminder. Reminders are not texted or emailed.
-  - **Money collected** shows the day's total by payment type and by the person who recorded it.
+  - A receipt has a running number, the school name, the student, class, **roll number** (looked up from enrollment), parent, the fee, the amount in figures and words, the payment, and the **cashier's display name** (resolved from staff or user). Print A4 or A5. **Download** produces a real PDF file (not HTML). Reprint the same receipt. Cancel it with a reason. A cancelled receipt stays cancelled and is not edited.
   - The due date is saved as the calendar day you pick.
   - No archive on this screen (read-only ledger aside from **Add fee** and **Record payment**). Archive remains under **Students → Edit → Fees**.
 
@@ -883,6 +881,8 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 | 2026-11-10 | Admin onboarding | Term step: no duplicate term name for same academic year; auto-suggest name when year changes. |
 | 2026-11-10 | Sign-in / parent | **One login per student** (mobile + DOB): shared **Student & parent** tab; guardians use `/parent` with student session. |
 | 2026-11-10 | Admin promotion | **To year / To class** dropdown footers on `/admin/promotion`: add year and add class inline. |
+| 2026-12-07 | Admin fees | Reorganized `/admin/fees` into tabs: **Fees** (ledger), **Dues & Reminders**, **Setup**. Send reminder creates `school_notices` with `student_id` for guardian targeting. |
+| 2026-12-07 | Receipts | Receipt shows roll number (from enrollment), cashier display name (from staff/user), and Download produces real PDF (not HTML). |
 | 2026-11-11 | Lifecycle QA | PostgreSQL end-to-end lifecycle integration tests (`LC6-` fixtures); CI workflow template for integration runs. |
 | 2026-11-11 | Enrollment security | Trusted org resolution, mandatory tenant filters, parent/student read scope, lifecycle advisory locks, blocked direct enrollment insert. |
 | 2026-11-10 | Re-admission | **`ReEnrollStudent`** reuses student id/admission number; eligible **transferred** / **inactive** only; new current enrollment + audit row. |
