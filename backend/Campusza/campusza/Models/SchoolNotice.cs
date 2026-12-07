@@ -11,6 +11,7 @@ namespace Campusza.Models.Campusza
         public string audience { get; set; } = "all";
         public string classid { get; set; } = "";
         public string classname { get; set; } = "";
+        public string studentid { get; set; } = "";
         public DateTime? publishfrom { get; set; }
         public DateTime? publishto { get; set; }
         public bool isactive { get; set; } = true;

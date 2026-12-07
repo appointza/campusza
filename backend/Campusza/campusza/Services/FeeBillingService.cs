@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Globalization;
 using System.Net;
 using Campusza.Models.Campusza;
@@ -782,6 +783,10 @@ namespace Campusza.Services.Campusza
             var org = await organizationIdResolver.RequireTrustedAsync(req.organizationid, req.email);
             using IDb db = await dbprovider.GetDb();
             await db.Connect();
+            
+            // Check if the new columns exist (backward compatibility)
+            var hasNewColumns = await CheckSchoolNoticesColumnsExist(db);
+            
             var rows = await ReadDues(db, org, req);
             var school = await SchoolName(db, org);
             var academicYear = string.IsNullOrWhiteSpace(req.academicyear) ? "" : req.academicyear.Trim();
@@ -794,33 +799,86 @@ namespace Campusza.Services.Campusza
                            row.balance.ToString("0.00", CultureInfo.InvariantCulture) +
                            " for " + row.title + ". Please pay at the school office. – " + school;
                 var noticeId = Guid.NewGuid().ToString();
-                var notice = db.GetCommand(@"
-                    INSERT INTO school_notices (
-                        id, organization_id, academic_year, title, body, audience,
-                        student_id, class_id, class_name, publish_from, publish_to, is_active,
-                        created_at, updated_at, created_by, updated_by
-                    ) VALUES (
-                        @id, @organization_id, @academic_year, @title, @body, 'parent',
-                        @student_id, @class_id, @class_name, @publish_from, NULL, true,
-                        @created_at, @updated_at, @actor, @actor
-                    )
-                    ON CONFLICT (id) DO NOTHING");
-                db.AddParameter(notice, "id", DbTypes.Types.String).Value = noticeId;
-                db.AddParameter(notice, "organization_id", DbTypes.Types.String).Value = org;
-                db.AddParameter(notice, "academic_year", DbTypes.Types.String).Value = academicYear;
-                db.AddParameter(notice, "title", DbTypes.Types.String).Value = title;
-                db.AddParameter(notice, "body", DbTypes.Types.String).Value = body;
-                db.AddParameter(notice, "student_id", DbTypes.Types.String).Value = row.studentid ?? "";
-                db.AddParameter(notice, "class_id", DbTypes.Types.String).Value = req.classid ?? "";
-                db.AddParameter(notice, "class_name", DbTypes.Types.String).Value = row.classname ?? "";
-                db.AddParameter(notice, "publish_from", DbTypes.Types.Date).Value = DateTime.UtcNow.Date;
-                db.AddParameter(notice, "created_at", DbTypes.Types.DateTime).Value = DateTime.UtcNow;
-                db.AddParameter(notice, "updated_at", DbTypes.Types.DateTime).Value = DateTime.UtcNow;
-                db.AddParameter(notice, "actor", DbTypes.Types.String).Value = actor;
+                
+                DbCommand notice;
+                if (hasNewColumns)
+                {
+                    notice = db.GetCommand(@"
+                        INSERT INTO school_notices (
+                            id, organization_id, academic_year, title, body, audience,
+                            student_id, class_id, class_name, publish_from, publish_to, is_active,
+                            created_at, updated_at, created_by, updated_by
+                        ) VALUES (
+                            @id, @organization_id, @academic_year, @title, @body, 'parent',
+                            @student_id, @class_id, @class_name, @publish_from, NULL, true,
+                            @created_at, @updated_at, @actor, @actor
+                        )
+                        ON CONFLICT (id) DO NOTHING");
+                    db.AddParameter(notice, "id", DbTypes.Types.String).Value = noticeId;
+                    db.AddParameter(notice, "organization_id", DbTypes.Types.String).Value = org;
+                    db.AddParameter(notice, "academic_year", DbTypes.Types.String).Value = academicYear;
+                    db.AddParameter(notice, "title", DbTypes.Types.String).Value = title;
+                    db.AddParameter(notice, "body", DbTypes.Types.String).Value = body;
+                    db.AddParameter(notice, "student_id", DbTypes.Types.String).Value = row.studentid ?? "";
+                    db.AddParameter(notice, "class_id", DbTypes.Types.String).Value = req.classid ?? "";
+                    db.AddParameter(notice, "class_name", DbTypes.Types.String).Value = row.classname ?? "";
+                    db.AddParameter(notice, "publish_from", DbTypes.Types.Date).Value = DateTime.UtcNow.Date;
+                    db.AddParameter(notice, "created_at", DbTypes.Types.DateTime).Value = DateTime.UtcNow;
+                    db.AddParameter(notice, "updated_at", DbTypes.Types.DateTime).Value = DateTime.UtcNow;
+                    db.AddParameter(notice, "actor", DbTypes.Types.String).Value = actor;
+                }
+                else
+                {
+                    // Fallback for old schema without student_id, class_id, class_name columns
+                    notice = db.GetCommand(@"
+                        INSERT INTO school_notices (
+                            id, organization_id, academic_year, title, body, audience,
+                            publish_from, publish_to, is_active,
+                            created_at, updated_at, created_by, updated_by
+                        ) VALUES (
+                            @id, @organization_id, @academic_year, @title, @body, 'parent',
+                            @publish_from, NULL, true,
+                            @created_at, @updated_at, @actor, @actor
+                        )
+                        ON CONFLICT (id) DO NOTHING");
+                    db.AddParameter(notice, "id", DbTypes.Types.String).Value = noticeId;
+                    db.AddParameter(notice, "organization_id", DbTypes.Types.String).Value = org;
+                    db.AddParameter(notice, "academic_year", DbTypes.Types.String).Value = academicYear;
+                    db.AddParameter(notice, "title", DbTypes.Types.String).Value = title;
+                    db.AddParameter(notice, "body", DbTypes.Types.String).Value = body;
+                    db.AddParameter(notice, "publish_from", DbTypes.Types.Date).Value = DateTime.UtcNow.Date;
+                    db.AddParameter(notice, "created_at", DbTypes.Types.DateTime).Value = DateTime.UtcNow;
+                    db.AddParameter(notice, "updated_at", DbTypes.Types.DateTime).Value = DateTime.UtcNow;
+                    db.AddParameter(notice, "actor", DbTypes.Types.String).Value = actor;
+                }
+                
                 await db.ExecuteNonQuery(notice);
                 sent++;
             }
             return sent;
+        }
+
+        private static async Task<bool> CheckSchoolNoticesColumnsExist(IDb db)
+        {
+            try
+            {
+                var cmd = db.GetCommand(@"
+                    SELECT column_name 
+                    FROM information_schema.columns 
+                    WHERE table_name = 'school_notices' 
+                      AND column_name IN ('student_id', 'class_id', 'class_name')");
+                using var reader = await db.Execute(cmd);
+                var count = 0;
+                while (await reader.ReadAsync())
+                {
+                    count++;
+                }
+                return count == 3;
+            }
+            catch
+            {
+                return false;
+            }
         }
 
         public async Task<FeeDayReport> Daily(FeeDuesReq req)

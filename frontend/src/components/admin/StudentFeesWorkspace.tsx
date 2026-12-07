@@ -220,8 +220,9 @@ export function StudentFeesWorkspace() {
       </div>
 
       <Tabs defaultValue="fees" className="w-full">
-        <TabsList className="grid w-full grid-cols-3 lg:w-auto lg:inline-flex">
+        <TabsList className="grid w-full grid-cols-4 lg:w-auto lg:inline-flex">
           <TabsTrigger value="fees">Fees</TabsTrigger>
+          <TabsTrigger value="receipts">Receipts</TabsTrigger>
           <TabsTrigger value="dues">Dues &amp; Reminders</TabsTrigger>
           <TabsTrigger value="setup">Setup</TabsTrigger>
         </TabsList>
@@ -409,24 +410,16 @@ export function StudentFeesWorkspace() {
         </Card>
         </TabsContent>
 
+        <TabsContent value="receipts" className="space-y-4">
+          <FeeDesk classes={classesForScope} yearId={filterYearId} onPaymentRecorded={() => void loadFees()} showOnlyReceipts />
+        </TabsContent>
+
         <TabsContent value="dues" className="space-y-4">
-          <FeeDesk classes={classesForScope} yearId={filterYearId} onPaymentRecorded={() => void loadFees()} />
+          <FeeDesk classes={classesForScope} yearId={filterYearId} onPaymentRecorded={() => void loadFees()} showOnlyDues />
         </TabsContent>
 
         <TabsContent value="setup" className="space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>Fee plans &amp; concessions</CardTitle>
-              <CardDescription>
-                Use <strong className="font-medium">Add fee</strong> above to create fee plans or one-off fees. Concessions (sibling discounts, scholarships) are entered before assigning a plan.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm text-muted-foreground">
-                Fee setup is managed via the <strong className="font-medium">Add fee</strong> button. Advanced configuration will be added in a future update.
-              </p>
-            </CardContent>
-          </Card>
+          <FeeDesk classes={classesForScope} yearId={filterYearId} onPaymentRecorded={() => void loadFees()} showOnlySetup />
         </TabsContent>
       </Tabs>
 

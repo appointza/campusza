@@ -138,6 +138,7 @@ namespace Campusza.Services.Campusza
                 SELECT
                     id, organization_id, academic_year, title, body, audience,
                     COALESCE(class_id, '') AS class_id, COALESCE(class_name, '') AS class_name,
+                    COALESCE(student_id, '') AS student_id,
                     publish_from, publish_to, is_active,
                     created_at, updated_at, created_by, updated_by
                 FROM school_notices
@@ -193,6 +194,14 @@ namespace Campusza.Services.Campusza
                 if (readerAudience == "student" && !string.IsNullOrWhiteSpace(notice.classid))
                 {
                     if (!studentClassIds.Contains(notice.classid))
+                        continue;
+                }
+
+                // Filter by student_id for parent/student audience
+                if ((readerAudience == "student" || readerAudience == "parent") && !string.IsNullOrWhiteSpace(notice.studentid))
+                {
+                    // This notice is targeted to a specific student; only show if it matches
+                    if (string.IsNullOrWhiteSpace(req.studentid) || !string.Equals(notice.studentid, req.studentid, StringComparison.OrdinalIgnoreCase))
                         continue;
                 }
 
