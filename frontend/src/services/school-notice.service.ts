@@ -28,6 +28,16 @@ class SchoolNoticeService {
     return SchoolNoticeService.instance;
   }
 
+  private getSessionUser(): Record<string, unknown> | null {
+    const raw = localStorage.getItem("campusza_user");
+    if (!raw) return null;
+    try {
+      return JSON.parse(raw) as Record<string, unknown>;
+    } catch {
+      return null;
+    }
+  }
+
   private getOrganizationId(): string {
     const raw = localStorage.getItem("campusza_user");
     if (!raw) return staffService.getOrganizationId();
@@ -109,12 +119,20 @@ class SchoolNoticeService {
   }
 
   async getNotificationsPage(audience: NotificationsReaderAudience): Promise<SchoolNotificationsPage> {
+    // For student audience, send the student's profile ID so they only see their own targeted notices
+    let studentid = "";
+    if (audience === "student") {
+      const session = this.getSessionUser();
+      studentid = String(session?.profileId ?? session?.profile_id ?? "").trim();
+    }
+    
     const response = await apiClient.post<ActionRes<Record<string, unknown>>>(
       "/campusza/page/GetSchoolNotificationsPage",
       {
         item: {
           organizationid: this.getOrganizationId(),
           audience,
+          studentid,
         },
       }
     );
