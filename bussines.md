@@ -1,7 +1,7 @@
 # Campusza — Business rules by screen
 
 > **Living document.** When you change a feature, workflow, or validation rule, update the matching section here in the same change.  
-> Last updated: 2026-12-05
+> Last updated: 2026-12-07
 
 ---
 
@@ -982,6 +982,18 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 | 2026-10-03 | Staff classes | Attendance + homework on `/staff/classes` per selected class; shared date; homework nav deep-link. |
 | 2026-10-03 | All | Added **Screens by role** — sidebar vs URL-only routes; student/parent status. |
 | 2026-10-03 | All | Initial `bussines.md` — screen catalog + rules from current product. |
+| 2026-12-07 | Setup wizard | First sign-in shows "Welcome!" instead of "Welcome back!"; onboarding complete check determines message. |
+| 2026-12-07 | Setup wizard | "Add suggested" button adds only shown grades (max 12) instead of all 14; button shows count. |
+| 2026-12-07 | Setup wizard | New classes no longer auto-assign all subjects; owner adds subjects later via Classes or Bell Schedule. |
+| 2026-12-07 | Setup wizard | Done screen says "Add more classes" (not "Next, add classes") since at least one class exists. |
+| 2026-12-07 | Setup wizard | Department asked once in Staff step only; removed from Teaching setup group. |
+| 2026-12-07 | Admin classes | Class cards show one label: "Class teacher" (school) or "Mentor" (college); removed schedule/assistant fields from summary. |
+| 2026-12-07 | Admin classes | Standardized empty values to "Not assigned" (was inconsistent "Not set"/"Not assigned"/"Not Assigned"). |
+| 2026-12-07 | Admin classes | Student count shows "X enrolled / Y seats" format for clear capacity visibility. |
+| 2026-12-07 | Bell schedule | Defaults to first real grade (skips LKG/UKG/Pre-K) on initial load. |
+| 2026-12-07 | Admin homework | Added hint "Teachers add homework from their portal" for clarity on homework workflow. |
+| 2026-12-07 | Dates | Added `formatDateIndia` utility for consistent '07 Dec 2026' format across user-facing dates. |
+| 2026-12-07 | Dates | Applied India date format to onboarding term dates, homework due dates, and notice calendar dates. |
 | 2026-09-19 | Admin schedule | Replacement: teacher first, then subject; hide card after assign. |
 | 2026-09-19 | Staff schedule | Show substitutes with clear **Substitute** marking. |
 | 2026-09-19 | DB | `staff_replacements.subject_id`, `subject` columns required for replacements API. |
