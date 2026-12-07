@@ -95,4 +95,11 @@ namespace Campusza.Models.Campusza
         public string message { get; set; } = "";
         public bool emailVerified { get; set; }
     }
+
+    public class ChangePinReq
+    {
+        public string userId { get; set; } = "";
+        public string currentPin { get; set; } = "";
+        public string newPin { get; set; } = "";
+    }
 }

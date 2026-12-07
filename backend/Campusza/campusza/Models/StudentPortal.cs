@@ -109,4 +109,27 @@ namespace Campusza.Models.Campusza
         public string examdate { get; set; } = "";
         public string starttime { get; set; } = "";
     }
+
+    public class StudentProfilePageRes
+    {
+        public string studentid { get; set; } = "";
+        public string studentname { get; set; } = "";
+        public string admissionnumber { get; set; } = "";
+        public string photourl { get; set; } = "";
+        public string classname { get; set; } = "";
+        public string grade { get; set; } = "";
+        public string section { get; set; } = "";
+        public int? rollnumber { get; set; }
+        public string dateofbirth { get; set; } = "";
+        public string mobile { get; set; } = "";
+        public List<StudentGuardianInfo> guardians { get; set; } = new();
+        public bool usespin { get; set; }
+    }
+
+    public class StudentGuardianInfo
+    {
+        public string name { get; set; } = "";
+        public string relation { get; set; } = "";
+        public string mobile { get; set; } = "";
+    }
 }

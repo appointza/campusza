@@ -23,6 +23,7 @@ import { cn } from "@/lib/utils";
 import { studentClassLine } from "@/utils/class-label";
 import { collegeService, isCollegeInstitution } from "@/services/college.service";
 import { orgTerms } from "@/utils/org-terminology";
+import { DashboardCardSkeleton } from "@/components/ui/loading-skeleton";
 
 const emptyPage = (): StudentDashboardPage => ({
   studentid: "",
@@ -200,6 +201,9 @@ export default function StudentDashboard() {
                 ) : null}
                 {page.greetingdate ? <span>{formatDisplayDate(page.greetingdate)}</span> : null}
               </div>
+              {classLabel && loading && (
+                <div className="mt-2 h-3 w-32 animate-pulse rounded bg-muted" />
+              )}
             </div>
           </div>
           {error && !loading ? (
@@ -222,7 +226,7 @@ export default function StudentDashboard() {
                   <p className="text-xl sm:text-2xl font-bold">{page.attendancepercent}</p>
                 )}
                 <p className="text-[10px] text-muted-foreground mt-0.5 truncate">
-                  {[page.classname, page.academicyearlabel || page.academicyear]
+                  {classLabel || [page.classname, page.academicyearlabel || page.academicyear]
                     .map((v) => String(v || "").trim())
                     .filter(Boolean)
                     .join(" · ") || "This year"}

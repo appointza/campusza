@@ -288,9 +288,7 @@ const AdminStudents = () => {
 
   useEffect(() => {
     if (!selectedYearId) return;
-    setAddFormData((prev) =>
-      prev.currentAcademicYear ? prev : { ...prev, currentAcademicYear: selectedYearId }
-    );
+    setAddFormData((prev) => ({ ...prev, currentAcademicYear: selectedYearId }));
   }, [selectedYearId]);
 
   const academicYearOptions = useMemo(

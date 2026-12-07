@@ -192,6 +192,20 @@ class UserService {
         );
         return mapUserLoginFromApi(response.data.item);
     }
+
+    public async changePin(data: {
+        userId: string;
+        currentPin: string;
+        newPin: string;
+    }): Promise<void> {
+        await apiClient.post(`${this.endpoint}/ChangePin`, {
+            item: {
+                userId: data.userId,
+                currentPin: data.currentPin,
+                newPin: data.newPin,
+            },
+        });
+    }
 }
 
 export const userService = UserService.getInstance();

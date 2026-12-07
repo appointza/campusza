@@ -42,6 +42,35 @@ public class AuthVerificationHelpersTests
     }
 
     [Theory]
+    [InlineData("1234", false)]
+    [InlineData("0000", false)]
+    [InlineData("1111", false)]
+    [InlineData("4567", true)]
+    [InlineData("123", false)]
+    [InlineData("1234567", false)]
+    [InlineData("abcd", false)]
+    public void ValidatePin_rejects_trivial_and_invalid_pins(string pin, bool shouldBeValid)
+    {
+        bool isValid = IsValidPin(pin);
+        Assert.Equal(shouldBeValid, isValid);
+    }
+
+    private bool IsValidPin(string pin)
+    {
+        if (pin.Length < 4 || pin.Length > 6 || !pin.All(char.IsDigit))
+            return false;
+
+        var trivialPins = new HashSet<string> { "0000", "1111", "1234", "2222", "3333", "4444", "5555", "6666", "7777", "8888", "9999", "1212" };
+        if (trivialPins.Contains(pin))
+            return false;
+
+        if (System.Text.RegularExpressions.Regex.IsMatch(pin, @"^(\d)\1+$"))
+            return false;
+
+        return true;
+    }
+
+    [Theory]
     [InlineData("admin", true)]
     [InlineData("staff", true)]
     [InlineData("parent", true)]

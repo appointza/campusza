@@ -153,5 +153,12 @@ namespace Campusza.Controllers.Campusza
             result.item = await userLoginService.UpdateProfile(req.item);
             return Ok(result);
         }
+
+        [HttpPost("ChangePin")]
+        public async Task<ActionResult<ActionRes<bool>>> ChangePin(ActionReq<ChangePinReq> req)
+        {
+            await userLoginService.ChangePin(req.item);
+            return Ok(new ActionRes<bool> { item = true });
+        }
     }
 }

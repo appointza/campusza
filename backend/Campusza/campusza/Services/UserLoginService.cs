@@ -852,6 +852,48 @@ namespace Campusza.Services.Campusza
             };
         }
 
+        public async Task ChangePin(ChangePinReq req)
+        {
+            if (string.IsNullOrWhiteSpace(req.userId))
+                throw new AppException(AppException.ErrorCodes.BadRequest, "User ID is required.");
+            if (string.IsNullOrWhiteSpace(req.currentPin))
+                throw new AppException(AppException.ErrorCodes.BadRequest, "Current PIN is required.");
+            if (string.IsNullOrWhiteSpace(req.newPin))
+                throw new AppException(AppException.ErrorCodes.BadRequest, "New PIN is required.");
+
+            var currentPin = req.currentPin.Trim();
+            var newPin = req.newPin.Trim();
+
+            if (newPin.Length < 4 || newPin.Length > 6 || !newPin.All(char.IsDigit))
+                throw new AppException(AppException.ErrorCodes.BadRequest, "New PIN must be 4 to 6 digits.");
+
+            var trivialPins = new HashSet<string> { "0000", "1111", "1234", "2222", "3333", "4444", "5555", "6666", "7777", "8888", "9999", "1212" };
+            if (trivialPins.Contains(newPin) || System.Text.RegularExpressions.Regex.IsMatch(newPin, @"^(\d)\1+$"))
+                throw new AppException(AppException.ErrorCodes.BadRequest, "PIN too easy. Avoid codes like 1234, 0000, or 1111.");
+
+            using IDb db = await dbprovider.GetDb();
+            await db.Connect();
+
+            var user = await GetUserById(db, req.userId.Trim());
+            if (user == null)
+                throw new AppException(AppException.ErrorCodes.UserNotFound, "User not found.");
+
+            var currentHash = cryptography.CalculateSHA256Hash(currentPin);
+            if (!string.Equals(user.passwordHash, currentHash, StringComparison.OrdinalIgnoreCase))
+                throw new AppException(AppException.ErrorCodes.InvalidCredential, "Current PIN is incorrect.");
+
+            var newHash = cryptography.CalculateSHA256Hash(newPin);
+            var cmd = db.GetCommand(@"
+                UPDATE users
+                SET password_hash = @password_hash, updated_at = @updated_at
+                WHERE id = @id AND is_active = true");
+            db.AddParameter(cmd, "password_hash", DbTypes.Types.String).Value = newHash;
+            db.AddParameter(cmd, "updated_at", DbTypes.Types.DateTime).Value = DateTime.UtcNow;
+            db.AddParameter(cmd, "id", DbTypes.Types.String).Value = user.id;
+            if (await db.ExecuteNonQuery(cmd) == 0)
+                throw new AppException(AppException.ErrorCodes.BadRequest, "Could not update PIN.");
+        }
+
         private static async Task<bool> IsSuperAdminByEmailAsync(IDb db, string email)
         {
             const string sql = @"

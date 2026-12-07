@@ -1,7 +1,7 @@
 # Campusza — Business rules by screen
 
 > **Living document.** When you change a feature, workflow, or validation rule, update the matching section here in the same change.  
-> Last updated: 2026-12-05
+> Last updated: 2026-12-07
 
 ---
 
@@ -727,7 +727,15 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 ### `/student/profile`
 - **Who:** Student
 - **Nav:** Sidebar (when student layout is used).
-- **Purpose:** Profile.
+- **Purpose:** View student information (DOB, guardians/parents, mobile, admission number, class/section, roll number) and change PIN for mobile + PIN sign-ins.
+- **Rules:**
+  - Shows date of birth, guardians/parents (name + relation + mobile), student's mobile, admission number, class/section and roll number via `GetStudentProfilePage`.
+  - For PIN-based students (those who have set a PIN after first DOB sign-in), displays **Change PIN** form (current PIN, new PIN, confirm).
+  - PIN validation reuses `frontend/src/utils/pin-validation.ts` for trivial-PIN rejection (1234, 0000, 1111, all-same-digit).
+  - Backend endpoint `POST /api/user/ChangePin` verifies the current PIN before allowing change.
+  - Email/password change form is **not shown** for PIN-based students (determined by `usespin` flag in profile response).
+  - Guardians list shows all active guardians from `student_guardians` table ordered by `display_order` and `created_at`.
+  - Attendance widget shows current enrollment attendance summary with link back to student home.
 
 ## Parent
 
@@ -982,6 +990,9 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 | 2026-10-03 | Staff classes | Attendance + homework on `/staff/classes` per selected class; shared date; homework nav deep-link. |
 | 2026-10-03 | All | Added **Screens by role** — sidebar vs URL-only routes; student/parent status. |
 | 2026-10-03 | All | Initial `bussines.md` — screen catalog + rules from current product. |
+| 2026-12-07 | Student profile | Added student profile page with DOB, guardians, mobile, admission, class details and Change PIN feature |
+| 2026-12-07 | Add Student | Fixed academic year field to default to current year every time form opens |
+| 2026-12-07 | Student dashboard | Updated enrollment label to show class and year format (Class 1-A · 2026-27) |
 | 2026-09-19 | Admin schedule | Replacement: teacher first, then subject; hide card after assign. |
 | 2026-09-19 | Staff schedule | Show substitutes with clear **Substitute** marking. |
 | 2026-09-19 | DB | `staff_replacements.subject_id`, `subject` columns required for replacements API. |

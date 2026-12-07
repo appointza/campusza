@@ -60,6 +60,7 @@ import StudentExams from "./pages/student/StudentExams";
 import StudentExamResults from "./pages/student/StudentExamResults";
 import StudentFees from "./pages/student/StudentFees";
 import StudentDashboard from "./pages/student/StudentDashboard";
+import StudentProfile from "./pages/student/StudentProfile";
 import ParentDashboard from "./pages/parent/ParentDashboard";
 import ParentAttendance from "./pages/parent/ParentAttendance";
 import ParentHomework from "./pages/parent/ParentHomework";
@@ -164,7 +165,7 @@ const App = () => (
             <Route path="exam-results" element={<StudentExamResults />} />
             <Route path="fees" element={<StudentFees />} />
             <Route path="notifications" element={<StudentNotifications />} />
-            <Route path="profile" element={<Profile />} />
+            <Route path="profile" element={<StudentProfile />} />
           </Route>
           <Route path="/parent" element={<RequireAuth allowedRoles={["parent", "student"]} />}>
             <Route index element={<ParentDashboard />} />
