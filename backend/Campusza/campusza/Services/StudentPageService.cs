@@ -156,8 +156,13 @@ namespace Campusza.Services.Campusza
             var studentId = student.studentId;
             var orgId = student.organizationId;
 
-            var localToday = await dashboardInsightService.GetOrgLocalTodayAsync(db, orgId);
-            var enrollment = await LoadEnrollmentAsync(studentId, orgId);
+            var localTodayTask = dashboardInsightService.GetOrgLocalTodayAsync(db, orgId);
+            var enrollmentTask = LoadEnrollmentAsync(studentId, orgId);
+
+            await Task.WhenAll(localTodayTask, enrollmentTask);
+
+            var localToday = await localTodayTask;
+            var enrollment = await enrollmentTask;
 
             var res = new StudentDashboardPageRes
             {
@@ -165,6 +170,7 @@ namespace Campusza.Services.Campusza
                 greetingdate = DashboardInsightService.FormatLocalDate(localToday),
             };
 
+            Task<string>? academicYearLabelTask = null;
             if (enrollment != null)
             {
                 res.studentname = ResolveStudentName(enrollment);
@@ -173,30 +179,45 @@ namespace Campusza.Services.Campusza
                 res.grade = enrollment.grade ?? "";
                 res.section = enrollment.section ?? "";
                 res.academicyear = enrollment.academicyear ?? "";
-                res.academicyearlabel = await ResolveAcademicYearLabelAsync(orgId, enrollment.academicyear);
+                academicYearLabelTask = ResolveAcademicYearLabelAsync(orgId, enrollment.academicyear);
             }
 
-            await FillStudentProfileAsync(db, orgId, studentId, res);
+            var profileTask = FillStudentProfileAsync(db, orgId, studentId, res);
+            Task? classTeacherTask = null;
             if (enrollment != null && !string.IsNullOrWhiteSpace(enrollment.classid))
-                await FillClassTeacherAsync(orgId, enrollment.classid, res);
+                classTeacherTask = FillClassTeacherAsync(orgId, enrollment.classid, res);
 
             var attendanceFrom = ResolveAttendanceFromDate(enrollment, localToday);
-            await FillAttendanceAsync(db, orgId, studentId, attendanceFrom, localToday, res);
+            var attendanceTask = FillAttendanceAsync(db, orgId, studentId, attendanceFrom, localToday, res);
 
+            Task<long>? homeworkCountTask = null;
+            Task<List<StudentDashboardHomeworkRow>>? homeworkTask = null;
             if (enrollment != null && !string.IsNullOrWhiteSpace(enrollment.classid))
             {
-                res.homeworkpendingcount = await dashboardInsightService.GetHomeworkFollowUpCountAsync(
-                    db,
-                    orgId,
-                    null,
-                    new HashSet<string>(StringComparer.OrdinalIgnoreCase) { enrollment.classid },
-                    localToday);
-                res.pendinghomework = await LoadPendingHomeworkAsync(db, orgId, enrollment.classid, localToday, 6);
+                var classIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { enrollment.classid };
+                homeworkCountTask = dashboardInsightService.GetHomeworkFollowUpCountAsync(db, orgId, null, classIds, localToday);
+                homeworkTask = LoadPendingHomeworkAsync(db, orgId, enrollment.classid, localToday, 6);
             }
 
-            await FillLatestResultsAsync(db, student, res);
-            await FillTimetableAndExamsAsync(student, localToday, res);
-            await FillNoticesAndCalendarAsync(orgId, student.studentId, localToday, res);
+            var resultsTask = FillLatestResultsAsync(db, student, res);
+            var timetableTask = FillTimetableAndExamsAsync(student, localToday, res);
+            var noticesTask = FillNoticesAndCalendarAsync(orgId, student.studentId, localToday, res);
+
+            var allTasks = new List<Task> { profileTask, attendanceTask, resultsTask, timetableTask, noticesTask };
+            if (academicYearLabelTask != null) allTasks.Add(academicYearLabelTask);
+            if (classTeacherTask != null) allTasks.Add(classTeacherTask);
+            if (homeworkCountTask != null) allTasks.Add(homeworkCountTask);
+            if (homeworkTask != null) allTasks.Add(homeworkTask);
+
+            await Task.WhenAll(allTasks);
+
+            if (academicYearLabelTask != null)
+                res.academicyearlabel = await academicYearLabelTask;
+
+            if (homeworkCountTask != null)
+                res.homeworkpendingcount = await homeworkCountTask;
+            if (homeworkTask != null)
+                res.pendinghomework = await homeworkTask;
 
             return res;
         }

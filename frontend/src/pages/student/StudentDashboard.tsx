@@ -23,6 +23,7 @@ import { cn } from "@/lib/utils";
 import { studentClassLine } from "@/utils/class-label";
 import { collegeService, isCollegeInstitution } from "@/services/college.service";
 import { orgTerms } from "@/utils/org-terminology";
+import { DashboardCardSkeleton } from "@/components/ui/loading-skeleton";
 
 const emptyPage = (): StudentDashboardPage => ({
   studentid: "",

@@ -58,32 +58,50 @@ namespace Campusza.Services.Campusza
             await db.Connect();
 
             var parent = await parentAccessGuard.RequireParentApiAsync(db, req.email, req.organizationid);
-            var children = await parentStudentLinkService.LoadChildSummariesForFamilyCallerAsync(db, parent);
+            
+            var childrenTask = parentStudentLinkService.LoadChildSummariesForFamilyCallerAsync(db, parent);
+            var localTodayTask = dashboardInsightService.GetOrgLocalTodayAsync(db, parent.organizationId);
+            
+            await Task.WhenAll(childrenTask, localTodayTask);
+            
+            var children = await childrenTask;
+            var localToday = await localTodayTask;
             var selectedId = await ResolveSelectedStudentAsync(db, parent, req.studentid, children);
 
             var res = new ParentDashboardPageRes
             {
                 children = children,
                 selectedstudentid = selectedId ?? "",
+                greetingdate = DashboardInsightService.FormatLocalDate(localToday),
             };
 
             if (string.IsNullOrWhiteSpace(selectedId))
                 return res;
 
-            var localToday = await dashboardInsightService.GetOrgLocalTodayAsync(db, parent.organizationId);
-            res.greetingdate = DashboardInsightService.FormatLocalDate(localToday);
-
             var enrollment = await LoadEnrollmentAsync(selectedId, parent.organizationId);
+
+            Task<long>? homeworkCountTask = null;
             if (enrollment != null && !string.IsNullOrWhiteSpace(enrollment.classid))
             {
-                res.homeworkpendingcount = await dashboardInsightService.GetHomeworkFollowUpCountAsync(
-                    db, parent.organizationId, null, new HashSet<string>(StringComparer.OrdinalIgnoreCase) { enrollment.classid }, localToday);
+                var classIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { enrollment.classid };
+                homeworkCountTask = dashboardInsightService.GetHomeworkFollowUpCountAsync(
+                    db, parent.organizationId, null, classIds, localToday);
             }
 
-            await FillAttendanceSummaryAsync(db, parent.organizationId, selectedId, localToday, res);
-            await FillLatestPublishedResultAsync(db, parent, selectedId, res);
-            res.feestatuslabel = await BuildFeeStatusLabelAsync(db, parent.organizationId, selectedId, enrollment?.classid);
-            res.upcoming = await BuildUpcomingAsync(db, parent, selectedId, enrollment, localToday, req.email);
+            var attendanceTask = FillAttendanceSummaryAsync(db, parent.organizationId, selectedId, localToday, res);
+            var resultsTask = FillLatestPublishedResultAsync(db, parent, selectedId, res);
+            var feeStatusTask = BuildFeeStatusLabelAsync(db, parent.organizationId, selectedId, enrollment?.classid);
+            var upcomingTask = BuildUpcomingAsync(db, parent, selectedId, enrollment, localToday, req.email);
+
+            var allTasks = new List<Task> { attendanceTask, resultsTask, feeStatusTask, upcomingTask };
+            if (homeworkCountTask != null) allTasks.Add(homeworkCountTask);
+
+            await Task.WhenAll(allTasks);
+
+            if (homeworkCountTask != null)
+                res.homeworkpendingcount = await homeworkCountTask;
+            res.feestatuslabel = await feeStatusTask;
+            res.upcoming = await upcomingTask;
 
             return res;
         }
