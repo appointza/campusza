@@ -30,11 +30,32 @@ namespace Campusza.Utils
         private static bool IsConnectionLost(NpgsqlException ex)
         {
             if (ex.InnerException is System.IO.IOException) return true;
-            return ex.SqlState is "57P01" or "08006" or "08003" or "08001";
+            if (ex.InnerException is System.Net.Sockets.SocketException) return true;
+            if (ex is PostgresException pg)
+                return pg.SqlState is "57P01" or "57P02" or "57P03" or "08006" or "08003" or "08001" or "08000" or "08004";
+            // Npgsql marks broken/closed physical connections as transient (no server SqlState).
+            return ex.IsTransient && string.IsNullOrEmpty(ex.SqlState);
         }
+
+        /// <summary>
+        /// After the server restarts or the network drops, idle pooled connections are dead.
+        /// Clearing the pool makes the next open create a fresh physical connection, so the API
+        /// recovers without a restart.
+        /// </summary>
+        private void ClearPoolQuietly()
+        {
+            try
+            {
+                if (_connection != null) NpgsqlConnection.ClearPool(_connection);
+            }
+            catch { /* ignore */ }
+        }
+
+        private const int MaxQueryAttempts = 3;
 
         private async Task ResetConnectionAsync()
         {
+            ClearPoolQuietly();
             try
             {
                 if (_transaction != null)
@@ -73,7 +94,7 @@ namespace Campusza.Utils
         }
         public async Task Connect()
         {
-            const int maxRetries = 2;
+            const int maxRetries = 3;
             const int delayMs = 400;
             
             for (int attempt = 1; attempt <= maxRetries; attempt++)
@@ -88,12 +109,14 @@ namespace Campusza.Utils
                     // Create new connection for each attempt
                     if (_connection != null)
                     {
+                        if (attempt > 1) ClearPoolQuietly();
                         _connection.Dispose();
                     }
                     _connection = new NpgsqlConnection(_connectionString);
 
                     await _connection.OpenAsync();
-                    Console.WriteLine($"✅ Database connection established (attempt {attempt})");
+                    if (attempt > 1)
+                        Console.WriteLine($"✅ Database connection established (attempt {attempt})");
                     return; // Success, exit retry loop
                 }
                 catch (Exception ex)
@@ -107,7 +130,7 @@ namespace Campusza.Utils
                     }
                     
                     Console.WriteLine($"⏳ Retrying connection in {delayMs}ms...");
-                    await Task.Delay(delayMs);
+                    await Task.Delay(delayMs * attempt);
                 }
             }
         }
@@ -372,7 +395,7 @@ namespace Campusza.Utils
         }
         public async Task<int> ExecuteNonQuery(DbCommand command)
         {
-            const int maxAttempts = 2;
+            const int maxAttempts = MaxQueryAttempts;
             for (int attempt = 1; attempt <= maxAttempts; attempt++)
             {
                 try
@@ -381,11 +404,20 @@ namespace Campusza.Utils
                     command.Dispose();
                     return affectedRowCount;
                 }
-                catch (NpgsqlException ex) when (IsConnectionLost(ex) && attempt < maxAttempts)
+                catch (NpgsqlException ex) when (IsConnectionLost(ex) && attempt < maxAttempts && _transaction == null)
                 {
+                    // Never silently replay inside a transaction: earlier statements were lost with the connection.
                     Console.WriteLine($"Database connection lost during ExecuteNonQuery (attempt {attempt}): {ex.Message}");
-                    command = RecreateCommand(command);
                     await ResetConnectionAsync();
+                    command = RecreateCommand(command);
+                    await Task.Delay(200 * attempt);
+                }
+                catch (NpgsqlException ex) when (IsConnectionLost(ex))
+                {
+                    Console.WriteLine($"Database connection lost during ExecuteNonQuery: {ex.Message}");
+                    ClearPoolQuietly();
+                    command?.Dispose();
+                    throw new DbException(DbException.Codes.ConnectionLost, "Database connection was lost. Please try again.");
                 }
                 catch (Exception)
                 {
@@ -399,22 +431,24 @@ namespace Campusza.Utils
 
         public async Task<DbDataReader> Execute(DbCommand command)
         {
-            const int maxAttempts = 2;
+            const int maxAttempts = MaxQueryAttempts;
             for (int attempt = 1; attempt <= maxAttempts; attempt++)
             {
                 try
                 {
                     return await command.ExecuteReaderAsync();
                 }
-                catch (NpgsqlException ex) when (IsConnectionLost(ex) && attempt < maxAttempts)
+                catch (NpgsqlException ex) when (IsConnectionLost(ex) && attempt < maxAttempts && _transaction == null)
                 {
                     Console.WriteLine($"Database connection lost during query execution (attempt {attempt}): {ex.Message}");
-                    command = RecreateCommand(command);
                     await ResetConnectionAsync();
+                    command = RecreateCommand(command);
+                    await Task.Delay(200 * attempt);
                 }
                 catch (NpgsqlException ex) when (IsConnectionLost(ex))
                 {
                     Console.WriteLine($"Database connection lost during query execution: {ex.Message}");
+                    ClearPoolQuietly();
                     command?.Dispose();
                     throw new DbException(DbException.Codes.ConnectionLost, "Database connection was lost. Please try again.");
                 }

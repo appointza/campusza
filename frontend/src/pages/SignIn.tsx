@@ -477,7 +477,7 @@ const SignIn = () => {
               </TabsList>
 
               <TabsContent value="staff" className="mt-0 space-y-4">
-                <p className="text-sm text-muted-foreground">
+                <p className="min-h-[2.5rem] text-sm text-muted-foreground">
                   {staffInviteHint}
                 </p>
                 <div className="space-y-2">

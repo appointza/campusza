@@ -45,7 +45,7 @@ namespace Campusza.Controllers.Campusza
         public async Task<ContentResult> Receipt(ActionReq<FeeReceiptReq> req)
         {
             var html = await feeBillingService.ReceiptHtml(req.item);
-            return Content(html, "text/html");
+            return Content(html, "text/html; charset=utf-8");
         }
 
         [HttpPost("ReceiptPdf")]

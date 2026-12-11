@@ -56,6 +56,7 @@ import type { Student } from "@/models/student.model";
 import type { Staff } from "@/models/staff.model";
 import type { Term } from "@/models/term.model";
 import { formatDateRange, formatShortDate } from "@/utils/date";
+import { formatAcademicYear, formatYearsInText } from "@/utils/academic-year-format";
 
 type Screen = "courses" | "batches" | "progress";
 
@@ -396,7 +397,7 @@ function BatchesPanel({ toast }: { toast: ReturnType<typeof useToast>["toast"] }
     load().catch((error) => toast({ title: "Batches", description: collegeErrorMessage(error, "Could not load batches."), variant: "destructive" }));
   }, [load, toast]);
 
-  const yearName = (id: string) => years.find((year) => String(year.id) === String(id))?.name || id;
+  const yearName = (id: string) => formatAcademicYear(years.find((year) => String(year.id) === String(id))?.name || id);
 
   const save = async () => {
     try {
@@ -751,7 +752,7 @@ function ProgressPanel({ toast }: { toast: ReturnType<typeof useToast>["toast"] 
                 <TableRow key={row.id}>
                   <TableCell>{row.coursecode} · {row.batchname}</TableCell>
                   <TableCell>{row.semestername}</TableCell>
-                  <TableCell>{row.termname || "—"} {row.academicyear ? `· ${row.academicyear}` : ""}</TableCell>
+                  <TableCell>{formatYearsInText(row.termname) || "—"} {row.academicyear ? `· ${formatAcademicYear(row.academicyear)}` : ""}</TableCell>
                   <TableCell>{row.startdate && row.enddate ? formatDateRange(row.startdate, row.enddate) : "—"}</TableCell>
                   <TableCell>{progressStatusLabel(row, rows)}</TableCell>
                   <TableCell>{row.classes.map((cls) => cls.section).join(", ") || "—"}</TableCell>

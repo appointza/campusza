@@ -29,17 +29,26 @@ export interface EffectiveScheduleEntry extends ScheduleEntry {
 }
 
 export interface WeeklyOverrideEntry {
+  id: string;
+  weekStart: string;
+  /** Regular schedule row this override replaces (absent for extra one-week slots). */
+  regularScheduleId?: string;
   staffId: string;
+  staffName: string;
   day: string;
   time: string;
+  startTime?: string;
+  endTime?: string;
   subject: string;
   subjectId?: string;
   classId: string;
   className: string;
   room: string;
-  teacherId: string;
-  teacherName: string;
-  weekStart: string;
+  roomId?: string;
+  isWeeklyOverride?: boolean;
+  /** Legacy field names kept for older stored overrides. */
+  teacherId?: string;
+  teacherName?: string;
 }
 
 export interface ScheduleConflict {

@@ -13,8 +13,10 @@ namespace Campusza.Utils
         private ApplicationEnvironment _applicationEnvironment;
         private String _dbConnectionString;
         ILogger<RequestState> _logger;
-        public RequestState(IHttpContextAccessor accessor, IOptions<ApplicationEnvironment> applicationEnvironment, ILogger<RequestState> logger)
+        private readonly IConfiguration? _configuration;
+        public RequestState(IHttpContextAccessor accessor, IOptions<ApplicationEnvironment> applicationEnvironment, ILogger<RequestState> logger, IConfiguration? configuration = null)
         {
+            _configuration = configuration;
             _accessor = accessor;
             _applicationEnvironment = applicationEnvironment.Value;
             _logger = logger;
@@ -23,7 +25,14 @@ namespace Campusza.Utils
         {
             if (_dbConnectionString == null)
             {
-                _dbConnectionString = _applicationEnvironment.postgresqlconnection;
+                // Environment first: ConnectionStrings__Campusza (or CAMPUSZA_DB_CONNECTION), then
+                // ApplicationSettings__postgresqlconnection / appsettings.json.
+                var fromEnv = _configuration?.GetConnectionString("Campusza");
+                if (string.IsNullOrWhiteSpace(fromEnv))
+                    fromEnv = Environment.GetEnvironmentVariable("CAMPUSZA_DB_CONNECTION");
+                _dbConnectionString = string.IsNullOrWhiteSpace(fromEnv)
+                    ? _applicationEnvironment.postgresqlconnection
+                    : fromEnv;
             }
 
             return _dbConnectionString;

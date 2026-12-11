@@ -91,6 +91,18 @@ class StaffLeaveService {
     return response.data.item.map(this.mapFromServer);
   }
 
+  /** Signed-in teacher's own requests (pending / approved / rejected). */
+  public async getMine(): Promise<StaffLeave[]> {
+    const user = this.getStoredUser();
+    const response = await apiClient.post<ActionRes<StaffLeave[]>>(`${this.endpoint}/SelectMine`, {
+      item: {
+        email: user?.email || '',
+        organizationid: this.getOrganizationId(),
+      },
+    });
+    return (response.data.item || []).map((row) => this.mapFromServer(row));
+  }
+
   public async create(data: Partial<StaffLeave>): Promise<StaffLeave> {
     const response = await apiClient.post<ActionRes<StaffLeave>>(`${this.endpoint}/Save`, {
       item: this.mapToServer(data),

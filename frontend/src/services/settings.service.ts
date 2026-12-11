@@ -1,5 +1,5 @@
 import apiClient, { ActionReq, ActionRes } from './api.service';
-import { OrganizationSettings } from '@/models/settings.model';
+import { ApplicationSettings as OrganizationSettings } from '@/models/settings.model';
 // Note: importing from settings.model if it exists, otherwise organization.model might have settings too.
 // Checking file locations... verified settings.model.ts exists.
 

@@ -356,7 +356,7 @@ const StaffStudents = () => {
   const handleAddStudent = async () => {
     setAddAttempted(true);
     if (!addForm.firstName || !addForm.lastName || !addForm.phone || !addForm.dateOfBirth || !addForm.classId || !addForm.currentAcademicYear) {
-      toast({ title: "Missing fields", description: "First name, last name, sign-in mobile, date of birth, class, and academic year are required.", variant: "destructive" });
+      toast({ title: "Missing fields", description: `First name, last name, sign-in mobile, date of birth, ${isCollege ? "section" : "class"}, and academic year are required.`, variant: "destructive" });
       return;
     }
     const dobIso = parseIndiaDob(addForm.dateOfBirth);
@@ -457,7 +457,7 @@ const StaffStudents = () => {
     }
     const toClass = classes.find((c) => c.id === promoteForm.toClassId);
     if (!toClass) {
-      toast({ title: "Select target class", variant: "destructive" });
+      toast({ title: isCollege ? "Select target section" : "Select target class", variant: "destructive" });
       return;
     }
     try {
@@ -523,7 +523,7 @@ const StaffStudents = () => {
   };
 
   const handleExport = () => {
-    const header = "Admission No,Name,Academic Year,Class,Section,Roll No,Status,Phone,Email";
+    const header = `Admission No,Name,Academic Year,${isCollege ? "Section" : "Class"},Section,Roll No,Status,Phone,Email`;
     const rows = filteredStudents.map((s) =>
       [
         s.admissionNumber,
@@ -601,13 +601,13 @@ const StaffStudents = () => {
             <div>
               <h1 className="text-3xl font-display font-bold text-foreground tracking-tight">Students</h1>
               <p className="text-muted-foreground mt-1 max-w-xl">
-                View the students in your classes and open a profile for details.
+                View the students in your {isCollege ? "sections" : "classes"} and open a profile for details.
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" size="sm" onClick={() => navigate("/staff/classes")}>
                 <BookOpen className="w-4 h-4 mr-1.5" />
-                Classes
+                {isCollege ? "Sections" : "Classes"}
               </Button>
               <Button variant="outline" size="sm" onClick={handleExport} disabled={!selectedClassId}>
                 <Download className="w-4 h-4 mr-1.5" />
@@ -621,7 +621,7 @@ const StaffStudents = () => {
               <div className="flex items-center gap-2 rounded-full border bg-card px-4 py-2 shadow-sm">
                 <GraduationCap className="w-4 h-4 text-primary" />
                 <span className="text-sm font-medium">
-                  {classes.length} class{classes.length === 1 ? "" : "es"}
+                  {classes.length} {isCollege ? (classes.length === 1 ? "section" : "sections") : (classes.length === 1 ? "class" : "classes")}
                 </span>
               </div>
               <div className="flex items-center gap-2 rounded-full border bg-card px-4 py-2 shadow-sm">
@@ -649,14 +649,14 @@ const StaffStudents = () => {
           <Card className="border-dashed">
             <CardContent className="py-16 text-center">
               <GraduationCap className="w-12 h-12 mx-auto text-muted-foreground/50 mb-3" />
-              <p className="text-muted-foreground">You have no classes yet. Your admin needs to assign you.</p>
+              <p className="text-muted-foreground">{isCollege ? "You have no sections yet. Ask your admin to make you the section mentor (Sections → Edit), give you a subject on the section, or add you to the Timetable." : "You have no classes yet. Ask your admin to make you the class teacher (Classes → Edit), give you a subject on the class, or add you to the Timetable."}</p>
             </CardContent>
           </Card>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-[minmax(280px,320px)_1fr] gap-6 items-start">
             <aside className="space-y-3 lg:sticky lg:top-20">
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground px-1">
-                Your classes
+                Your {isCollege ? "sections" : "classes"}
               </p>
               <div className="space-y-3 max-h-[calc(100vh-12rem)] overflow-y-auto pr-1">
                 {classes.map((cls, index) => {
@@ -724,7 +724,7 @@ const StaffStudents = () => {
                       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                         <div className="space-y-1">
                           <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                            Active class
+                            Active {isCollege ? "section" : "class"}
                           </p>
                           <h2 className="text-xl font-display font-bold text-foreground">{selectedClass.name}</h2>
                           <p className="text-sm text-muted-foreground">
@@ -779,7 +779,7 @@ const StaffStudents = () => {
                           <p className="text-sm text-muted-foreground mt-1 max-w-sm mx-auto">
                             {searchTerm || statusFilter !== "all"
                               ? "Try clearing search or filters."
-                              : "Students in this class will appear here."}
+                              : (isCollege ? "Students in this section will appear here." : "Students in this class will appear here.")}
                           </p>
                         </div>
                       ) : (
@@ -906,7 +906,7 @@ const StaffStudents = () => {
                 <Card className="border-dashed">
                   <CardContent className="py-16 text-center">
                     <ChevronRight className="w-10 h-10 mx-auto text-muted-foreground/30 mb-3 rotate-180" />
-                    <p className="text-muted-foreground">Select a class from the list to view its roster.</p>
+                    <p className="text-muted-foreground">Select a {isCollege ? "section" : "class"} from the list to view its roster.</p>
                   </CardContent>
                 </Card>
               )}
@@ -994,7 +994,7 @@ const StaffStudents = () => {
                     )}
                   </div>
                   <div>
-                    <Label>Class *</Label>
+                    <Label>{isCollege ? "Section" : "Class"} *</Label>
                     {selectedClass ? (
                       <div className="rounded-md border bg-muted/40 px-3 py-2 text-sm">
                         {selectedClass.name}
@@ -1002,7 +1002,7 @@ const StaffStudents = () => {
                       </div>
                     ) : (
                       <Select value={addForm.classId} onValueChange={(v) => setAddForm({ ...addForm, classId: v })}>
-                        <SelectTrigger className={cn(addAttempted && !addForm.classId && "border-destructive")}><SelectValue placeholder="Select class" /></SelectTrigger>
+                        <SelectTrigger className={cn(addAttempted && !addForm.classId && "border-destructive")}><SelectValue placeholder={isCollege ? "Select section" : "Select class"} /></SelectTrigger>
                         <SelectContent>
                           {addFormClassOptions.map((c) => (
                             <SelectItem key={c.id} value={c.id}>
@@ -1060,7 +1060,7 @@ const StaffStudents = () => {
           <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>Promote Students</DialogTitle>
-              <DialogDescription>Select source class and target academic year/class. Previous enrollments are preserved.</DialogDescription>
+              <DialogDescription>Select source {isCollege ? "section" : "class"} and target academic year/{isCollege ? "section" : "class"}. Previous enrollments are preserved.</DialogDescription>
             </DialogHeader>
             <div className="grid gap-4">
               <div className="grid grid-cols-2 gap-3">
@@ -1072,9 +1072,9 @@ const StaffStudents = () => {
                   </Select>
                 </div>
                 <div>
-                  <Label>From Class</Label>
+                  <Label>From {isCollege ? "Section" : "Class"}</Label>
                   <Select value={promoteForm.fromClassId} onValueChange={(v) => setPromoteForm({ ...promoteForm, fromClassId: v })}>
-                    <SelectTrigger><SelectValue placeholder="Class" /></SelectTrigger>
+                    <SelectTrigger><SelectValue placeholder={isCollege ? "Section" : "Class"} /></SelectTrigger>
                     <SelectContent>{classes.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
                   </Select>
                 </div>
@@ -1088,9 +1088,9 @@ const StaffStudents = () => {
                   </Select>
                 </div>
                 <div>
-                  <Label>To Class</Label>
+                  <Label>To {isCollege ? "Section" : "Class"}</Label>
                   <Select value={promoteForm.toClassId} onValueChange={(v) => setPromoteForm({ ...promoteForm, toClassId: v })}>
-                    <SelectTrigger><SelectValue placeholder="Class" /></SelectTrigger>
+                    <SelectTrigger><SelectValue placeholder={isCollege ? "Section" : "Class"} /></SelectTrigger>
                     <SelectContent>{targetClassOptions.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
                   </Select>
                 </div>
@@ -1101,7 +1101,7 @@ const StaffStudents = () => {
               </div>
               <div className="border rounded-lg p-3 space-y-2 max-h-60 overflow-y-auto">
                 {promoteCandidates.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">Select source class to see students.</p>
+                  <p className="text-sm text-muted-foreground">Select source {isCollege ? "section" : "class"} to see students.</p>
                 ) : (
                   promoteCandidates.map((s) => {
                     const sel = promoteSelections[s.studentId] ?? { selected: false, outcome: "promote" as PromotionOutcome, rollNumber: 1 };
@@ -1152,16 +1152,16 @@ const StaffStudents = () => {
         <Dialog open={isTransferOpen} onOpenChange={setIsTransferOpen}>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Transfer Class/Section</DialogTitle>
+              <DialogTitle>{isCollege ? "Transfer Section" : "Transfer Class/Section"}</DialogTitle>
               <DialogDescription>
                 {transferTarget ? `Transfer ${transferTarget.displayName} within ${transferTarget.academicYear}` : ""}
               </DialogDescription>
             </DialogHeader>
             <div className="grid gap-3">
               <div>
-                <Label>To Class</Label>
+                <Label>To {isCollege ? "Section" : "Class"}</Label>
                 <Select value={transferForm.toClassId} onValueChange={(v) => setTransferForm({ ...transferForm, toClassId: v })}>
-                  <SelectTrigger><SelectValue placeholder="Select class" /></SelectTrigger>
+                  <SelectTrigger><SelectValue placeholder={isCollege ? "Select section" : "Select class"} /></SelectTrigger>
                   <SelectContent>
                     {classes.filter((c) => c.id !== transferTarget?.classId).map((c) => (
                       <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>

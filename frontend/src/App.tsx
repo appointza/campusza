@@ -33,6 +33,8 @@ import AdminCollege from "./pages/admin/AdminCollege";
 import AdminSchoolCalendar from "./pages/admin/AdminSchoolCalendar";
 import AdminSchoolNotifications from "./pages/admin/AdminSchoolNotifications";
 import AdminGradePeriods from "./pages/admin/AdminGradePeriods";
+import AdminLeave from "./pages/admin/AdminLeave";
+import { useOrgType } from "@/hooks/use-org-type";
 import StaffDashboard from "./pages/staff/StaffDashboard";
 import StaffClasses from "./pages/staff/StaffClasses";
 import StaffAttendance from "./pages/staff/StaffAttendance";
@@ -103,6 +105,8 @@ const App = () => (
             <Route path="staff/new" element={<AdminStaffForm mode="create" />} />
             <Route path="staff/:id/edit" element={<AdminStaffForm mode="edit" />} />
             <Route path="classes" element={<AdminClasses />} />
+            <Route path="sections" element={<Navigate to="/admin/classes" replace />} />
+            <Route path="subjects" element={<SubjectsRedirect />} />
             <Route path="courses" element={<AdminCollege />} />
             <Route path="admission-batches" element={<AdminCollege />} />
             <Route path="batch-analytics" element={<Navigate to="/admin" replace />} />
@@ -111,7 +115,9 @@ const App = () => (
               path="terms"
               element={<Navigate to="/admin/settings?tab=references&ref=terms" replace />}
             />
-            <Route path="school-calendar" element={<AdminSchoolCalendar />} />
+            <Route path="calendar" element={<AdminSchoolCalendar />} />
+            <Route path="school-calendar" element={<Navigate to="/admin/calendar" replace />} />
+            <Route path="leave" element={<AdminLeave />} />
             <Route path="notifications" element={<AdminSchoolNotifications />} />
             <Route path="schedule" element={<AdminSchedule />} />
             <Route path="bell-schedule" element={<AdminGradePeriods />} />
@@ -185,6 +191,13 @@ const App = () => (
     </TooltipProvider>
   </QueryClientProvider>
 );
+
+/** Old /admin/subjects link: subjects live on Courses (college) or on each class (school). */
+function SubjectsRedirect() {
+  const { isCollege, ready } = useOrgType();
+  if (!ready) return null;
+  return <Navigate to={isCollege ? "/admin/courses" : "/admin/classes"} replace />;
+}
 
 function AcademicYearLayout() {
   return (

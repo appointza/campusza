@@ -154,6 +154,18 @@ class UserService {
         return mapUserLoginFromApi(response.data.item);
     }
 
+    /** Student changes own PIN. Identity = sign-in mobile + current PIN (no user id is sent). */
+    public async changePin(data: { mobile: string; organizationId: string; currentPin: string; newPin: string }): Promise<void> {
+        await apiClient.post(`${this.endpoint}/ChangePin`, {
+            item: {
+                mobile: data.mobile,
+                organizationid: data.organizationId,
+                currentPin: data.currentPin,
+                newPin: data.newPin,
+            },
+        });
+    }
+
     public async setFamilySecret(userId: string, pin: string, password: string): Promise<void> {
         await apiClient.post(`${this.endpoint}/SetFamilySecret`, { item: { userId, pin, password } });
     }

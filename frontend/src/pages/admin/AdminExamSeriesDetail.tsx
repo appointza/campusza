@@ -50,6 +50,7 @@ import { orgTerms } from "@/utils/org-terminology";
 import { ArrowLeft, CalendarDays, Loader2 } from "lucide-react";
 import { ExamValidationSummaryDialog } from "@/components/exams/ExamValidationSummaryDialog";
 import { collegeService } from "@/services/college.service";
+import { formatAcademicYear } from "@/utils/academic-year-format";
 
 function isSubjectNotConfiguredMessage(msg: string): boolean {
   return /not configured for this (class or grade|section or semester)/i.test(msg);
@@ -99,7 +100,13 @@ const AdminExamSeriesDetail = () => {
     if (!seriesId) return;
     setLoading(true);
     try {
-      const page = await pageService.getAdminExamsPage();
+      // Load everything this page needs in parallel instead of one request after another.
+      const [page, grades, allSeries, sessionRows] = await Promise.all([
+        pageService.getAdminExamsPage(),
+        referenceValueService.getByCategory(ReferenceValueCategory.GRADE),
+        examService.selectSeries(),
+        examService.selectSessions(seriesId),
+      ]);
       setReferenceValues(
         mapReferenceValuesFromPage(Array.isArray(page.referencevalues) ? page.referencevalues : []) as ReferenceValue[]
       );
@@ -117,12 +124,10 @@ const AdminExamSeriesDetail = () => {
           };
         })
       );
-      const grades = await referenceValueService.getByCategory(ReferenceValueCategory.GRADE);
       setGradeRefs(grades.filter((g) => g.isActive !== false));
-      const allSeries = await examService.selectSeries();
       const current = allSeries.find((s) => s.id === seriesId) ?? null;
       setSeries(current);
-      setSessions(await examService.selectSessions(seriesId));
+      setSessions(sessionRows);
     } catch {
       toast({ title: "Failed to load exam series", variant: "destructive" });
     } finally {
@@ -377,11 +382,35 @@ const AdminExamSeriesDetail = () => {
   const seriesStatus = String(series?.status || "").trim().toLowerCase();
   const canPublishDates =
     sessions.length > 0 && (seriesStatus === "draft" || seriesStatus === "scheduled");
+  const statusKey = seriesStatus.replace(/\s+/g, "");
+  const resultsPublished = statusKey === "resultspublished";
+  const datesPublished = ["published", "inprogress", "completed"].includes(statusKey);
+  const statusText = resultsPublished
+    ? "Results published"
+    : datesPublished
+      ? "Dates published"
+      : seriesStatus === "scheduled"
+        ? "Scheduled"
+        : seriesStatus === "cancelled"
+          ? "Cancelled"
+          : seriesStatus === "draft"
+            ? "Draft"
+            : series?.status || "";
+  const yearLabel = formatAcademicYear(
+    resolveReferenceValueName(referenceValues, ReferenceValueCategory.ACADEMIC_YEAR, series?.academicYear) ||
+      series?.academicYear ||
+      ""
+  );
+
   const publishDisabledReason =
     seriesStatus === "published"
       ? "Exam dates are already published"
       : seriesStatus === "cancelled"
       ? "Cannot publish dates for a cancelled series"
+      : resultsPublished
+      ? "Results for this series are already published"
+      : datesPublished
+      ? "Exam dates are already published"
       : sessions.length === 0
       ? "Add exam sessions to the timetable first"
       : undefined;
@@ -512,7 +541,7 @@ const AdminExamSeriesDetail = () => {
     } catch {
       toast({
         title: "Could not add subject",
-        description: `Try Admin → Schedule → Save grade subjects for ${selectedGrade.name}.`,
+        description: `Try Admin → Schedule → Save ${examTerms.grade.toLowerCase()} subjects for ${selectedGrade.name}.`,
         variant: "destructive",
       });
     } finally {
@@ -621,7 +650,7 @@ const AdminExamSeriesDetail = () => {
           title: "Timetable saved",
           description: isCollegeExamMode
             ? `${savedCount} exam session(s) for ${targetName}.`
-            : `${savedCount} exam session(s) for ${targetName}. Plan other grades from the dropdown if needed.`,
+            : `${savedCount} exam session(s) for ${targetName}. Plan other ${examTerms.grades.toLowerCase()} from the dropdown if needed.`,
         });
       } else if (errors.length > 0) {
         toast({
@@ -686,7 +715,8 @@ const AdminExamSeriesDetail = () => {
                 {series?.startDate && series?.endDate
                   ? formatDateRange(series.startDate, series.endDate)
                   : ""}
-                {series?.status ? ` · ${series.status}` : ""}
+                {yearLabel ? ` · ${yearLabel}` : ""}
+                {statusText ? ` · ${statusText}` : ""}
                 {orgReady ? ` · ${examTerms.planByGrade}` : ""}
               </p>
             </div>
@@ -698,7 +728,7 @@ const AdminExamSeriesDetail = () => {
             onClick={() => void startPublishExamDates()}
           >
             {publishBusy ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
-            Publish exam dates
+            {resultsPublished ? "Published" : datesPublished ? "Dates published" : "Publish exam dates"}
           </Button>
         </div>
 

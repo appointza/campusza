@@ -24,6 +24,7 @@ import { staffLeaveService } from "@/services/staff-leave.service";
 import { emitStaffLeaveSubmitted } from "@/utils/staff-leave-events";
 import { describeApiError } from "@/utils/api-error";
 import { CalendarDays } from "lucide-react";
+import type { LeaveType } from "@/models/staff.model";
 
 type LeaveFieldErrors = {
   leaveType?: string;
@@ -62,7 +63,7 @@ export function StaffLeaveApplyDialog() {
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [leaveType, setLeaveType] = useState("casual");
+  const [leaveType, setLeaveType] = useState<LeaveType>("casual");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [reason, setReason] = useState("");
@@ -138,7 +139,7 @@ export function StaffLeaveApplyDialog() {
             <Select
               value={leaveType}
               onValueChange={(v) => {
-                setLeaveType(v);
+                setLeaveType(v as LeaveType);
                 setErrors((prev) => ({ ...prev, leaveType: undefined, form: undefined }));
               }}
             >

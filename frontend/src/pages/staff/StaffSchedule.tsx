@@ -8,8 +8,9 @@ import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { pageService } from "@/services/page.service";
 import { formatDisplayDate, localDateYmd, localWeekdayName, resolveWeekdayKey, shiftYmd } from "@/utils/date";
+import { useOrgType } from "@/hooks/use-org-type";
 
-const defaultWeekDays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const defaultWeekDays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const DEFAULT_TIME_SLOTS = ["8:00 AM", "9:00 AM", "10:00 AM", "11:00 AM", "12:00 PM", "1:00 PM", "2:00 PM", "3:00 PM", "4:00 PM", "5:00 PM"];
 
 type ScheduleSlot = {
@@ -115,6 +116,8 @@ function buildTodayItemsFromGrid(
 }
 
 const StaffSchedule = () => {
+  const { isCollege, terms: orgWords } = useOrgType();
+
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
   const [hasSchedule, setHasSchedule] = useState(false);
@@ -354,24 +357,23 @@ const StaffSchedule = () => {
               {isSelectedToday ? "Today's Timetable" : "Date Timetable"}
             </CardTitle>
             <CardDescription>
-              {formatDisplayDate(selectedDate)} ({resolvedViewDay}) · {displayDateItems.length} period
-              {displayDateItems.length === 1 ? "" : "s"} · includes leave &amp; substitute changes
+              {formatDisplayDate(selectedDate)} ({resolvedViewDay}) · {displayDateItems.length} {displayDateItems.length === 1 ? orgWords.periodSingularLower : orgWords.periodsLower} · includes leave &amp; substitute changes
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             {onLeaveToday && (
               <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm flex items-center gap-2">
                 <UserX className="w-4 h-4 text-amber-700" />
-                You are on approved {leaveType || "leave"} on this date. Your classes show substitute coverage below.
+                You are on approved {leaveType || "leave"} on this date. Your {orgWords.classesLower} show substitute coverage below.
               </div>
             )}
 
             {displayDateItems.length > 0 && (
               <div className="rounded-lg border overflow-hidden">
                 <div className="grid grid-cols-[72px_1fr] sm:grid-cols-[88px_120px_1fr] gap-px bg-border text-sm">
-                  <div className="bg-muted px-3 py-2 font-medium">Period</div>
+                  <div className="bg-muted px-3 py-2 font-medium">{isCollege ? "Lecture" : "Period"}</div>
                   <div className="bg-muted px-3 py-2 font-medium hidden sm:block">Time</div>
-                  <div className="bg-muted px-3 py-2 font-medium">Class</div>
+                  <div className="bg-muted px-3 py-2 font-medium">{orgWords.classNoun}</div>
                   {displayDateItems.map((item, index) => {
                     const rowTone =
                       item.itemType === "substitute"
@@ -423,7 +425,7 @@ const StaffSchedule = () => {
 
             {displayDateItems.length === 0 ? (
               <p className="text-sm text-muted-foreground text-center py-6">
-                No periods scheduled for {resolvedViewDay} on this date.
+                No {orgWords.periodsLower} scheduled for {resolvedViewDay} on this date.
               </p>
             ) : null}
           </CardContent>
@@ -446,7 +448,7 @@ const StaffSchedule = () => {
               </CardHeader>
               <CardContent className="pt-2">
                 <div className="min-w-full">
-                  <div className="grid grid-cols-8 gap-1 text-xs">
+                  <div className="grid gap-1 text-xs" style={{ gridTemplateColumns: "repeat(" + (weekDays.length + 1) + ", minmax(0, 1fr))" }}>
                     <div className="p-2 font-semibold text-muted-foreground whitespace-nowrap">Time</div>
                     {weekDays.map((day, index) => (
                       <div

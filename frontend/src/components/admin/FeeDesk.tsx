@@ -194,7 +194,7 @@ export function FeeDesk({
         <CardHeader>
           <CardTitle>Outstanding dues</CardTitle>
           <CardDescription>
-            Find students with unpaid fees. Send reminder creates an in-app notification visible to the student's guardian.
+            Every unpaid fee with its due date, including fees not due yet. Enter days late to see only overdue fees. Send reminder (only fees already due) creates an in-app notification visible to the student's guardian.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -255,7 +255,7 @@ export function FeeDesk({
                     <td className="p-2">{row.classname}</td>
                     <td className="p-2">{row.title}</td>
                     <td className="p-2">{row.duedate ? formatShortDate(row.duedate) : "—"}</td>
-                    <td className="p-2">{row.overduedays}</td>
+                    <td className="p-2">{row.duestatus === "upcoming" ? <span className="text-muted-foreground">Not due yet</span> : row.duestatus === "due-today" ? "Due today" : row.duestatus === "no-due-date" ? "—" : row.overduedays}</td>
                     <td className="p-2">{row.balance.toFixed(2)}</td>
                     <td className="p-2"><Button type="button" size="sm" onClick={() => setPayId(row.studentfeeid)}>Record payment</Button></td>
                   </tr>

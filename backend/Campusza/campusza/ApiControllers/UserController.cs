@@ -116,6 +116,14 @@ namespace Campusza.Controllers.Campusza
             return Ok(result);
         }
 
+        /// <summary>Student changes their own PIN. Requires the current PIN.</summary>
+        [HttpPost("ChangePin")]
+        public async Task<ActionResult<ActionRes<bool>>> ChangePin(ActionReq<ChangePinReq> req)
+        {
+            await userLoginService.ChangePin(req.item);
+            return Ok(new ActionRes<bool> { item = true });
+        }
+
         [HttpPost("SetFamilySecret")]
         public async Task<ActionResult<ActionRes<bool>>> SetFamilySecret(ActionReq<FamilySecretReq> req)
         {

@@ -65,6 +65,7 @@ import {
   Plus,
   Search,
 } from "lucide-react";
+import { formatAcademicYear, formatYearsInText } from "@/utils/academic-year-format";
 
 type SeriesRow = {
   id: string;
@@ -138,7 +139,7 @@ function seriesLifecycleFlags(row: SeriesRow) {
   const canSchedule = st === "draft" && row.sessionCount > 0;
   const canPublish = st === "scheduled";
   // Hide "Publish exam dates" once published OR completed OR results published
-  const canPublishDates = (canSchedule || canPublish) && !isPublished && !isCompleted && st !== "results published" && st !== "resultspublished";
+  const canPublishDates = (canSchedule || canPublish) && !isPublished && !isCompleted && !["results published", "resultspublished"].includes(st as string);
   return {
     st,
     canSchedule,
@@ -296,17 +297,18 @@ const AdminExams = () => {
     const year =
       resolveReferenceValueName(referenceValues, ReferenceValueCategory.ACADEMIC_YEAR, term.academicYear) ||
       term.academicYear.trim();
-    return year ? `${term.name} (${year})` : term.name;
+    return year ? formatYearsInText(`${term.name} (${formatAcademicYear(year)})`) : formatYearsInText(term.name);
   };
 
   const filteredSeries = useMemo(() => {
     const needle = searchTerm.trim().toLowerCase();
     if (!needle) return series;
     return series.filter((row) => {
-      const yearLabel =
+      const yearLabel = formatAcademicYear(
         resolveReferenceValueName(referenceValues, ReferenceValueCategory.ACADEMIC_YEAR, row.academicYear) ||
-        row.academicYear;
-      return [row.name, row.termName, yearLabel, row.examTypeName, row.status, seriesStatusBadgeLabel(row)]
+          row.academicYear
+      );
+      return [row.name, formatYearsInText(row.termName), yearLabel, row.examTypeName, row.status, seriesStatusBadgeLabel(row)]
         .filter(Boolean)
         .some((part) => String(part).toLowerCase().includes(needle));
     });
@@ -899,10 +901,11 @@ const AdminExams = () => {
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                 {filteredSeries.map((row, index) => {
                   const st = normalizeSeriesStatus(row.status);
-                  const yearLabel =
+                  const yearLabel = formatAcademicYear(
                     resolveReferenceValueName(referenceValues, ReferenceValueCategory.ACADEMIC_YEAR, row.academicYear) ||
-                    row.academicYear ||
-                    "—";
+                      row.academicYear ||
+                      "—"
+                  );
                   return (
                     <Card
                       key={row.id}
@@ -922,7 +925,7 @@ const AdminExams = () => {
                               {row.name}
                             </Link>
                             <p className="text-sm text-muted-foreground mt-0.5">
-                              {row.termName} · {yearLabel}
+                              {formatYearsInText(row.termName)} · {yearLabel}
                             </p>
                           </div>
                           <Badge variant={st === "published" ? "default" : "secondary"} className="shrink-0">
@@ -982,15 +985,17 @@ const AdminExams = () => {
                             </Link>
                           </TableCell>
                           <TableCell className="hidden md:table-cell">
-                            {resolveReferenceValueName(
-                              referenceValues,
-                              ReferenceValueCategory.ACADEMIC_YEAR,
-                              row.academicYear
-                            ) ||
-                              row.academicYear ||
-                              "—"}
+                            {formatAcademicYear(
+                              resolveReferenceValueName(
+                                referenceValues,
+                                ReferenceValueCategory.ACADEMIC_YEAR,
+                                row.academicYear
+                              ) ||
+                                row.academicYear ||
+                                "—"
+                            )}
                           </TableCell>
-                          <TableCell>{row.termName}</TableCell>
+                          <TableCell>{formatYearsInText(row.termName)}</TableCell>
                           <TableCell className="hidden lg:table-cell whitespace-nowrap text-sm">
                             {formatSeriesDateRange(row.startDate, row.endDate)}
                           </TableCell>

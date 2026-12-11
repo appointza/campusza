@@ -30,6 +30,7 @@ import {
 } from "@/utils/auth-session";
 import { useOrganizationBranding } from "@/hooks/use-organization-branding";
 import { AdminSidebarAcademicYearSelect } from "@/components/dashboard/AdminSidebarAcademicYearSelect";
+import { useOrgType } from "@/hooks/use-org-type";
 
 /** Prefer session email (login stores it on `campusza_user`); fall back to the prop from each page. */
 function getSessionDisplayName(fallback: string): string {
@@ -112,7 +113,8 @@ export const DashboardLayout = ({
       ? "student"
       : roleProp ?? (session ? normalizeSessionRole(session.role) : "staff");
 
-  const navItems = getNavItemsByRole(role);
+  const { isCollege: navIsCollege } = useOrgType();
+  const navItems = getNavItemsByRole(role, navIsCollege);
 
   const displayName = getSessionDisplayName(userName);
   const avatarInitial = (displayName || "?").charAt(0).toUpperCase();

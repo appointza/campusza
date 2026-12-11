@@ -11,6 +11,7 @@ import { useAdminAcademicYear } from "@/contexts/AdminAcademicYearContext";
 import { collegeService, isCollegeInstitution } from "@/services/college.service";
 import { orgTerms } from "@/utils/org-terminology";
 import { CalendarRange } from "lucide-react";
+import { formatAcademicYear } from "@/utils/academic-year-format";
 
 export function AdminSidebarAcademicYearSelect() {
   const { academicYears, selectedYearId, setSelectedYearId, ready, selectedYearName } =
@@ -70,7 +71,7 @@ export function AdminSidebarAcademicYearSelect() {
         <SelectContent>
           {academicYears.map((y) => (
             <SelectItem key={y.id} value={y.id}>
-              {y.name}
+              {formatAcademicYear(y.name)}
             </SelectItem>
           ))}
         </SelectContent>

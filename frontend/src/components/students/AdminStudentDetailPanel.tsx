@@ -24,6 +24,7 @@ import type { StudentPromotion } from "@/models/student-promotion.model";
 import { formatShortDate } from "@/utils/date";
 import { cn } from "@/lib/utils";
 import { ParentStudentLinksPanel } from "@/components/parent/ParentStudentLinksPanel";
+import { useOrgType } from "@/hooks/use-org-type";
 
 const panelCard = "shadow-none border-zinc-400";
 
@@ -35,6 +36,7 @@ type AdminStudentDetailPanelProps = {
 };
 
 export function AdminStudentDetailPanel({ studentId, onBack, onEdit, className }: AdminStudentDetailPanelProps) {
+  const { isCollege, terms: orgWords } = useOrgType();
   const [student, setStudent] = useState<Student | null>(null);
   const [currentEnrollment, setCurrentEnrollment] = useState<StudentEnrollment | null>(null);
   const [enrollments, setEnrollments] = useState<StudentEnrollment[]>([]);
@@ -271,7 +273,7 @@ export function AdminStudentDetailPanel({ studentId, onBack, onEdit, className }
                 <TableHeader>
                   <TableRow>
                     <TableHead>Year</TableHead>
-                    <TableHead>Class</TableHead>
+                    <TableHead>{orgWords.classNoun}</TableHead>
                     <TableHead>Section</TableHead>
                     <TableHead>Roll</TableHead>
                     <TableHead>Status</TableHead>

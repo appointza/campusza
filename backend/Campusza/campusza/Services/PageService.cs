@@ -13,6 +13,57 @@ namespace Campusza.Services.Campusza
             "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"
         };
 
+        /// <summary>
+        /// Working weekdays for timetable grids, following the school calendar: Sunday is off by default and a
+        /// weekly rule of 'closed' removes a day, while a 'half_day' rule keeps (or adds back) a day. Days that
+        /// already have periods are always kept so no scheduled class is hidden. Falls back to Monday-Saturday
+        /// when no calendar is configured (or the calendar tables are missing).
+        /// </summary>
+        private async Task<List<string>> ResolveWorkingWeekdaysAsync(string orgId, DateTime onDate, IEnumerable<string?> daysWithPeriods)
+        {
+            // index 0 = Sunday, matching school_calendar_weekly_rules.weekday
+            var dayNames = new[] { "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday" };
+            var open = new bool[7] { false, true, true, true, true, true, true };
+            try
+            {
+                using IDb db = await dbprovider.GetDb();
+                await db.Connect();
+                var cmd = db.GetCommand(@"
+                    SELECT r.weekday, r.day_type
+                    FROM school_calendar_weekly_rules r
+                    WHERE r.organization_id = @organization_id AND r.is_active = true
+                      AND r.term_id = (
+                        SELECT t.id FROM terms t
+                        WHERE t.organization_id = @organization_id AND t.is_active = true
+                        ORDER BY (t.start_date <= @on_date AND (t.end_date IS NULL OR t.end_date >= @on_date)) DESC,
+                                 (t.status = 'active') DESC,
+                                 t.start_date DESC
+                        LIMIT 1)");
+                db.AddParameter(cmd, "organization_id", DbTypes.Types.String).Value = orgId ?? "";
+                db.AddParameter(cmd, "on_date", DbTypes.Types.Date).Value = onDate.Date;
+                using var reader = await db.Execute(cmd);
+                while (await reader.ReadAsync())
+                {
+                    var wd = reader["weekday"] == DBNull.Value ? -1 : Convert.ToInt32(reader["weekday"]);
+                    if (wd < 0 || wd > 6) continue;
+                    var type = (reader["day_type"]?.ToString() ?? "").Trim().ToLowerInvariant();
+                    open[wd] = type == "half_day" || type == "open";
+                }
+            }
+            catch (Exception)
+            {
+                // Calendar not configured on this database: keep the Monday-Saturday default.
+            }
+
+            var used = new HashSet<string>(
+                (daysWithPeriods ?? Enumerable.Empty<string?>()).Where(d => !string.IsNullOrWhiteSpace(d)).Select(d => d!.Trim()),
+                StringComparer.OrdinalIgnoreCase);
+            var result = Weekdays
+                .Where(day => open[Array.IndexOf(dayNames, day)] || used.Contains(day))
+                .ToList();
+            return result.Count > 0 ? result : Weekdays.Take(6).ToList();
+        }
+
         private static readonly string[] DefaultTimeSlots =
         {
             "8:00 AM", "9:00 AM", "10:00 AM", "11:00 AM", "12:00 PM",
@@ -99,7 +150,7 @@ namespace Campusza.Services.Campusza
             var orgId = ResolveOrganizationId(req.organizationid);
             var staffId = await staffService.ResolveStaffIdAsync(orgId, req.staffid, req.email);
 
-            var assignedClasses = await classService.GetAssignedToStaff(new ClassAssignedToStaffReq
+            var assignedClasses = await classService.GetTeachingClassesForStaff(new ClassAssignedToStaffReq
             {
                 organizationid = orgId,
                 staffid = staffId,
@@ -225,7 +276,7 @@ namespace Campusza.Services.Campusza
             var orgId = ResolveOrganizationId(req.organizationid);
             var staffId = await staffService.ResolveStaffIdAsync(orgId, req.staffid, req.email);
 
-            var assignedClasses = await classService.GetAssignedToStaff(new ClassAssignedToStaffReq
+            var assignedClasses = await classService.GetTeachingClassesForStaff(new ClassAssignedToStaffReq
             {
                 organizationid = orgId,
                 staffid = staffId,
@@ -310,7 +361,7 @@ namespace Campusza.Services.Campusza
             var orgId = ResolveOrganizationId(req.organizationid);
             var staffId = await staffService.ResolveStaffIdAsync(orgId, req.staffid, req.email);
 
-            var assignedClasses = await classService.GetAssignedToStaff(new ClassAssignedToStaffReq
+            var assignedClasses = await classService.GetTeachingClassesForStaff(new ClassAssignedToStaffReq
             {
                 organizationid = orgId,
                 staffid = staffId,
@@ -460,19 +511,21 @@ namespace Campusza.Services.Campusza
                 .ToList();
 
             var substituteSchedulesById = new Dictionary<string, StaffSchedule>(StringComparer.OrdinalIgnoreCase);
-            foreach (var replacement in substituteReplacements)
+            // Look the substitute periods up in parallel (each lookup uses its own pooled connection).
+            var substituteIds = substituteReplacements
+                .Select(r => r.scheduleid ?? "")
+                .Where(id => !string.IsNullOrWhiteSpace(id))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            var substituteLookups = await BoundedParallel.MapAsync(substituteIds, async id =>
+                (await staffScheduleService.Select(new StaffScheduleSelectReq { id = id, organizationid = orgId })).FirstOrDefault());
+            foreach (var schedule in substituteLookups)
             {
-                var scheduleId = replacement.scheduleid ?? "";
-                if (string.IsNullOrWhiteSpace(scheduleId) ||
+                var scheduleId = schedule?.id ?? "";
+                if (schedule == null || string.IsNullOrWhiteSpace(scheduleId) ||
                     substituteSchedulesById.ContainsKey(scheduleId))
                     continue;
 
-                var substituteSchedules = await staffScheduleService.Select(new StaffScheduleSelectReq
-                {
-                    id = scheduleId,
-                    organizationid = orgId,
-                });
-                var schedule = substituteSchedules.FirstOrDefault();
                 if (schedule == null)
                     continue;
                 if (!string.Equals(NormalizeWeekday(schedule.day), viewDay, StringComparison.OrdinalIgnoreCase))
@@ -604,7 +657,7 @@ namespace Campusza.Services.Campusza
                 todayday = viewDay,
                 onleavetoday = onLeaveForDate != null,
                 leavetype = onLeaveForDate?.leavetype ?? "",
-                weekdays = Weekdays.ToList(),
+                weekdays = await ResolveWorkingWeekdaysAsync(orgId, selectedDate, cells.Select(c => c.day)),
                 timeslots = timeSlots,
                 cells = cells,
                 todayitems = todayItems,
@@ -651,7 +704,7 @@ namespace Campusza.Services.Campusza
                     studentid = studentId,
                     date = selectedYmd,
                     todayday = viewDay,
-                    weekdays = Weekdays.ToList(),
+                    weekdays = await ResolveWorkingWeekdaysAsync(orgId, selectedDate, Array.Empty<string>()),
                     timeslots = DefaultTimeSlots.ToList(),
                 };
             }
@@ -791,7 +844,7 @@ namespace Campusza.Services.Campusza
                 section = enrollment.section ?? "",
                 date = selectedYmd,
                 todayday = viewDay,
-                weekdays = Weekdays.ToList(),
+                weekdays = await ResolveWorkingWeekdaysAsync(orgId, selectedDate, cells.Select(c => c.day)),
                 timeslots = timeSlots,
                 cells = cells,
                 todayitems = todayItems,
@@ -1272,6 +1325,12 @@ namespace Campusza.Services.Campusza
 
             var seriesList = await examSeriesService.Select(new ExamSeriesSelectReq { organizationid = orgId });
             var seriesById = seriesList.ToDictionary(s => s.id ?? "", s => s, StringComparer.OrdinalIgnoreCase);
+            var subjectRefNames = refs
+                .Where(r => string.Equals(NormalizeCategory(r.category), NormalizeCategory("subject"), StringComparison.OrdinalIgnoreCase)
+                            && !string.IsNullOrWhiteSpace(r.id))
+                .GroupBy(r => r.id, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First().name, StringComparer.OrdinalIgnoreCase);
+            var subjectNames = await ExamSubjectNames.ResolveAsync(db, orgId, subjectRefNames, sessions.Select(x => x.subjectid));
 
             var exams = sessions.Select(s =>
             {
@@ -1282,7 +1341,7 @@ namespace Campusza.Services.Campusza
                     seriesid = s.examseriesid ?? "",
                     seriesname = series?.name ?? "",
                     subjectid = s.subjectid ?? "",
-                    subjectname = ResolveRefName(refs, "subject", s.subjectid),
+                    subjectname = subjectNames.TryGetValue(s.subjectid ?? "", out var subjectName) ? subjectName : ResolveRefName(refs, "subject", s.subjectid ?? ""),
                     examdate = s.examdate == DateTime.MinValue ? "" : s.examdate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                     starttime = FormatTimeOfDay(s.starttime),
                     endtime = FormatTimeOfDay(s.endtime),
@@ -1980,13 +2039,13 @@ namespace Campusza.Services.Campusza
                 .ToList();
 
             var slotMinutes = new SortedDictionary<int, string>();
-            foreach (var gradeId in gradeIds)
+            var periodsByGrade = await BoundedParallel.MapAsync(gradeIds, gradeId => gradePeriodService.Select(new GradePeriodSelectReq
             {
-                var periods = await gradePeriodService.Select(new GradePeriodSelectReq
-                {
-                    organizationid = orgId,
-                    gradeid = gradeId,
-                });
+                organizationid = orgId,
+                gradeid = gradeId,
+            }));
+            foreach (var periods in periodsByGrade)
+            {
                 foreach (var period in periods.Where(p => p.isactive).OrderBy(p => p.displayorder).ThenBy(p => p.starttime))
                 {
                     var label = FormatClockTime(FormatTimeSpan(period.starttime));

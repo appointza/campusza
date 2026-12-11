@@ -43,6 +43,16 @@ export type OrgTerms = {
   classTeachersHint: string;
   /** e.g. "class(es)" / "section(s)" */
   classOrClasses: string;
+  periodTimes: string;
+  periodTimesHint: string;
+  notices: string;
+  openDay: string;
+  regularDay: string;
+  markRegisters: string;
+  fromAdministration: string;
+  periodSingularLower: string;
+  periodsLower: string;
+  bellScheduleWord: string;
 };
 
 const SCHOOL_TERMS: OrgTerms = {
@@ -86,6 +96,16 @@ const SCHOOL_TERMS: OrgTerms = {
   loadFromClassConfig: "Load from class config",
   classTeachersHint: "class teachers and subject teachers on classes in this year",
   classOrClasses: "class(es)",
+  periodTimes: "Period times",
+  periodTimesHint: "Period times come from the grade bell schedule.",
+  notices: "School notices",
+  openDay: "School open",
+  regularDay: "Regular school day",
+  markRegisters: "Class mark registers",
+  fromAdministration: "Messages from school administration",
+  periodSingularLower: "period",
+  periodsLower: "periods",
+  bellScheduleWord: "bells",
 };
 
 const COLLEGE_TERMS: OrgTerms = {
@@ -130,6 +150,16 @@ const COLLEGE_TERMS: OrgTerms = {
   loadFromClassConfig: "Load from section config",
   classTeachersHint: "section mentors and subject faculty on sections in this year",
   classOrClasses: "section(s)",
+  periodTimes: "Lecture times",
+  periodTimesHint: "Lecture times come from the semester bell schedule.",
+  notices: "College notices",
+  openDay: "College open",
+  regularDay: "Regular college day",
+  markRegisters: "Section mark registers",
+  fromAdministration: "Messages from college administration",
+  periodSingularLower: "lecture",
+  periodsLower: "lectures",
+  bellScheduleWord: "lecture times",
 };
 
 export function rememberInstitutionType(type: string | null | undefined): void {

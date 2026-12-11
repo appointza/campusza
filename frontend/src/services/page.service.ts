@@ -4,6 +4,8 @@ import { mapStaffDashboardPage } from '@/models/staff-dashboard.model';
 import { localDateYmd } from '@/utils/date';
 
 export interface PageReq {
+    academicyear?: string;
+    listallyears?: boolean;
     organizationid?: string;
     staffid?: string;
     email?: string;
@@ -179,7 +181,7 @@ class PageService {
         return fetchPage<Record<string, unknown>>('GetOrganizationBranding', orgReq());
     }
 
-    async saveOrganizationBranding(payload: Record<string, unknown>) {
+    async saveOrganizationBranding(payload: object) {
         const response = await apiClient.post<ActionRes<Record<string, unknown>>>(
             '/campusza/page/SaveOrganizationBranding',
             { item: payload }

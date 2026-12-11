@@ -185,16 +185,21 @@ function CompactTimetableGrid({
   onDelete,
   onAdd,
 }: CompactTimetableGridProps) {
+  // Sunday is a weekly off by default: only show it when something is actually scheduled on it.
+  const visibleDays = days.filter(
+    (day) => day !== "Sunday" || timeSlots.some((time) => getScheduleForSlot(day, time).length > 0)
+  );
+  const gridStyle = { gridTemplateColumns: "repeat(" + (visibleDays.length + 1) + ", minmax(0, 1fr))" };
   return (
     <div className="rounded-md border border-border overflow-hidden">
       <div className={scrollable ? "overflow-auto max-h-[calc(100vh-260px)]" : "overflow-x-auto"}>
         <div className="min-w-[720px]">
-          <div className="grid grid-cols-8 gap-px bg-border sticky top-0 z-10">
+          <div className="grid gap-px bg-border sticky top-0 z-10" style={gridStyle}>
             <div className="bg-muted px-1.5 py-1 text-[10px] font-medium text-muted-foreground flex items-center gap-1">
               <Clock className="w-3 h-3 shrink-0" />
               Slot
             </div>
-            {days.map((day) => (
+            {visibleDays.map((day) => (
               <div
                 key={day}
                 className="bg-muted px-1 py-1 text-[10px] font-semibold text-center leading-tight"
@@ -214,7 +219,7 @@ function CompactTimetableGrid({
             const isBreak = isBreakSlot(time);
             const period = gradePeriodByTime[time];
             return (
-              <div key={time} className="grid grid-cols-8 gap-px bg-border">
+              <div key={time} className="grid gap-px bg-border" style={gridStyle}>
                 <div
                   className={`px-1.5 py-1 text-[10px] leading-tight flex flex-col justify-center bg-muted/40 ${
                     isBreak ? "text-amber-900 font-semibold" : "text-foreground"
@@ -225,7 +230,7 @@ function CompactTimetableGrid({
                     <span className="text-[9px] text-muted-foreground truncate">{time}</span>
                   ) : null}
                 </div>
-                {days.map((day) => {
+                {visibleDays.map((day) => {
                   const scheduleItems = getScheduleForSlot(day, time);
                   if (isBreak) {
                     return (
@@ -1446,7 +1451,7 @@ const AdminSchedule = () => {
             ) : (
               <>
                 <p className="text-xs text-muted-foreground px-1">
-                  {classOptionsDisplay.length} class{classOptionsDisplay.length === 1 ? "" : "es"} · compact view · click + to add · click cell to edit
+                  {classOptionsDisplay.length} {classOptionsDisplay.length === 1 ? termsMap.classSingularLower : termsMap.classesLower} · compact view · click + to add · click cell to edit
                 </p>
                 <div className="grid gap-4 lg:grid-cols-2">
                   {classOptionsDisplay.map((c) => {
@@ -1470,7 +1475,7 @@ const AdminSchedule = () => {
                             </CardDescription>
                           ) : (schedulesByClass[c.id] || []).length > 0 ? (
                             <CardDescription className="text-xs">
-                              {(schedulesByClass[c.id] || []).length} scheduled periods
+                              {(schedulesByClass[c.id] || []).length} scheduled {(schedulesByClass[c.id] || []).length === 1 ? termsMap.periodSingularLower : termsMap.periodsLower}
                             </CardDescription>
                           ) : (
                             <CardDescription className="text-xs text-muted-foreground">
@@ -1484,7 +1489,7 @@ const AdminSchedule = () => {
                           {subjectWeekSummary.length > 0 ? (
                             <div className="mt-3 rounded-md border border-border/60 bg-muted/30 overflow-hidden">
                               <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground px-2 py-1.5 border-b border-border/50">
-                                Subjects · periods per week
+                                Subjects · {termsMap.periodsLower} per week
                               </p>
                               <Table>
                                 <TableHeader>
@@ -1558,15 +1563,15 @@ const AdminSchedule = () => {
           <TabsContent value="class-view" className="space-y-4">
             <Card>
               <CardHeader>
-                <CardTitle>Class Timetable Overview</CardTitle>
-                <CardDescription>View individual class schedules and workload</CardDescription>
+                <CardTitle>{termsMap.classNoun} Timetable Overview</CardTitle>
+                <CardDescription>View individual {termsMap.classSingularLower} schedules and workload</CardDescription>
               </CardHeader>
               <CardContent>
                 <div className="flex flex-col sm:flex-row gap-4 mb-6">
                   <div className="relative flex-1">
                     <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
                     <Input
-                      placeholder="Search classes..."
+                      placeholder={`Search ${termsMap.classesLower}...`}
                       value={classSearchTerm}
                       onChange={(e) => setClassSearchTerm(e.target.value)}
                       className="pl-10"
@@ -1574,7 +1579,7 @@ const AdminSchedule = () => {
                   </div>
                   <Select value={selectedClassView || undefined} onValueChange={setSelectedClassView}>
                     <SelectTrigger className="w-[250px]">
-                      <SelectValue placeholder="Select class" />
+                      <SelectValue placeholder={`Select ${termsMap.classSingularLower}`} />
                     </SelectTrigger>
                     <SelectContent className="bg-card">
                       {filteredClasses.map((c) => {
@@ -1694,7 +1699,7 @@ const AdminSchedule = () => {
               <Card>
                 <CardHeader className="py-3 px-4">
                   <CardTitle className="text-base">
-                    {`${getClassNameById(selectedClassView) || "Class"} — Weekly Schedule`}
+                    {`${getClassNameById(selectedClassView) || termsMap.classNoun} — Weekly Schedule`}
                   </CardTitle>
                   {classViewTimetableCtx.orderedGradePeriods.length === 0 ? (
                     <CardDescription className="text-xs text-amber-800">
@@ -2072,7 +2077,7 @@ const AdminSchedule = () => {
                                         </Select>
                                       </div>
                                       <div className="space-y-2">
-                                        <Label>Subject for this period</Label>
+                                        <Label>Subject for this {termsMap.periodSingularLower}</Label>
                                         <Select
                                           value={newReplacement.subjectId}
                                           onValueChange={(v) =>
@@ -2261,7 +2266,7 @@ const AdminSchedule = () => {
           <DialogContent className="bg-card">
             <DialogHeader>
               <DialogTitle>Add New Schedule</DialogTitle>
-              <DialogDescription>Create a new class schedule entry</DialogDescription>
+              <DialogDescription>Create a new {termsMap.classSingularLower} schedule entry</DialogDescription>
             </DialogHeader>
             <div className="grid gap-4 py-4">
               <div className="grid grid-cols-2 gap-4">
@@ -2340,7 +2345,7 @@ const AdminSchedule = () => {
                 </p>
               )}
               <div className="space-y-2">
-                <Label>Class</Label>
+                <Label>{termsMap.classNoun}</Label>
                 <Select
                   value={newSchedule.classId || undefined}
                   onValueChange={(v) => {
@@ -2356,7 +2361,7 @@ const AdminSchedule = () => {
                     });
                   }}
                 >
-                  <SelectTrigger><SelectValue placeholder="Select class" /></SelectTrigger>
+                  <SelectTrigger><SelectValue placeholder={`Select ${termsMap.classSingularLower}`} /></SelectTrigger>
                   <SelectContent className="bg-card">
                     {classOptionsDisplay.length === 0 ? (
                       <SelectItem value="no-classes" disabled>

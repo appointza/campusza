@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/select";
 import { CalendarDays, Trash2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { useOrgType } from "@/hooks/use-org-type";
 import { termService } from "@/services/term.service";
 import { referenceValueService } from "@/services/reference-value.service";
 import { schoolCalendarService } from "@/services/school-calendar.service";
@@ -34,9 +35,11 @@ import { computeTermCalendarSummary, resolveSchoolCalendarDay } from "@/utils/sc
 import { TermCalendarGrid } from "@/pages/admin/school-calendar/TermCalendarGrid";
 import { describeApiError } from "@/utils/api-error";
 import { formatDisplayDate, isDateInRange, localDateYmd } from "@/utils/date";
+import { formatAcademicYear, formatYearsInText } from "@/utils/academic-year-format";
 
 const AdminSchoolCalendar = () => {
   const { toast } = useToast();
+  const { isCollege } = useOrgType();
   const [terms, setTerms] = useState<Term[]>([]);
   const [yearNames, setYearNames] = useState<Record<string, string>>({});
   const [termId, setTermId] = useState("");
@@ -91,7 +94,7 @@ const AdminSchoolCalendar = () => {
 
   const termLabel = (term: Term) => {
     const year = yearNames[term.academicYear] || term.academicYear;
-    return year ? `${term.name} (${year})` : term.name;
+    return year ? formatYearsInText(`${term.name} (${formatAcademicYear(year)})`) : formatYearsInText(term.name);
   };
 
   const loadPage = useCallback(
@@ -293,7 +296,7 @@ const AdminSchoolCalendar = () => {
         {term && termSummary ? (
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-lg">{term.name}</CardTitle>
+              <CardTitle className="text-lg">{formatYearsInText(term.name)}</CardTitle>
               <CardDescription>
                 {formatDisplayDate(termStart)} — {formatDisplayDate(termEnd)}
               </CardDescription>
@@ -466,7 +469,7 @@ const AdminSchoolCalendar = () => {
                   <p>
                     Status:{" "}
                     <span className="font-medium">
-                      {schoolCalendarDayTypeLabel(selectedResolved.type)}
+                      {schoolCalendarDayTypeLabel(selectedResolved.type, isCollege)}
                     </span>
                   </p>
                   {selectedResolved.reason ? (
@@ -495,7 +498,7 @@ const AdminSchoolCalendar = () => {
                   <SelectContent>
                     <SelectItem value="closed">Leave / closed</SelectItem>
                     <SelectItem value="half_day">Half day</SelectItem>
-                    <SelectItem value="open">School open</SelectItem>
+                    <SelectItem value="open">{isCollege ? "College open" : "School open"}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

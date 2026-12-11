@@ -407,6 +407,11 @@ const AdminOnboarding = () => {
         status: String(item.status ?? "active") as Term["status"],
         academicYear: String(item.academicyear ?? ""),
         description: String(item.description ?? ""),
+        organizationId: "",
+        isActive: true,
+        createdAt: "",
+        updatedAt: "",
+        createdBy: "",
       };
     });
     setRefs(values);

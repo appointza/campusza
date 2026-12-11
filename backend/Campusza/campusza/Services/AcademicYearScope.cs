@@ -28,12 +28,26 @@ public static class AcademicYearScope
     public static string MatchSql(string column, bool includeBlank = false)
     {
         var blank = includeBlank ? column + " = '' OR " : "";
-        return "(" + blank + column + " = @academic_year OR EXISTS (" +
+        // "2026-2027" and "2026-27" are the same year: compare a normalised short form too.
+        return "(" + blank + column + " = @academic_year OR " +
+            Normalized(column) + " = " + Normalized("@academic_year") + " OR EXISTS (" +
             "SELECT 1 FROM reference_values rv " +
             "WHERE rv.category = 'academic_year' AND rv.is_active = true " +
             "AND (rv.id::text = @academic_year OR LOWER(TRIM(rv.name)) = LOWER(TRIM(@academic_year)) OR LOWER(TRIM(COALESCE(rv.code, ''))) = LOWER(TRIM(@academic_year))) " +
             "AND (" + column + " = rv.id::text OR LOWER(TRIM(" + column + ")) = LOWER(TRIM(rv.name)) " +
             "OR (COALESCE(rv.code, '') <> '' AND LOWER(TRIM(" + column + ")) = LOWER(TRIM(rv.code))))))";
+    }
+
+    /// <summary>SQL expression turning '2026-2027' / '2026-27' / '2026/27' into '2026-27'; other values just lower-cased.</summary>
+    private static string Normalized(string expr) =>
+        "regexp_replace(LOWER(TRIM(COALESCE(" + expr + ", ''))), '^([0-9]{4})[[:space:]]*[-/_][[:space:]]*(?:[0-9]{2})?([0-9]{2})$', '\\1-\\2')";
+
+    /// <summary>C# counterpart of the SQL normalisation, for in-memory comparisons.</summary>
+    public static string Normalize(string? value)
+    {
+        var raw = (value ?? "").Trim().ToLowerInvariant();
+        var m = System.Text.RegularExpressions.Regex.Match(raw, @"^(\d{4})\s*[-/_–]\s*(?:\d{2})?(\d{2})$");
+        return m.Success ? m.Groups[1].Value + "-" + m.Groups[2].Value : raw;
     }
 
     public static void Apply(IQueryBuilder queryBuilder, string column, string? year, bool includeBlank = false)

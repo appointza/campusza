@@ -17,6 +17,7 @@ import { orgTerms } from "@/utils/org-terminology";
 import type { ExamMarkRegister, ExamSeries } from "@/models/exam.model";
 import type { ExamMarkAttendance } from "@/models/exam.model";
 import { Printer, Save } from "lucide-react";
+import { describeApiError } from "@/utils/api-error";
 
 function looksLikeUuid(value: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value.trim());
@@ -73,7 +74,7 @@ export function ExamMarksRegisterPage({ role }: Props) {
         } else {
           const page = await pageService.getStaffClassesPage();
           setClassOptions(
-            (page.classes || []).map((c) => ({
+            ((Array.isArray(page.classes) ? page.classes : []) as Array<{ id?: unknown; name?: unknown }>).map((c) => ({
               id: String(c.id ?? ""),
               name: String(c.name ?? ""),
             }))
@@ -225,6 +226,10 @@ export function ExamMarksRegisterPage({ role }: Props) {
     return String(n);
   };
 
+  const resultsPublished = (() => {
+    const st = (seriesList.find((x) => x.id === seriesId)?.status || "").trim().toLowerCase().replace(/\s+/g, "");
+    return st === "resultspublished" || (register?.marksstatus || "").trim().toLowerCase() === "published";
+  })();
   const readOnly =
     register?.marksstatus === "Approved" ||
     (!isAdmin && register?.marksstatus === "Submitted");
@@ -307,6 +312,7 @@ export function ExamMarksRegisterPage({ role }: Props) {
         {register ? (
           <div className="flex flex-wrap gap-2 items-center no-print">
             <Badge variant="outline">Status: {register.marksstatus}</Badge>
+            {resultsPublished ? <Badge>Results published</Badge> : null}
             {saveState ? <span className="text-sm text-muted-foreground">{saveState}</span> : null}
             {register.marksstatus === "Draft" ? (
               <Button
@@ -330,12 +336,17 @@ export function ExamMarksRegisterPage({ role }: Props) {
                         : "Waiting for the owner to approve.",
                     });
                     await loadRegister();
-                  } catch {
+                  } catch (err) {
                     toast({
                       title: "Submit failed",
-                      description: "Enter attendance and marks for every student, save draft, then try again.",
+                      description: describeApiError(
+                        err,
+                        "Enter attendance and marks for every student, save draft, then try again."
+                      ),
                       variant: "destructive",
                     });
+                    // The register may have changed on the server (e.g. already submitted) - show the real status.
+                    await loadRegister();
                   }
                 }}
               >
@@ -353,12 +364,13 @@ export function ExamMarksRegisterPage({ role }: Props) {
                       description: "You can publish results for this exam series when every class is ready.",
                     });
                     await loadRegister();
-                  } catch {
+                  } catch (err) {
                     toast({
                       title: "Approve failed",
-                      description: "Check that every student has marks, then try again.",
+                      description: describeApiError(err, "Check that every student has marks, then try again."),
                       variant: "destructive",
                     });
+                    await loadRegister();
                   }
                 }}
               >
@@ -380,8 +392,12 @@ export function ExamMarksRegisterPage({ role }: Props) {
                       await examService.reopenMarkRegister(seriesId, classId, reopenReason);
                       toast({ title: "Register reopened" });
                       await loadRegister();
-                    } catch {
-                      toast({ title: "Reopen failed", variant: "destructive" });
+                    } catch (err) {
+                      toast({
+                        title: "Reopen failed",
+                        description: describeApiError(err, "Add a reason and try again."),
+                        variant: "destructive",
+                      });
                     }
                   }}
                 >
@@ -393,12 +409,14 @@ export function ExamMarksRegisterPage({ role }: Props) {
               <div className="flex flex-wrap gap-2">
                 <Button
                   variant="default"
+                  disabled={resultsPublished}
                   onClick={async () => {
+                    if (resultsPublished) return;
                     if (!window.confirm("Publish exam results for this entire series? This auto-approves complete registers and makes results visible to students.")) {
                       return;
                     }
                     try {
-                      const res = (await examService.publishExamResults(seriesId)) as Record<string, unknown>;
+                      const res = ((await examService.publishExamResults(seriesId)) ?? {}) as Record<string, unknown>;
                       if (res.success === false) {
                         const errors = Array.isArray(res.errors) ? (res.errors as string[]) : [];
                         const readable = errors.map(err => {
@@ -412,24 +430,31 @@ export function ExamMarksRegisterPage({ role }: Props) {
                         });
                       } else {
                         toast({ title: "Results published successfully" });
-                        await reload();
+                        try {
+                          setSeriesList(await examService.selectSeries());
+                        } catch {
+                          /* list refresh is best-effort */
+                        }
+                        await loadRegister();
                       }
                     } catch (error) {
-                      const msg = error instanceof Error ? error.message : String(error);
-                      toast({ 
-                        title: "Publish failed", 
-                        description: msg.includes('GUID') || msg.match(/[0-9a-f]{8}-[0-9a-f]{4}/i) 
+                      const msg = describeApiError(error, "Check your connection and try again.");
+                      toast({
+                        title: "Publish failed",
+                        description: /[0-9a-f]{8}-[0-9a-f]{4}/i.test(msg)
                           ? "Some registers need approval. Open Approvals to review."
-                          : "Check your connection and try again.",
-                        variant: "destructive" 
+                          : msg,
+                        variant: "destructive",
                       });
                     }
                   }}
                 >
-                  Approve & publish results
+                  {resultsPublished ? "Published" : "Approve & publish results"}
                 </Button>
                 <p className="text-sm text-muted-foreground self-center">
-                  Auto-approves complete registers · Students will see results
+                  {resultsPublished
+                    ? "Results for this series are already published · Students can see them"
+                    : "Auto-approves complete registers · Students will see results"}
                 </p>
               </div>
             ) : null}

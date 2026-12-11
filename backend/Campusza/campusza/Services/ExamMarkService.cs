@@ -1150,7 +1150,7 @@ namespace Campusza.Services.Campusza
             if (staffCtx.staff == null)
                 throw new AppException(AppException.ErrorCodes.BadRequest, "Staff profile required.");
 
-            var assigned = await classService.GetAssignedToStaff(new ClassAssignedToStaffReq
+            var assigned = await classService.GetTeachingClassesForStaff(new ClassAssignedToStaffReq
             {
                 organizationid = orgId,
                 staffid = staffCtx.staff.id,

@@ -4,6 +4,7 @@ import type { StudentExtendedProfile } from "./student-profile.model";
 export type StudentStatus = "active" | "inactive" | "graduated" | "transferred" | "suspended";
 
 export interface Student {
+  currentSemesterType?: string;
   id: string;
   studentId: string;
 

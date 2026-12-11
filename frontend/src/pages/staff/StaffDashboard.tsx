@@ -17,6 +17,7 @@ import { useToast } from "@/hooks/use-toast";
 import { pageService } from "@/services/page.service";
 import { DashboardListCard } from "@/components/dashboard/widgets/DashboardListCard";
 import { StaffLeaveApplyDialog } from "@/components/dashboard/widgets/StaffLeaveApplyDialog";
+import { StaffMyLeaveCard } from "@/components/dashboard/widgets/StaffMyLeaveCard";
 import type { StaffDashboardPage } from "@/models/staff-dashboard.model";
 import { collegeService, isCollegeInstitution } from "@/services/college.service";
 import { orgTerms, rememberInstitutionType } from "@/utils/org-terminology";
@@ -130,7 +131,7 @@ const StaffDashboard = () => {
           <StatCard title="My Students" value={loading ? "—" : String(page.totalstudents)} icon={<GraduationCap className="w-6 h-6" />} color="primary" />
           <StatCard title={terms.classesToday} value={loading ? "—" : String(page.classestoday)} icon={<BookOpen className="w-6 h-6" />} color="secondary" />
           <StatCard title="Attendance Marked" value={loading ? "—" : page.attendancemarked} icon={<CheckCircle className="w-6 h-6" />} color="accent" />
-          <StatCard title="Next Class In" value={loading ? "—" : page.nextclassin} icon={<Clock className="w-6 h-6" />} color="purple" />
+          <StatCard title={`Next ${terms.classNoun} In`} value={loading ? "—" : page.nextclassin} icon={<Clock className="w-6 h-6" />} color="purple" />
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -164,8 +165,8 @@ const StaffDashboard = () => {
             ) : page.todayclasses.length === 0 ? (
               <p className="text-muted-foreground">
                 {page.totalstudents === 0 && page.attendancemarked === "0/0"
-                  ? "You have no classes yet. Your admin needs to assign you."
-                  : "No classes scheduled for today."}
+                  ? `You have no ${terms.classesLower} yet. Ask your admin to make you the ${terms.classSingularLower} teacher (${terms.classes} → Edit), give you a subject on the ${terms.classSingularLower}, or add you to the Timetable.`
+                  : `No ${terms.classesLower} scheduled for today.`}
               </p>
             ) : (
               <div className="space-y-4">
@@ -198,15 +199,15 @@ const StaffDashboard = () => {
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <DashboardListCard
-            title="Classes needing attendance"
+            title={`${terms.classes} needing attendance`}
             count={page.attendancependingcount}
             loading={loading}
-            emptyMessage="All classes marked for today."
+            emptyMessage={`All ${terms.classesLower} marked for today.`}
             footerHref="/staff/classes?tab=attendance"
-            footerLabel="Open classes"
+            footerLabel={`Open ${terms.classesLower}`}
           >
             {!loading && page.attendancependingclasses.length === 0 ? (
-              <p className="text-muted-foreground text-sm">All classes marked for today.</p>
+              <p className="text-muted-foreground text-sm">All {terms.classesLower} marked for today.</p>
             ) : (
               <ul className="space-y-2 text-sm">
                 {page.attendancependingclasses.map((c) => (
@@ -226,12 +227,12 @@ const StaffDashboard = () => {
           <DashboardListCard
             title="Students needing attention"
             loading={loading}
-            emptyMessage="No flagged students in your classes."
+            emptyMessage={`No flagged students in your ${terms.classesLower}.`}
             footerHref="/staff/students"
             footerLabel="My students"
           >
             {!loading && page.studentsneedingattention.length === 0 ? (
-              <p className="text-muted-foreground text-sm">No flagged students in your classes.</p>
+              <p className="text-muted-foreground text-sm">No flagged students in your {terms.classesLower}.</p>
             ) : (
               <ul className="space-y-2 text-sm">
                 {page.studentsneedingattention.map((s) => (
@@ -264,6 +265,8 @@ const StaffDashboard = () => {
             <span>My Schedule</span>
           </Button>
         </div>
+
+        <StaffMyLeaveCard />
       </div>
     </DashboardLayout>
   );

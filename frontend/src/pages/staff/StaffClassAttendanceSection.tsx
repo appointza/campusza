@@ -20,6 +20,7 @@ import {
 import { describeApiError } from "@/utils/api-error";
 import { isPastDateYmd, localDateYmd } from "@/utils/date";
 import { cn } from "@/lib/utils";
+import { useOrgType } from "@/hooks/use-org-type";
 
 type AttendanceStatusValue = "present" | "absent" | "late";
 
@@ -54,6 +55,8 @@ export function StaffClassAttendanceSection({
   embedded,
 }: Props) {
   const { toast } = useToast();
+  const { isCollege, terms: orgWords } = useOrgType();
+
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [page, setPage] = useState<StaffAttendancePage>(emptyPage);
@@ -210,7 +213,7 @@ export function StaffClassAttendanceSection({
       .map((s) => ({ studentid: s.id, status: s.attendancestatus }));
 
     if (!classId || !date) {
-      toast({ title: "Error", description: "Select a class and date.", variant: "destructive" });
+      toast({ title: "Error", description: `Select a ${orgWords.classSingularLower} and date.`, variant: "destructive" });
       return;
     }
     if (items.length === 0) {
@@ -279,7 +282,7 @@ export function StaffClassAttendanceSection({
           <div>
             <CardTitle className="font-display text-xl">Mark attendance</CardTitle>
             <p className="text-sm text-muted-foreground mt-1">
-              Record daily attendance for your classes
+              Record daily attendance for your {orgWords.classesLower}
             </p>
           </div>
         ) : null}
@@ -308,7 +311,7 @@ export function StaffClassAttendanceSection({
                 disabled={loading || page.classes.length === 0}
               >
                 <SelectTrigger className="w-full sm:w-[200px]">
-                  <SelectValue placeholder="Class" />
+                  <SelectValue placeholder={orgWords.classNoun} />
                 </SelectTrigger>
                 <SelectContent>
                   {page.classes.map((cls) => (
@@ -375,7 +378,7 @@ export function StaffClassAttendanceSection({
           </div>
         ) : page.students.length === 0 ? (
           <div className="py-12 text-center text-muted-foreground text-sm">
-            {page.selectedclassid ? "No students in this class." : "Select a class to begin."}
+            {page.selectedclassid ? `No students in this ${orgWords.classSingularLower}.` : `Select a ${orgWords.classSingularLower} to begin.`}
           </div>
         ) : (
           <div className="space-y-2 max-h-[min(520px,60vh)] overflow-y-auto pr-1">

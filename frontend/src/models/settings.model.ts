@@ -214,13 +214,13 @@ export interface FeatureSettings {
 
 // Reference Value Settings (for AdminSettings screen)
 export interface ReferenceValueSettings {
-  categories: ReferenceValueCategory[];
+  categories: SettingsReferenceValueCategory[];
   allowCustomCategories: boolean;
   requireApproval: boolean;
   organizationId: string;
 }
 
-export type ReferenceValueCategory = 
+export type SettingsReferenceValueCategory = 
   | "term_status"
   | "student_status"
   | "staff_status"

@@ -216,22 +216,35 @@ namespace Campusza.Services.Campusza
             db.AddParameter(cmd, "limit", DbTypes.Types.Integer).Value = limit;
 
             var list = new List<DashboardUpcomingExamRow>();
-            using var reader = await db.Execute(cmd);
-            while (await reader.ReadAsync())
+            var subjectIds = new List<string>();
+            using (var reader = await db.Execute(cmd))
             {
-                var subjectId = reader["subject_id"]?.ToString() ?? "";
-                list.Add(new DashboardUpcomingExamRow
+                while (await reader.ReadAsync())
                 {
-                    sessionid = reader["session_id"]?.ToString() ?? "",
-                    seriesid = reader["exam_series_id"]?.ToString() ?? "",
-                    seriesname = reader["series_name"]?.ToString() ?? "",
-                    subjectname = ResolveRefName(refs, "subject", subjectId),
-                    examdate = FormatDate(reader["exam_date"]),
-                    starttime = FormatTimeSpan(reader["start_time"]),
-                    classname = reader["class_name"]?.ToString() ?? "",
-                });
+                    var subjectId = reader["subject_id"]?.ToString() ?? "";
+                    subjectIds.Add(subjectId);
+                    list.Add(new DashboardUpcomingExamRow
+                    {
+                        sessionid = reader["session_id"]?.ToString() ?? "",
+                        seriesid = reader["exam_series_id"]?.ToString() ?? "",
+                        seriesname = reader["series_name"]?.ToString() ?? "",
+                        subjectname = subjectId,
+                        examdate = FormatDate(reader["exam_date"]),
+                        starttime = FormatTimeSpan(reader["start_time"]),
+                        classname = reader["class_name"]?.ToString() ?? "",
+                    });
+                }
             }
 
+            // Subject ids are reference values (school) or course_subjects (college); never show a raw id.
+            var refNames = refs
+                .Where(r => string.Equals(r.category, "subject", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(r.id))
+                .GroupBy(r => r.id!, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First().name ?? "", StringComparer.OrdinalIgnoreCase);
+            var names = await ExamSubjectNames.ResolveAsync(db, orgId, refNames, subjectIds);
+            foreach (var row in list)
+                if (names.TryGetValue(row.subjectname ?? "", out var name))
+                    row.subjectname = name;
             return list;
         }
 
@@ -378,7 +391,7 @@ namespace Campusza.Services.Campusza
                     {
                         sessionid = session.id,
                         subjectid = session.subjectid,
-                        subjectname = ResolveRefName(refs, "subject", session.subjectid),
+                        subjectname = ExamSubjectNames.LooksLikeId(ResolveRefName(refs, "subject", session.subjectid)) ? ExamSubjectNames.UnknownSubjectLabel : ResolveRefName(refs, "subject", session.subjectid),
                         maxmarks = session.maxmarks,
                         passingmarks = session.passingmarks,
                         marksobtained = mark?.marksobtained,
@@ -566,16 +579,19 @@ namespace Campusza.Services.Campusza
 
             var progress = new AttendanceMarkedProgress { totalclasses = distinctClasses.Count };
 
-            foreach (var group in distinctClasses)
+            // One attendance lookup per class, run in parallel (each opens its own connection).
+            var studentsByClass = await BoundedParallel.MapAsync(distinctClasses, group => attendanceService.GetStudentsWithAttendance(new StudentsWithAttendanceReq
             {
+                organizationid = orgId,
+                classid = group.Key,
+                date = dateYmd,
+            }));
+            for (var gi = 0; gi < distinctClasses.Count; gi++)
+            {
+                var group = distinctClasses[gi];
                 var classId = group.Key;
                 classById.TryGetValue(classId, out var cls);
-                var students = await attendanceService.GetStudentsWithAttendance(new StudentsWithAttendanceReq
-                {
-                    organizationid = orgId,
-                    classid = classId,
-                    date = dateYmd,
-                });
+                var students = studentsByClass[gi];
 
                 var summary = AttendanceCompletionRules.Summarize(students);
                 if (summary.iscomplete)

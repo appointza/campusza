@@ -68,6 +68,7 @@ import {
 } from "@/models/referencevalue.model";
 import { cn } from "@/lib/utils";
 import { useAdminAcademicYear } from "@/contexts/AdminAcademicYearContext";
+import { formatAcademicYear, formatYearsInText } from "@/utils/academic-year-format";
 
 function termMatchesAcademicYear(
   term: Term,
@@ -374,6 +375,11 @@ const AdminClasses = () => {
               status: "active" as Term["status"],
               academicYear: String(item.academicyearname ?? item.academicyear ?? ""),
               description: "",
+              organizationId: "",
+              isActive: true,
+              createdAt: "",
+              updatedAt: "",
+              createdBy: "",
             };
           })
         );
@@ -579,7 +585,7 @@ const AdminClasses = () => {
 
   const getTermName = (termId?: string) => {
     if (!termId?.trim()) return "—";
-    return terms.find((t) => t.id === termId)?.name || termId;
+    return formatYearsInText(terms.find((t) => t.id === termId)?.name || termId);
   };
 
   const formatClassStudentCount = (cls: Pick<ClassData, "students" | "capacity" | "historicalStudents">) => {
@@ -846,6 +852,11 @@ const AdminClasses = () => {
                 ? `Groups for ${selectedYearName}. Change the year in the sidebar to see another year.`
                 : "Choose a year in the sidebar first."}
             </p>
+            <p className="text-xs text-muted-foreground mt-1 max-w-2xl">
+              {isCollege
+                ? "Faculty see a section in their app when they are its Mentor (Edit → Mentor), teach one of its subjects, or have a slot for it in the Timetable. Only the mentor takes daily attendance."
+                : "Teachers see a class in their app when they are its class Teacher (Edit → Teacher), teach one of its subjects, or have a period for it in the Timetable. Only the class teacher takes daily attendance."}
+            </p>
           </div>
           <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
             <DialogTrigger asChild>
@@ -869,11 +880,11 @@ const AdminClasses = () => {
                     <Label htmlFor="academicYear">Academic Year</Label>
                     <ClassLookupPicker
                       value={addFormData.academicYear ? String(addFormData.academicYear) : ""}
-                      options={academicYearOptions.map((year) => ({ id: String(year.id), name: year.name }))}
+                      options={academicYearOptions.map((year) => ({ id: String(year.id), name: formatAcademicYear(year.name) }))}
                       placeholder="Select year"
                       emptyText="No academic years yet"
                       addLabel="Add academic year"
-                      namePlaceholder="2027-2028"
+                      namePlaceholder="2027-28"
                       onChange={(value) =>
                         setAddFormData({ ...addFormData, academicYear: value, termId: "" })
                       }
@@ -886,7 +897,7 @@ const AdminClasses = () => {
                       mode="term"
                       disabled={!addFormData.academicYear}
                       value={addFormData.termId ? String(addFormData.termId) : ""}
-                      options={filteredTerms.map((term) => ({ id: String(term.id), name: term.name }))}
+                      options={filteredTerms.map((term) => ({ id: String(term.id), name: formatYearsInText(term.name) }))}
                       placeholder="Select term"
                       emptyText="No terms for this year"
                       addLabel="Add term"
@@ -954,7 +965,12 @@ const AdminClasses = () => {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="mentor">{isCollege ? "Mentor" : "Teacher"}</Label>
+                  <Label htmlFor="mentor">{isCollege ? "Mentor" : "Class teacher"}</Label>
+                  <p className="text-xs text-muted-foreground">
+                    {isCollege
+                      ? "The mentor sees this section in their app and takes its attendance."
+                      : "The class teacher sees this class in their app and takes its attendance."}
+                  </p>
                   <ClassStaffPicker
                     staffId={addFormData.mentorId}
                     staffName={addFormData.mentorName}
@@ -1028,7 +1044,7 @@ const AdminClasses = () => {
             const saving = savingClassId === cls.id;
             const form = isEditing ? editFormData : null;
             const yearLabel =
-              getAcademicYearName(cls.academicYear) || cls.academicYear || "—";
+              formatAcademicYear(getAcademicYearName(cls.academicYear) || cls.academicYear || "—");
 
             return (
               <Card
@@ -1125,11 +1141,11 @@ const AdminClasses = () => {
                         <Label className="text-xs">Academic Year</Label>
                         <ClassLookupPicker
                           value={form.academicYear || ""}
-                          options={academicYearOptions.map((year) => ({ id: String(year.id), name: year.name }))}
+                          options={academicYearOptions.map((year) => ({ id: String(year.id), name: formatAcademicYear(year.name) }))}
                           placeholder="Select year"
                           emptyText="No academic years yet"
                           addLabel="Add academic year"
-                          namePlaceholder="2027-2028"
+                          namePlaceholder="2027-28"
                           triggerClassName="h-9 w-full min-w-0"
                           onChange={(value) => setEditFormData({ ...form, academicYear: value, termId: "" })}
                           onCreate={({ name }) => createReference(ReferenceValueCategory.ACADEMIC_YEAR, name)}
@@ -1141,7 +1157,7 @@ const AdminClasses = () => {
                           mode="term"
                           disabled={!form.academicYear}
                           value={form.termId || ""}
-                          options={filteredEditTerms.map((term) => ({ id: String(term.id), name: term.name }))}
+                          options={filteredEditTerms.map((term) => ({ id: String(term.id), name: formatYearsInText(term.name) }))}
                           placeholder="Select term"
                           emptyText="No terms for this year"
                           addLabel="Add term"
@@ -1208,7 +1224,9 @@ const AdminClasses = () => {
                       </div>
                       ) : null}
                       <div className="space-y-1.5 min-w-0 sm:col-span-2 lg:col-span-1">
-                        <Label className="text-xs">{isCollege ? "Mentor" : "Teacher"}</Label>
+                        <Label className="text-xs" title={isCollege ? "The mentor sees this section in their app and takes its attendance." : "The class teacher sees this class in their app and takes its attendance."}>
+                          {isCollege ? "Mentor (takes attendance)" : "Class teacher (takes attendance)"}
+                        </Label>
                         <ClassStaffPicker
                           staffId={form.mentorId}
                           staffName={form.mentorName}
@@ -1374,9 +1392,11 @@ const AdminClasses = () => {
                           <div>
                             <p className="text-sm text-muted-foreground">Academic Year</p>
                             <p className="font-semibold">
-                              {getAcademicYearName(selectedClass.academicYear) ||
-                                selectedClass.academicYear ||
-                                "—"}
+                              {formatAcademicYear(
+                                getAcademicYearName(selectedClass.academicYear) ||
+                                  selectedClass.academicYear ||
+                                  "—"
+                              )}
                             </p>
                           </div>
                           <div>

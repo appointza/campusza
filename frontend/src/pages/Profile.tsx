@@ -10,6 +10,7 @@ import { userService, type UserLoginRes } from "@/services/user.service";
 import { studentPortalService } from "@/services/student-portal.service";
 import type { UserRole } from "@/config/navigation";
 import { Eye, EyeOff } from "lucide-react";
+import { describeApiError } from "@/utils/api-error";
 
 function readStoredUser(): UserLoginRes | null {
   const raw = localStorage.getItem("campusza_user");
@@ -38,6 +39,79 @@ function layoutRoleFromUser(u: UserLoginRes | null): UserRole {
   if (r === "student") return "student";
   if (r === "parent") return "parent";
   return "staff";
+}
+
+const TRIVIAL_PINS = new Set(["0000", "1111", "1234", "2222", "3333", "4444", "5555", "6666", "7777", "8888", "9999", "1212"]);
+
+/** Student "Change PIN": proves identity with the current PIN; the server never takes a user id. */
+function StudentChangePinCard({ session }: { session: UserLoginRes }) {
+  const { toast } = useToast();
+  const [currentPin, setCurrentPin] = useState("");
+  const [newPin, setNewPin] = useState("");
+  const [confirmPin, setConfirmPin] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    const next = newPin.trim();
+    if (!currentPin.trim()) return setError("Enter your current PIN.");
+    if (!/^\d{4,6}$/.test(next)) return setError("Your new PIN must be 4 to 6 digits.");
+    if (TRIVIAL_PINS.has(next) || /^(\d)\1+$/.test(next)) return setError("That PIN is too easy. Avoid codes like 1234 or 0000.");
+    if (next !== confirmPin.trim()) return setError("The new PINs do not match.");
+    const mobile = String((session as unknown as Record<string, unknown>).mobile ?? "").trim();
+    if (!mobile) return setError("Sign out and sign in again, then change your PIN.");
+    setSaving(true);
+    try {
+      await userService.changePin({
+        mobile,
+        organizationId: session.organizationId || "",
+        currentPin: currentPin.trim(),
+        newPin: next,
+      });
+      setCurrentPin("");
+      setNewPin("");
+      setConfirmPin("");
+      toast({ title: "PIN changed", description: "Use your new PIN next time you sign in." });
+    } catch (err) {
+      setError(describeApiError(err, "Could not change your PIN. Try again."));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Card className="shadow-lg border-border/50">
+      <CardHeader className="pb-2">
+        <CardTitle className="font-display text-lg">Change PIN</CardTitle>
+        <CardDescription>The PIN you use with your mobile number to sign in.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <form onSubmit={submit} className="space-y-3">
+          <div className="space-y-1.5">
+            <Label htmlFor="pin-current">Current PIN</Label>
+            <Input id="pin-current" type="password" inputMode="numeric" autoComplete="current-password"
+              value={currentPin} onChange={(e) => setCurrentPin(e.target.value)} className="h-11" />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="pin-new">New PIN (4 to 6 digits)</Label>
+            <Input id="pin-new" type="password" inputMode="numeric" autoComplete="new-password" maxLength={6}
+              value={newPin} onChange={(e) => setNewPin(e.target.value)} className="h-11" />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="pin-confirm">Type the new PIN again</Label>
+            <Input id="pin-confirm" type="password" inputMode="numeric" autoComplete="new-password" maxLength={6}
+              value={confirmPin} onChange={(e) => setConfirmPin(e.target.value)} className="h-11" />
+          </div>
+          <p className="min-h-[1.25rem] text-sm text-destructive" role="alert">{error}</p>
+          <Button type="submit" className="w-full h-11" disabled={saving}>
+            {saving ? "Saving…" : "Change PIN"}
+          </Button>
+        </form>
+      </CardContent>
+    </Card>
+  );
 }
 
 const Profile = () => {
@@ -223,7 +297,9 @@ const Profile = () => {
               ? "Update your name, phone, photo, or password"
               : isStaffProfile
                 ? "Update your name, phone, photo, email, or password"
-                : "Update your email and password"}
+                : role === "student"
+                  ? "Your details and sign-in PIN"
+                  : "Update your email and password"}
           </p>
         </div>
 
@@ -239,28 +315,6 @@ const Profile = () => {
               </CardContent>
             </Card>
           ) : null}
-
-        {role === "student" ? (
-          <Card className="shadow-lg border-border/50">
-            <CardHeader className="pb-2">
-              <CardTitle className="font-display text-lg">Attendance</CardTitle>
-              <CardDescription>Current enrollment attendance</CardDescription>
-            </CardHeader>
-            <CardContent className="flex items-center justify-between gap-4">
-              <div>
-                <p className="text-3xl font-bold">{studentAttendance ? studentAttendance.percent : "—"}</p>
-                {studentAttendance ? (
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Present {studentAttendance.present} · Absent {studentAttendance.absent}
-                  </p>
-                ) : null}
-              </div>
-              <Button variant="outline" size="sm" asChild>
-                <Link to="/student">Back to Home</Link>
-              </Button>
-            </CardContent>
-          </Card>
-        ) : null}
 
         {role === "student" || role === "parent" ? (
           <Card className="shadow-lg border-border/50">
@@ -300,6 +354,10 @@ const Profile = () => {
           </Card>
         ) : null}
 
+        {role === "student" ? <StudentChangePinCard session={session} /> : null}
+
+        {/* Students sign in with a PIN, so the email/password form is not shown to them. */}
+        {role === "student" ? null : (
         <Card className="shadow-lg border-border/50">
           <CardHeader>
             <CardTitle className="font-display">Account</CardTitle>
@@ -454,6 +512,7 @@ const Profile = () => {
             </form>
           </CardContent>
         </Card>
+        )}
       </div>
     </DashboardLayout>
   );

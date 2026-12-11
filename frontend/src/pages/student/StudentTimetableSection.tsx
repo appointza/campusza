@@ -8,8 +8,9 @@ import { useToast } from "@/hooks/use-toast";
 import { pageService } from "@/services/page.service";
 import { formatDisplayDate, localDateYmd, localWeekdayName, resolveWeekdayKey, shiftYmd } from "@/utils/date";
 import { sessionClassExtras, studentClassLine } from "@/utils/class-label";
+import { useOrgType } from "@/hooks/use-org-type";
 
-const defaultWeekDays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const defaultWeekDays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const DEFAULT_TIME_SLOTS = ["8:00 AM", "9:00 AM", "10:00 AM", "11:00 AM", "12:00 PM", "1:00 PM", "2:00 PM", "3:00 PM", "4:00 PM", "5:00 PM"];
 
 type TimetableSlot = {
@@ -44,6 +45,7 @@ const slotTone: Record<TimetableSlot["itemType"], string> = {
 };
 
 export function StudentTimetableSection() {
+  const { terms: orgWords } = useOrgType();
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
   const [selectedDate, setSelectedDate] = useState(localDateYmd());
@@ -85,6 +87,7 @@ export function StudentTimetableSection() {
             section: page.section,
             roll: saved.roll,
             year: String(page.academicyear || page.academicyearlabel || saved.year),
+            classNoun: orgWords.classNoun,
           }),
         );
         setWeekDays(days);
@@ -187,7 +190,7 @@ export function StudentTimetableSection() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h2 className="text-xl font-display font-semibold">Class timetable</h2>
+          <h2 className="text-xl font-display font-semibold">{orgWords.classNoun} timetable</h2>
           <p className="text-muted-foreground text-sm mt-1">
             {classLabel ? `${classLabel} · ` : ""}
             Weekly schedule with date-wise substitute changes
@@ -248,7 +251,7 @@ export function StudentTimetableSection() {
         <CardContent>
           {todayItems.length === 0 ? (
             <p className="text-sm text-muted-foreground text-center py-6">
-              No periods scheduled for {resolvedViewDay} on this date.
+              No {orgWords.periodsLower} scheduled for {resolvedViewDay} on this date.
             </p>
           ) : (
             <div className="rounded-lg border overflow-hidden">
@@ -301,17 +304,17 @@ export function StudentTimetableSection() {
       {!hasSchedule ? (
         <Card className="border-border/50 shadow-lg">
           <CardContent className="py-12 text-center text-muted-foreground">
-            No weekly timetable published for your class yet.
+            No weekly timetable published for your {orgWords.classSingularLower} yet.
           </CardContent>
         </Card>
       ) : (
         <Card className="shadow-lg border-border/50 overflow-x-auto">
           <CardHeader>
             <CardTitle>Weekly timetable</CardTitle>
-            <CardDescription>Regular class schedule — highlighted column is the selected date</CardDescription>
+            <CardDescription>Regular {orgWords.classSingularLower} schedule — highlighted column is the selected date</CardDescription>
           </CardHeader>
           <CardContent className="pt-2 min-w-[720px]">
-            <div className="grid grid-cols-8 gap-1 text-xs">
+            <div className="grid gap-1 text-xs" style={{ gridTemplateColumns: "repeat(" + (weekDays.length + 1) + ", minmax(0, 1fr))" }}>
               <div className="p-2 font-semibold text-muted-foreground">Time</div>
               {weekDays.map((day, index) => (
                 <div

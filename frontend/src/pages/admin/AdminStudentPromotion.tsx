@@ -47,6 +47,8 @@ import {
   resolveReferenceValueName,
   type ReferenceValue,
 } from "@/models/referencevalue.model";
+import { formatAcademicYear } from "@/utils/academic-year-format";
+import { useOrgType } from "@/hooks/use-org-type";
 
 type StudentRow = {
   enrollmentId: string;
@@ -130,6 +132,7 @@ function studentInSourceClass(
 }
 
 const AdminStudentPromotion = () => {
+  const { isCollege, terms: orgWords } = useOrgType();
   const { toast } = useToast();
   const organizationId = staffService.getOrganizationId();
   const promotedBy = staffService.getSessionEmail() || "admin";
@@ -223,9 +226,11 @@ const AdminStudentPromotion = () => {
       academicYearsMatch(fromClass.academicYear, y.id, referenceValues)
     );
     const yearLabel =
-      matchedYear?.name ||
-      resolveReferenceValueName(referenceValues, ReferenceValueCategory.ACADEMIC_YEAR, fromClass.academicYear) ||
-      fromClass.academicYear;
+      formatAcademicYear(
+        matchedYear?.name ||
+          resolveReferenceValueName(referenceValues, ReferenceValueCategory.ACADEMIC_YEAR, fromClass.academicYear) ||
+          fromClass.academicYear
+      );
     if (!yearLabel) return;
     setPromoteForm((prev) =>
       prev.fromAcademicYear === yearLabel ? prev : { ...prev, fromAcademicYear: yearLabel }
@@ -293,7 +298,7 @@ const AdminStudentPromotion = () => {
       toast({ title: "Missing fields", description: "Select source and target year/class.", variant: "destructive" });
       return;
     }
-    const fromLabel = `${fromClass?.name || "Class"} · ${promoteForm.fromAcademicYear}`;
+    const fromLabel = `${fromClass?.name || orgWords.classNoun} · ${promoteForm.fromAcademicYear}`;
     const toLabel = `${toClass.name} · ${promoteForm.toAcademicYear}`;
     let unpaidFeeCount = 0;
     let unpublishedMarksCount = 0;
@@ -467,14 +472,14 @@ const AdminStudentPromotion = () => {
               <CardContent className="space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1.5 min-w-0">
-                    <Label>From class</Label>
+                    <Label>From {orgWords.classSingularLower}</Label>
                     <Select
                       value={promoteForm.fromClassId}
                       onValueChange={(v) => setPromoteForm({ ...promoteForm, fromClassId: v })}
                       disabled={loading}
                     >
                       <SelectTrigger className="w-full">
-                        <SelectValue placeholder="Select class" />
+                        <SelectValue placeholder={`Select ${orgWords.classSingularLower}`} />
                       </SelectTrigger>
                       <SelectContent>
                         {classes.map((c) => {
@@ -554,7 +559,7 @@ const AdminStudentPromotion = () => {
                     </Select>
                   </div>
                   <div className="space-y-1.5 min-w-0">
-                    <Label>To class</Label>
+                    <Label>To {orgWords.classSingularLower}</Label>
                     <Select
                       value={promoteForm.toClassId}
                       onValueChange={(v) => {
@@ -616,7 +621,7 @@ const AdminStudentPromotion = () => {
                     <Input
                       value={promoteForm.toSection}
                       onChange={(e) => setPromoteForm({ ...promoteForm, toSection: e.target.value })}
-                      placeholder="Uses class section if empty"
+                      placeholder={`Uses ${orgWords.classSingularLower} section if empty`}
                     />
                   </div>
                   <div className="space-y-1.5 min-w-0 sm:col-span-2">
@@ -657,7 +662,7 @@ const AdminStudentPromotion = () => {
                           <TableCell colSpan={5} className="text-center text-muted-foreground py-8">
                             {students.length === 0
                               ? "No students with a current enrollment. Add students under Admin → Students."
-                              : `No students in this class${fromClass ? ` (${fromClass.name})` : ""}. Pick the same class as on the Students page, or check for duplicate class names.`}
+                              : `No students in this ${orgWords.classSingularLower}${fromClass ? ` (${fromClass.name})` : ""}. Pick the same ${orgWords.classSingularLower} as on the Students page, or check for duplicate ${orgWords.classSingularLower} names.`}
                           </TableCell>
                         </TableRow>
                       ) : (
@@ -785,13 +790,13 @@ const AdminStudentPromotion = () => {
                   </p>
                 ) : null}
                 <div className="space-y-1.5">
-                  <Label>To class</Label>
+                  <Label>To {orgWords.classSingularLower}</Label>
                   <Select
                     value={transferForm.toClassId}
                     onValueChange={(v) => setTransferForm({ ...transferForm, toClassId: v })}
                   >
                     <SelectTrigger className="w-full">
-                      <SelectValue placeholder="Select class" />
+                      <SelectValue placeholder={`Select ${orgWords.classSingularLower}`} />
                     </SelectTrigger>
                     <SelectContent>
                       {transferClassOptions.map((c) => (

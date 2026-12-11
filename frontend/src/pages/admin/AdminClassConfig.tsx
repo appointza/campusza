@@ -85,8 +85,10 @@ import type { Term } from "@/models/term.model";
 import type { Staff } from "@/models/staff.model";
 import type { ReferenceValue } from "@/models/referencevalue.model";
 import { ReferenceValueCategory, getReferenceValuesByCategory, resolveReferenceValueId, resolveReferenceValueName } from "@/models/referencevalue.model";
+import { useOrgType } from "@/hooks/use-org-type";
 
 const AdminClassConfig = () => {
+  const { isCollege, terms: orgWords } = useOrgType();
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState("documents");
   const [searchTerm, setSearchTerm] = useState("");
@@ -516,7 +518,7 @@ const AdminClassConfig = () => {
                   <div className="relative">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                     <Input
-                      placeholder="Search by grade, document type, or requirement..."
+                      placeholder={`Search by ${orgWords.grade.toLowerCase()}, document type, or requirement...`}
                       value={documentSearchTerm}
                       onChange={(e) => setDocumentSearchTerm(e.target.value)}
                       className="pl-10"
@@ -524,15 +526,15 @@ const AdminClassConfig = () => {
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <Label>Filter by Grade</Label>
+                      <Label>Filter by {orgWords.grade}</Label>
                       <Select value={selectedDocumentGrade} onValueChange={setSelectedDocumentGrade}>
                         <SelectTrigger>
-                          <SelectValue placeholder="All Grades" />
+                          <SelectValue placeholder={`All ${orgWords.grades}`} />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="all">All Grades</SelectItem>
+                          <SelectItem value="all">All {orgWords.grades}</SelectItem>
                           {gradeOptions.length === 0 ? (
-                            <SelectItem value="no-grades">No grades found</SelectItem>
+                            <SelectItem value="no-grades">No {orgWords.grades.toLowerCase()} found</SelectItem>
                           ) : (
                             gradeOptions.map((grade) => (
                               <SelectItem key={grade.id} value={grade.id}>
@@ -566,8 +568,8 @@ const AdminClassConfig = () => {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Grade</TableHead>
-                      <TableHead>Class</TableHead>
+                      <TableHead>{orgWords.grade}</TableHead>
+                      <TableHead>{orgWords.classNoun}</TableHead>
                       <TableHead>Term</TableHead>
                       <TableHead>Document Type</TableHead>
                       <TableHead>Action</TableHead>
@@ -690,7 +692,7 @@ const AdminClassConfig = () => {
                   <div className="relative">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                     <Input
-                      placeholder="Search by grade or term..."
+                      placeholder={`Search by ${orgWords.grade.toLowerCase()} or term...`}
                       value={feeSearchTerm}
                       onChange={(e) => setFeeSearchTerm(e.target.value)}
                       className="pl-10"
@@ -698,15 +700,15 @@ const AdminClassConfig = () => {
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <Label>Filter by Grade</Label>
+                      <Label>Filter by {orgWords.grade}</Label>
                       <Select value={selectedFeeGrade} onValueChange={setSelectedFeeGrade}>
                         <SelectTrigger>
-                          <SelectValue placeholder="All Grades" />
+                          <SelectValue placeholder={`All ${orgWords.grades}`} />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="all">All Grades</SelectItem>
+                          <SelectItem value="all">All {orgWords.grades}</SelectItem>
                           {gradeOptions.length === 0 ? (
-                            <SelectItem value="no-grades">No grades found</SelectItem>
+                            <SelectItem value="no-grades">No {orgWords.grades.toLowerCase()} found</SelectItem>
                           ) : (
                             gradeOptions.map((grade) => (
                               <SelectItem key={grade.id} value={grade.id}>
@@ -745,8 +747,8 @@ const AdminClassConfig = () => {
                   <TableHeader>
                     <TableRow>
                       <TableHead>Term</TableHead>
-                      <TableHead>Grade</TableHead>
-                      <TableHead>Class</TableHead>
+                      <TableHead>{orgWords.grade}</TableHead>
+                      <TableHead>{orgWords.classNoun}</TableHead>
                       <TableHead className="text-right">Amount</TableHead>
                       <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
@@ -842,7 +844,7 @@ const AdminClassConfig = () => {
             <div className="grid gap-4 py-4">
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label htmlFor="fee-grade">Grade *</Label>
+                  <Label htmlFor="fee-grade">{orgWords.grade} *</Label>
                   <Select
                     value={feeFormData.grade || ""}
                     onValueChange={(value) =>
@@ -850,11 +852,11 @@ const AdminClassConfig = () => {
                     }
                   >
                     <SelectTrigger>
-                      <SelectValue placeholder="Select grade" />
+                      <SelectValue placeholder={`Select ${orgWords.grade.toLowerCase()}`} />
                     </SelectTrigger>
                     <SelectContent>
                       {gradeOptions.length === 0 ? (
-                        <SelectItem value="no-grades">No grades found</SelectItem>
+                        <SelectItem value="no-grades">No {orgWords.grades.toLowerCase()} found</SelectItem>
                       ) : (
                         gradeOptions.map((grade) => (
                           <SelectItem key={grade.id} value={grade.id}>
@@ -866,7 +868,7 @@ const AdminClassConfig = () => {
                   </Select>
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="fee-class">Class (Optional)</Label>
+                  <Label htmlFor="fee-class">{orgWords.classNoun} (Optional)</Label>
                   <Select
                     value={feeFormData.classId || "none"}
                     onValueChange={(value) => {
@@ -884,10 +886,10 @@ const AdminClassConfig = () => {
                     disabled={!feeFormData.grade}
                   >
                     <SelectTrigger>
-                      <SelectValue placeholder="All classes" />
+                      <SelectValue placeholder={orgWords.allClasses} />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="none">All Classes</SelectItem>
+                      <SelectItem value="none">{orgWords.allClasses}</SelectItem>
                       {classes
                         .filter(c => !feeFormData.grade || c.grade === feeFormData.grade)
                         .map((cls) => (
@@ -1025,7 +1027,7 @@ const AdminClassConfig = () => {
             <div className="grid gap-4 py-4">
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label htmlFor="doc-grade">Grade *</Label>
+                  <Label htmlFor="doc-grade">{orgWords.grade} *</Label>
                   <Select
                     value={documentFormData.grade || ""}
                     onValueChange={(value) =>
@@ -1033,12 +1035,12 @@ const AdminClassConfig = () => {
                     }
                   >
                     <SelectTrigger>
-                      <SelectValue placeholder="Select grade" />
+                      <SelectValue placeholder={`Select ${orgWords.grade.toLowerCase()}`} />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="all">All Grades</SelectItem>
+                      <SelectItem value="all">All {orgWords.grades}</SelectItem>
                       {gradeOptions.length === 0 ? (
-                        <SelectItem value="no-grades">No grades found</SelectItem>
+                        <SelectItem value="no-grades">No {orgWords.grades.toLowerCase()} found</SelectItem>
                       ) : (
                         gradeOptions.map((grade) => (
                           <SelectItem key={grade.id} value={grade.id}>
@@ -1050,7 +1052,7 @@ const AdminClassConfig = () => {
                   </Select>
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="doc-class">Class (Optional)</Label>
+                  <Label htmlFor="doc-class">{orgWords.classNoun} (Optional)</Label>
                   <Select
                     value={documentFormData.classId || "none"}
                     onValueChange={(value) => {
@@ -1068,10 +1070,10 @@ const AdminClassConfig = () => {
                     disabled={!documentFormData.grade || documentFormData.grade === "all"}
                   >
                     <SelectTrigger>
-                      <SelectValue placeholder="All classes" />
+                      <SelectValue placeholder={orgWords.allClasses} />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="none">All Classes</SelectItem>
+                      <SelectItem value="none">{orgWords.allClasses}</SelectItem>
                       {classes
                         .filter(c => !documentFormData.grade || c.grade === documentFormData.grade || documentFormData.grade === "all")
                         .map((cls) => (
@@ -1122,7 +1124,7 @@ const AdminClassConfig = () => {
                     const newType = value as DocumentType;
                     // Auto-set action based on document type
                     const autoAction: DocumentAction = newType === "marksheet" ? "issue" : 
-                      (newType === "transfer_certificate" || newType === "birth" ? "collect" : "issue");
+                      (newType === "transfer_certificate" || (newType as string) === "birth" ? "collect" : "issue");
                     setDocumentFormData({ 
                       ...documentFormData, 
                       documentType: newType,

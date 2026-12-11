@@ -291,6 +291,10 @@ namespace Campusza.Services.Campusza
                     audience = "student";
                 }
 
+                if (audience == "parent" && !await SchoolNoticeSchema.ParentAudienceAllowedAsync(db))
+                    throw new AppException(AppException.ErrorCodes.BadRequest,
+                        "Guardian-only notices need a database update (20261211_widen_school_notices_audience_parent.sql). Choose 'Everyone' for now.");
+
                 const string query = @"
                     INSERT INTO school_notices (
                         id, organization_id, academic_year, title, body, audience,

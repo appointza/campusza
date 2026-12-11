@@ -33,6 +33,7 @@ import type { StaffLeave, StaffMember, StaffReplacement, ScheduleEntry } from "@
 import type { AffectedScheduleItem } from "../utils/schedule-replacements";
 import { formatDateRange, formatShortDate, isPastDateYmd, minTodayYmd } from "@/utils/date";
 import { getLeaveStatusColor, getLeaveTypeLabel } from "@/models/staff.model";
+import { useOrgType } from "@/hooks/use-org-type";
 
 type Props = {
   leaves: StaffLeave[];
@@ -81,6 +82,7 @@ export function LeaveReplacementsPanel({
   getTeacherSubjectOptions,
   subjectOptions,
 }: Props) {
+  const { isCollege, terms: orgWords } = useOrgType();
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [leaveForm, setLeaveForm] = useState({
     staffId: "",
@@ -356,7 +358,7 @@ export function LeaveReplacementsPanel({
                         </Select>
                       </div>
                       <div className="space-y-2">
-                        <Label>Subject for this period</Label>
+                        <Label>Subject for this {orgWords.periodSingularLower}</Label>
                         <Select
                           value={repForm.subjectId}
                           onValueChange={(v) => setRepForm({ ...repForm, subjectId: v })}

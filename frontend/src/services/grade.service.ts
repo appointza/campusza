@@ -1,5 +1,5 @@
 import apiClient, { ActionReq, ActionRes } from './api.service';
-import { GradeBook, StudentGrade } from '@/models/grade.model';
+import { GradeBook, Grade as StudentGrade } from '@/models/grade.model';
 
 class GradeService {
     private static instance: GradeService;

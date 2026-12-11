@@ -264,15 +264,34 @@ namespace Campusza.Services.Campusza
                 todate = assignedDate.Date,
             });
 
-            var homeworkBySubject = allHomework
-                .GroupBy(h => NormalizeSubject(h.subject), StringComparer.OrdinalIgnoreCase)
-                .ToDictionary(g => g.Key, g => g.Select(MapToPageItem).ToList(), StringComparer.OrdinalIgnoreCase);
+            // Match homework to timetable slots by class AND subject. Homework that has no slot on
+            // that day (e.g. set from the class page, or a class without a period today) still gets its
+            // own entry, so a teacher always sees what they saved.
+            static string SlotKey(string? classId, string? subject) =>
+                $"{(classId ?? "").Trim().ToLowerInvariant()}|{NormalizeSubject(subject).ToLowerInvariant()}";
 
+            var slotByKey = new Dictionary<string, StaffHomeworkSlot>(StringComparer.OrdinalIgnoreCase);
             foreach (var slot in slots)
+                slotByKey.TryAdd(SlotKey(slot.classid, slot.subject), slot);
+
+            foreach (var hw in allHomework)
             {
-                var key = NormalizeSubject(slot.subject);
-                if (homeworkBySubject.TryGetValue(key, out var items))
-                    slot.homework = items;
+                var key = SlotKey(hw.classid, hw.subject);
+                if (!slotByKey.TryGetValue(key, out var slot))
+                {
+                    slot = new StaffHomeworkSlot
+                    {
+                        classid = hw.classid ?? "",
+                        classname = hw.classname ?? "",
+                        subject = NormalizeSubject(hw.subject),
+                        time = "",
+                        room = "",
+                        homework = new List<StaffHomeworkItem>(),
+                    };
+                    slotByKey[key] = slot;
+                    slots.Add(slot);
+                }
+                slot.homework.Add(MapToPageItem(hw));
             }
 
             return new StaffHomeworkPageRes
@@ -345,7 +364,7 @@ namespace Campusza.Services.Campusza
                 if (string.IsNullOrWhiteSpace(assignment.id))
                 {
                     var existingForSubject = await FindHomeworkBySubjectTransaction(
-                        db, orgId, staffId, assignedDate.Date, subject);
+                        db, orgId, staffId, assignedDate.Date, subject, classId);
                     if (existingForSubject != null)
                         assignment.id = existingForSubject.id;
                 }
@@ -412,7 +431,7 @@ namespace Campusza.Services.Campusza
                 .ToList();
 
             return todaySchedules
-                .GroupBy(s => NormalizeSubject(s.subject), StringComparer.OrdinalIgnoreCase)
+                .GroupBy(s => new { classid = (s.classid ?? "").Trim().ToLowerInvariant(), subject = NormalizeSubject(s.subject).ToLowerInvariant() })
                 .Select(group =>
                 {
                     var ordered = group.OrderBy(s => s.starttime).ToList();
@@ -434,7 +453,7 @@ namespace Campusza.Services.Campusza
                     {
                         classid = first.classid ?? "",
                         classname = string.Join(", ", classNames),
-                        subject = group.Key,
+                        subject = NormalizeSubject(first.subject),
                         time = string.Join(" · ", times),
                         room = string.Join(", ", rooms),
                         homework = new List<StaffHomeworkItem>(),
@@ -454,18 +473,23 @@ namespace Campusza.Services.Campusza
             string orgId,
             string staffId,
             DateTime assignedDate,
-            string subject)
+            string subject,
+            string classId)
         {
             var rows = await SelectTransaction(db, new HomeworkSelectReq
             {
                 organizationid = orgId,
                 staffid = staffId,
+                classid = classId,
                 fromdate = assignedDate,
                 todate = assignedDate,
             });
 
+            // Same teacher + class + subject + day = one homework (edit in place). Different classes
+            // must never overwrite each other.
             return rows.FirstOrDefault(h =>
-                string.Equals(NormalizeSubject(h.subject), subject, StringComparison.OrdinalIgnoreCase));
+                string.Equals(NormalizeSubject(h.subject), subject, StringComparison.OrdinalIgnoreCase)
+                && string.Equals((h.classid ?? "").Trim(), classId, StringComparison.OrdinalIgnoreCase));
         }
 
         private static string FormatTimeRange(TimeSpan start, TimeSpan end)

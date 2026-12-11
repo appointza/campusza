@@ -102,12 +102,10 @@ namespace Campusza.Services.Campusza
 
             if (enrollment != null && !string.IsNullOrWhiteSpace(enrollment.classid))
             {
-                res.homeworkpendingcount = await dashboardInsightService.GetHomeworkFollowUpCountAsync(
-                    db,
-                    orgId,
-                    null,
-                    new HashSet<string>(StringComparer.OrdinalIgnoreCase) { enrollment.classid },
-                    localToday);
+                // Student view: homework that is still open (due today or later, or set in the last week
+                // without a due date). The old query counted only overdue follow-ups, so the tile showed 0
+                // while the class had homework.
+                res.homeworkpendingcount = await CountOpenHomeworkAsync(db, orgId, enrollment.classid, localToday);
                 res.pendinghomework = await LoadPendingHomeworkAsync(db, orgId, enrollment.classid, localToday, 6);
             }
 
@@ -229,6 +227,30 @@ namespace Campusza.Services.Campusza
             res.attendancecalendar = calendar;
         }
 
+        internal static async Task<long> CountOpenHomeworkAsync(IDb db, string orgId, string classId, DateTime localToday)
+        {
+            var fallback = localToday.AddDays(-DashboardRules.HomeworkFollowUpFallbackDays);
+            var cmd = db.GetCommand(@"
+                SELECT COUNT(*)
+                FROM homework_assignments h
+                WHERE h.organization_id = @organization_id
+                  AND h.is_active = true
+                  AND lower(h.status) = @status
+                  AND h.class_id = @class_id
+                  AND h.assigned_date <= @today
+                  AND (
+                        (h.due_date IS NOT NULL AND h.due_date >= @today)
+                        OR (h.due_date IS NULL AND h.assigned_date >= @fallback)
+                  )");
+            db.AddParameter(cmd, "organization_id", DbTypes.Types.String).Value = orgId;
+            db.AddParameter(cmd, "status", DbTypes.Types.String).Value = DashboardRules.HomeworkStatusAssigned;
+            db.AddParameter(cmd, "class_id", DbTypes.Types.String).Value = classId;
+            db.AddParameter(cmd, "today", DbTypes.Types.Date).Value = localToday;
+            db.AddParameter(cmd, "fallback", DbTypes.Types.Date).Value = fallback;
+            using var reader = await db.Execute(cmd);
+            return await reader.ReadAsync() && reader[0] != DBNull.Value ? Convert.ToInt64(reader[0]) : 0;
+        }
+
         private async Task<List<StudentDashboardHomeworkRow>> LoadPendingHomeworkAsync(
             IDb db,
             string orgId,
@@ -245,9 +267,10 @@ namespace Campusza.Services.Campusza
                   AND h.is_active = true
                   AND lower(h.status) = @status
                   AND h.class_id = @class_id
+                  AND h.assigned_date <= @today
                   AND (
-                        (h.due_date IS NOT NULL AND h.due_date <= @today)
-                        OR (h.due_date IS NULL AND h.assigned_date <= @fallback)
+                        (h.due_date IS NOT NULL AND h.due_date >= @today)
+                        OR (h.due_date IS NULL AND h.assigned_date >= @fallback)
                   )
                 ORDER BY COALESCE(h.due_date, h.assigned_date) ASC, h.title
                 LIMIT @limit";

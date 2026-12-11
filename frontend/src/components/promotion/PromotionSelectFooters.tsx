@@ -23,6 +23,7 @@ import { academicYearsMatch } from "@/utils/academic-year-match";
 import { referenceValueService } from "@/services/reference-value.service";
 import { classService } from "@/services/class.service";
 import { termService } from "@/services/term.service";
+import { useOrgType } from "@/hooks/use-org-type";
 
 function termMatchesAcademicYear(
   term: Term,
@@ -316,6 +317,7 @@ export function PromotionClassSelectFooter({
   /** Refresh terms when the footer is shown (e.g. after creating a term elsewhere). */
   onOpen?: () => void;
 }) {
+  const { isCollege, terms: orgWords } = useOrgType();
   useEffect(() => {
     if (yearSelected) onOpen?.();
   }, [yearSelected, onOpen]);
@@ -333,7 +335,7 @@ export function PromotionClassSelectFooter({
       <p className="text-[10px] uppercase tracking-wide text-muted-foreground px-0.5">Add class for this year</p>
       {termsForYear.length === 0 ? (
         <div className="rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-xs text-amber-900 space-y-1">
-          <p>No term for this year yet. Create a term first, then add the class.</p>
+          <p>No term for this year yet. Create a term first, then add the {orgWords.classSingularLower}.</p>
           <a
             href="/admin/settings?tab=references&ref=terms"
             className="font-medium underline underline-offset-2"
@@ -350,7 +352,7 @@ export function PromotionClassSelectFooter({
           disabled={disabled || saving || termsForYear.length === 0}
         >
           <SelectTrigger className="h-8 text-xs">
-            <SelectValue placeholder="Grade" />
+            <SelectValue placeholder={orgWords.grade} />
           </SelectTrigger>
           <SelectContent>
             {gradeOptions.map((g) => (

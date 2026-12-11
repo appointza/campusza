@@ -117,6 +117,8 @@ namespace Campusza.Services.Campusza
         public string duedate { get; set; } = "";
         public int overduedays { get; set; }
         public decimal balance { get; set; }
+        /// <summary>overdue | due-today | upcoming | no-due-date</summary>
+        public string duestatus { get; set; } = "";
     }
 
     public class FeeDayReport
@@ -172,6 +174,7 @@ namespace Campusza.Services.Campusza
         public async Task<string> SavePlan(FeePlanReq req)
         {
             var org = await organizationIdResolver.RequireTrustedAsync(req.organizationid, req.email);
+            await FeeAccess.RequireAdminAsync(dbprovider, org, req.email);
             var year = AcademicYearScope.Require(req.academicyear);
             var head = (req.feehead ?? "").Trim().ToLowerInvariant();
             var frequency = (req.frequency ?? "").Trim().ToLowerInvariant();
@@ -242,6 +245,7 @@ namespace Campusza.Services.Campusza
         public async Task<int> AssignPlan(FeeAssignReq req)
         {
             var org = await organizationIdResolver.RequireTrustedAsync(req.organizationid, req.email);
+            await FeeAccess.RequireAdminAsync(dbprovider, org, req.email);
             using IDb db = await dbprovider.GetDb();
             await db.Connect();
             var plan = await ReadPlan(db, org, req.planid);
@@ -316,6 +320,7 @@ namespace Campusza.Services.Campusza
         public async Task SaveConcession(FeeConcessionReq req)
         {
             var org = await organizationIdResolver.RequireTrustedAsync(req.organizationid, req.email);
+            await FeeAccess.RequireAdminAsync(dbprovider, org, req.email);
             var kind = (req.kind ?? "").Trim().ToLowerInvariant();
             if (!ConcessionKinds.Contains(kind))
                 throw new AppException(AppException.ErrorCodes.BadRequest, "Choose sibling, staff child, scholarship, or other.");
@@ -345,6 +350,7 @@ namespace Campusza.Services.Campusza
         public async Task<FeePaymentSaved> RecordPayment(FeePaymentReq req)
         {
             var org = await organizationIdResolver.RequireTrustedAsync(req.organizationid, req.email);
+            await FeeAccess.RequireAdminAsync(dbprovider, org, req.email);
             var mode = (req.mode ?? "").Trim().ToLowerInvariant();
             if (!Modes.Contains(mode))
                 throw new AppException(AppException.ErrorCodes.BadRequest, "Choose cash, UPI, cheque, bank transfer, or card.");
@@ -452,6 +458,7 @@ namespace Campusza.Services.Campusza
         public async Task CancelReceipt(FeeReceiptReq req)
         {
             var org = await organizationIdResolver.RequireTrustedAsync(req.organizationid, req.email);
+            await FeeAccess.RequireAdminAsync(dbprovider, org, req.email);
             if (string.IsNullOrWhiteSpace(req.reason))
                 throw new AppException(AppException.ErrorCodes.BadRequest, "Write why this receipt is cancelled.");
             using IDb db = await dbprovider.GetDb();
@@ -513,6 +520,7 @@ namespace Campusza.Services.Campusza
             var org = await organizationIdResolver.RequireTrustedAsync(req.organizationid, req.email);
             using IDb db = await dbprovider.GetDb();
             await db.Connect();
+            await FeeAccess.RequireUserAsync(db, org, req.email);
             var logo = await SchoolLogo(db, org);
             var logoHtml = logo == "" ? "" : "<img src=\"" + WebUtility.HtmlEncode(logo) + "\" alt=\"\" style=\"height:56px\" />";
             var cmd = db.GetCommand("SELECT * FROM fee_receipts WHERE id = @id AND organization_id = @organization_id");
@@ -552,7 +560,7 @@ namespace Campusza.Services.Campusza
                 "</title><style>@page{size:" + size + ";margin:16mm}body{font-family:Georgia,serif;color:#111}h1{font-size:22px;margin:0}p{margin:4px 0}.cancel{color:#9b1c1c;font-weight:bold}table{width:100%;border-collapse:collapse;margin-top:12px}td{padding:6px 0;border-bottom:1px solid #ddd}</style></head><body>" +
                 logoHtml + "<h1>" + WebUtility.HtmlEncode(receiptSchoolName) + "</h1><p>Fee receipt " + WebUtility.HtmlEncode(receiptNumber) + "</p>" + stamp +
                 "<p>" + WebUtility.HtmlEncode(receiptStudentName) + " · " + WebUtility.HtmlEncode(receiptClassName) +
-                rollLabel + "</p><p>Parent: " + WebUtility.HtmlEncode(receiptParentName) + "</p>" +
+                rollLabel + "</p>" + (string.IsNullOrWhiteSpace(receiptParentName) ? "" : "<p>Parent: " + WebUtility.HtmlEncode(receiptParentName.Trim()) + "</p>") +
                 "<table><tr><td>" + WebUtility.HtmlEncode(receiptFeeHeads) + "</td><td>INR " + receiptAmount.ToString("0.00", CultureInfo.InvariantCulture) + "</td></tr></table>" +
                 "<p>Amount in words: " + WebUtility.HtmlEncode(receiptAmountWords) + "</p>" +
                 "<p>Paid by " + WebUtility.HtmlEncode(ModeLabel(receiptMode)) +
@@ -566,6 +574,7 @@ namespace Campusza.Services.Campusza
             var org = await organizationIdResolver.RequireTrustedAsync(req.organizationid, req.email);
             using IDb db = await dbprovider.GetDb();
             await db.Connect();
+            await FeeAccess.RequireUserAsync(db, org, req.email);
             var cmd = db.GetCommand("SELECT * FROM fee_receipts WHERE id = @id AND organization_id = @organization_id");
             db.AddParameter(cmd, "id", DbTypes.Types.String).Value = req.receiptid;
             db.AddParameter(cmd, "organization_id", DbTypes.Types.String).Value = org;
@@ -599,8 +608,9 @@ namespace Campusza.Services.Campusza
             var page = document.AddPage();
             page.Size = PdfSharpCore.PageSize.A4;
             var gfx = XGraphics.FromPdfPage(page);
-            var titleFont = new XFont("Arial", 16, XFontStyle.Bold);
-            var bodyFont = new XFont("Arial", 11, XFontStyle.Regular);
+            PdfFonts.EnsureConfigured();
+            var titleFont = new XFont(PdfFonts.Family, 16, XFontStyle.Bold);
+            var bodyFont = new XFont(PdfFonts.Family, 11, XFontStyle.Regular);
             double y = 40;
             void Line(string text, XFont? font = null)
             {
@@ -614,7 +624,8 @@ namespace Campusza.Services.Campusza
                 Line($"Cancelled. {receiptCancelReason}");
             y += 6;
             Line($"{receiptStudentName} · {receiptClassName}" + (string.IsNullOrWhiteSpace(receiptRoll) ? "" : $" · Roll {receiptRoll}"));
-            Line($"Parent: {receiptParentName}");
+            if (!string.IsNullOrWhiteSpace(receiptParentName))
+                Line($"Parent: {receiptParentName.Trim()}");
             Line($"{receiptFeeHeads}: INR {receiptAmount.ToString("0.00", CultureInfo.InvariantCulture)}");
             Line($"Amount in words: {receiptAmountWords}");
             Line($"Paid by {ModeLabel(receiptMode)}" + (string.IsNullOrWhiteSpace(receiptRef) ? "" : $" · {receiptRef}") +
@@ -628,6 +639,7 @@ namespace Campusza.Services.Campusza
         public async Task<List<FeeReceiptRow>> Receipts(FeeDuesReq req)
         {
             var org = await organizationIdResolver.RequireTrustedAsync(req.organizationid, req.email);
+            await FeeAccess.RequireAdminAsync(dbprovider, org, req.email);
             using IDb db = await dbprovider.GetDb();
             await db.Connect();
             var sql = @"
@@ -676,6 +688,8 @@ namespace Campusza.Services.Campusza
                     cashier = reader["cashier"]?.ToString() ?? "",
                 });
             }
+            // The list reader must be closed before the next query on this connection.
+            reader.Close();
             foreach (var row in rows)
                 row.cashier = await DisplayCashierNameAsync(db, org, row.cashier);
             return rows;
@@ -683,58 +697,14 @@ namespace Campusza.Services.Campusza
 
         private static async Task EnsureCallerCanReadReceiptAsync(IDb db, string orgId, string? email, string receiptStudentId)
         {
-            var trimmedEmail = (email ?? "").Trim();
-            if (string.IsNullOrWhiteSpace(trimmedEmail))
-                return;
-
-            var cmd = db.GetCommand(@"
-                SELECT role, profile_id
-                FROM users
-                WHERE lower(email) = lower(@email)
-                  AND organization_id = @organization_id
-                  AND is_active = true
-                LIMIT 1");
-            db.AddParameter(cmd, "email", DbTypes.Types.String).Value = trimmedEmail;
-            db.AddParameter(cmd, "organization_id", DbTypes.Types.String).Value = orgId;
-            string role = "";
-            string profileId = "";
-            using (var reader = await db.Execute(cmd))
-            {
-                if (await reader.ReadAsync())
-                {
-                    role = (reader["role"]?.ToString() ?? "").Trim().ToLowerInvariant();
-                    profileId = reader["profile_id"]?.ToString() ?? "";
-                }
-            }
-
-            if (role == "student")
-            {
-                if (!string.Equals(profileId, receiptStudentId, StringComparison.OrdinalIgnoreCase))
-                    throw new AppException(AppException.ErrorCodes.BadRequest, "You are not authorized to view this receipt.");
-                return;
-            }
-
-            if (role == "parent")
-            {
-                var linkCmd = db.GetCommand(@"
-                    SELECT 1 FROM parent_student_links
-                    WHERE organization_id = @organization_id
-                      AND lower(parent_email) = lower(@email)
-                      AND student_id = @student_id
-                      AND is_active = true
-                    LIMIT 1");
-                db.AddParameter(linkCmd, "organization_id", DbTypes.Types.String).Value = orgId;
-                db.AddParameter(linkCmd, "email", DbTypes.Types.String).Value = trimmedEmail;
-                db.AddParameter(linkCmd, "student_id", DbTypes.Types.String).Value = receiptStudentId;
-                using var linkReader = await db.Execute(linkCmd);
-                if (!await linkReader.ReadAsync() && !string.Equals(profileId, receiptStudentId, StringComparison.OrdinalIgnoreCase))
-                    throw new AppException(AppException.ErrorCodes.BadRequest, "You are not authorized to view this receipt.");
-            }
+            var caller = await FeeAccess.RequireUserAsync(db, orgId, email);
+            await FeeAccess.RequireReceiptReaderAsync(db, orgId, caller, receiptStudentId);
         }
 
         public async Task<List<FeeStudentOption>> StudentsForClass(FeeDuesReq req)
         {
             var org = await organizationIdResolver.RequireTrustedAsync(req.organizationid, req.email);
+            await FeeAccess.RequireAdminAsync(dbprovider, org, req.email);
             var year = AcademicYearScope.Require(req.academicyear);
             if (string.IsNullOrWhiteSpace(req.classid))
                 return new List<FeeStudentOption>();
@@ -750,9 +720,12 @@ namespace Campusza.Services.Campusza
         public async Task<List<FeeDueRow>> Dues(FeeDuesReq req)
         {
             var org = await organizationIdResolver.RequireTrustedAsync(req.organizationid, req.email);
+            await FeeAccess.RequireAdminAsync(dbprovider, org, req.email);
             using IDb db = await dbprovider.GetDb();
             await db.Connect();
-            return await ReadDues(db, org, req);
+            // Days late = 0 lists every outstanding fee (including ones not due yet) with its due date;
+            // a positive value narrows the list to fees at least that many days late.
+            return await ReadDues(db, org, req, onlyDue: req.overduedays > 0);
         }
 
         public async Task<(byte[] Bytes, string FileName)> DuesExcel(FeeDuesReq req)
@@ -768,7 +741,7 @@ namespace Campusza.Services.Campusza
                 sheet.Cell(line, 1).Value = row.studentname;
                 sheet.Cell(line, 2).Value = row.classname;
                 sheet.Cell(line, 3).Value = row.title;
-                sheet.Cell(line, 4).Value = row.duedate;
+                sheet.Cell(line, 4).Value = string.IsNullOrWhiteSpace(row.duedate) ? "" : DateTime.ParseExact(row.duedate, "yyyy-MM-dd", CultureInfo.InvariantCulture).ToString("dd-MM-yyyy", CultureInfo.InvariantCulture);
                 sheet.Cell(line, 5).Value = row.overduedays;
                 sheet.Cell(line, 6).Value = row.balance;
                 line++;
@@ -781,13 +754,18 @@ namespace Campusza.Services.Campusza
         public async Task<int> SendReminders(FeeDuesReq req)
         {
             var org = await organizationIdResolver.RequireTrustedAsync(req.organizationid, req.email);
+            await FeeAccess.RequireAdminAsync(dbprovider, org, req.email);
             using IDb db = await dbprovider.GetDb();
             await db.Connect();
             
             // Check if the new columns exist (backward compatibility)
             var hasNewColumns = await CheckSchoolNoticesColumnsExist(db);
+            // Before the audience migration runs, 'parent' is rejected by the CHECK constraint; fall back to a
+            // student-targeted notice (guardians of that student still see it).
+            var reminderAudience = await SchoolNoticeSchema.ParentAudienceAllowedAsync(db) ? "parent" : "student";
             
-            var rows = await ReadDues(db, org, req);
+            // Reminders only go out for fees that are actually due (today or earlier).
+            var rows = await ReadDues(db, org, req, onlyDue: true);
             var school = await SchoolName(db, org);
             var academicYear = string.IsNullOrWhiteSpace(req.academicyear) ? "" : req.academicyear.Trim();
             var actor = string.IsNullOrWhiteSpace(req.email) ? "system" : req.email.Trim();
@@ -809,7 +787,7 @@ namespace Campusza.Services.Campusza
                             student_id, class_id, class_name, publish_from, publish_to, is_active,
                             created_at, updated_at, created_by, updated_by
                         ) VALUES (
-                            @id, @organization_id, @academic_year, @title, @body, 'parent',
+                            @id, @organization_id, @academic_year, @title, @body, @audience,
                             @student_id, @class_id, @class_name, @publish_from, NULL, true,
                             @created_at, @updated_at, @actor, @actor
                         )
@@ -819,6 +797,7 @@ namespace Campusza.Services.Campusza
                     db.AddParameter(notice, "academic_year", DbTypes.Types.String).Value = academicYear;
                     db.AddParameter(notice, "title", DbTypes.Types.String).Value = title;
                     db.AddParameter(notice, "body", DbTypes.Types.String).Value = body;
+                    db.AddParameter(notice, "audience", DbTypes.Types.String).Value = reminderAudience;
                     db.AddParameter(notice, "student_id", DbTypes.Types.String).Value = row.studentid ?? "";
                     db.AddParameter(notice, "class_id", DbTypes.Types.String).Value = req.classid ?? "";
                     db.AddParameter(notice, "class_name", DbTypes.Types.String).Value = row.classname ?? "";
@@ -836,7 +815,7 @@ namespace Campusza.Services.Campusza
                             publish_from, publish_to, is_active,
                             created_at, updated_at, created_by, updated_by
                         ) VALUES (
-                            @id, @organization_id, @academic_year, @title, @body, 'parent',
+                            @id, @organization_id, @academic_year, @title, @body, @audience,
                             @publish_from, NULL, true,
                             @created_at, @updated_at, @actor, @actor
                         )
@@ -846,6 +825,7 @@ namespace Campusza.Services.Campusza
                     db.AddParameter(notice, "academic_year", DbTypes.Types.String).Value = academicYear;
                     db.AddParameter(notice, "title", DbTypes.Types.String).Value = title;
                     db.AddParameter(notice, "body", DbTypes.Types.String).Value = body;
+                    db.AddParameter(notice, "audience", DbTypes.Types.String).Value = reminderAudience;
                     db.AddParameter(notice, "publish_from", DbTypes.Types.Date).Value = DateTime.UtcNow.Date;
                     db.AddParameter(notice, "created_at", DbTypes.Types.DateTime).Value = DateTime.UtcNow;
                     db.AddParameter(notice, "updated_at", DbTypes.Types.DateTime).Value = DateTime.UtcNow;
@@ -884,6 +864,7 @@ namespace Campusza.Services.Campusza
         public async Task<FeeDayReport> Daily(FeeDuesReq req)
         {
             var org = await organizationIdResolver.RequireTrustedAsync(req.organizationid, req.email);
+            await FeeAccess.RequireAdminAsync(dbprovider, org, req.email);
             var day = FeeDate.Unspecified(ParseDate(req.date)) ?? DateTime.SpecifyKind(DateTime.UtcNow.Date, DateTimeKind.Unspecified);
             using IDb db = await dbprovider.GetDb();
             await db.Connect();
@@ -912,7 +893,7 @@ namespace Campusza.Services.Campusza
             return report;
         }
 
-        private async Task<List<FeeDueRow>> ReadDues(IDb db, string org, FeeDuesReq req)
+        private async Task<List<FeeDueRow>> ReadDues(IDb db, string org, FeeDuesReq req, bool onlyDue)
         {
             var sql = @"
                 SELECT f.id, f.student_id, f.student_name, f.class_name, f.fee_type, f.title, f.due_date,
@@ -920,19 +901,20 @@ namespace Campusza.Services.Campusza
                 FROM student_fees f
                 LEFT JOIN students s ON s.id = f.student_id
                 WHERE f.organization_id = @organization_id AND f.is_active = true
-                  AND f.status NOT IN ('paid', 'waived')
-                  AND f.due_date IS NOT NULL
-                  AND f.due_date <= CURRENT_DATE - @overdue";
+                  AND f.status NOT IN ('paid', 'waived')";
+            if (onlyDue)
+                sql += " AND f.due_date IS NOT NULL AND f.due_date <= CURRENT_DATE - @overdue";
             if (!string.IsNullOrWhiteSpace(req.classid))
                 sql += " AND f.class_id = @class_id";
             if (!string.IsNullOrWhiteSpace(req.feehead))
                 sql += " AND f.fee_type = @fee_head";
             if (!string.IsNullOrWhiteSpace(req.academicyear))
                 sql += " AND " + AcademicYearScope.MatchSql("f.academic_year");
-            sql += " ORDER BY f.due_date, f.student_name";
+            sql += " ORDER BY f.due_date NULLS LAST, f.student_name";
             var cmd = db.GetCommand(sql);
             db.AddParameter(cmd, "organization_id", DbTypes.Types.String).Value = org;
-            db.AddParameter(cmd, "overdue", DbTypes.Types.Integer).Value = req.overduedays < 0 ? 0 : req.overduedays;
+            if (onlyDue)
+                db.AddParameter(cmd, "overdue", DbTypes.Types.Integer).Value = req.overduedays < 0 ? 0 : req.overduedays;
             if (!string.IsNullOrWhiteSpace(req.classid))
                 db.AddParameter(cmd, "class_id", DbTypes.Types.String).Value = req.classid;
             if (!string.IsNullOrWhiteSpace(req.feehead))
@@ -943,7 +925,8 @@ namespace Campusza.Services.Campusza
             using var reader = await db.Execute(cmd);
             while (await reader.ReadAsync())
             {
-                var due = Convert.ToDateTime(reader["due_date"]).Date;
+                DateTime? due = reader["due_date"] == DBNull.Value ? null : Convert.ToDateTime(reader["due_date"]).Date;
+                var today = DateTime.Today;
                 var balance = Convert.ToDecimal(reader["total_amount"]) + Convert.ToDecimal(reader["late_fee"]) - Convert.ToDecimal(reader["paid_amount"]);
                 if (balance <= 0) continue;
                 rows.Add(new FeeDueRow
@@ -955,8 +938,9 @@ namespace Campusza.Services.Campusza
                     parentphone = reader["parent_phone"]?.ToString() ?? "",
                     feehead = HeadLabel(reader["fee_type"]?.ToString() ?? ""),
                     title = reader["title"]?.ToString() ?? "",
-                    duedate = due.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture),
-                    overduedays = (DateTime.UtcNow.Date - due).Days,
+                    duedate = due?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "",
+                    overduedays = due.HasValue ? Math.Max(0, (today - due.Value).Days) : 0,
+                    duestatus = !due.HasValue ? "no-due-date" : due.Value < today ? "overdue" : due.Value == today ? "due-today" : "upcoming",
                     balance = balance,
                 });
             }
@@ -1249,7 +1233,11 @@ namespace Campusza.Services.Campusza
             var trimmed = (email ?? "").Trim();
             if (string.IsNullOrWhiteSpace(trimmed)) return "Cashier";
             var cmd = db.GetCommand(@"
-                SELECT COALESCE(NULLIF(TRIM(u.full_name), ''), NULLIF(TRIM(s.name), ''), u.email) AS display_name
+                SELECT COALESCE(
+                    NULLIF(TRIM(s.full_name), ''),
+                    NULLIF(TRIM(CONCAT_WS(' ', s.first_name, s.last_name)), ''),
+                    NULLIF(TRIM(u.username), ''),
+                    u.email) AS display_name
                 FROM users u
                 LEFT JOIN staff s ON s.organization_id = u.organization_id
                   AND (s.id = u.profile_id OR lower(COALESCE(s.email, '')) = lower(u.email))

@@ -36,6 +36,7 @@ export interface MarksheetConfiguration {
 export type DocumentAction = "collect" | "issue"; // collect = from student, issue = by school
 
 export interface DocumentRequirement {
+  name?: string;
   id: string;
   grade: string; // e.g., "Grade 9", "Grade 10", "All"
   classId?: string; // Optional: specific class

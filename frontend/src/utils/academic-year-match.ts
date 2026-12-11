@@ -4,6 +4,7 @@ import {
   type ReferenceValue,
 } from "@/models/referencevalue.model";
 import type { Term } from "@/models/term.model";
+import { formatAcademicYear, sameAcademicYear } from "@/utils/academic-year-format";
 
 /** Match stored year (id or label) to a selected academic-year reference id. */
 export function academicYearsMatch(
@@ -19,7 +20,7 @@ export function academicYearsMatch(
   const resolved = resolveReferenceValueName(values, ReferenceValueCategory.ACADEMIC_YEAR, stored)
     .trim()
     .toLowerCase();
-  return raw === selected || resolved === selected;
+  return raw === selected || resolved === selected || sameAcademicYear(raw, selected) || sameAcademicYear(resolved, selected);
 }
 
 export function termMatchesAcademicYear(
@@ -35,7 +36,7 @@ export function formatAcademicYearLabel(
   values: ReferenceValue[]
 ): string {
   if (!stored?.trim()) return "—";
-  return (
+  return formatAcademicYear(
     resolveReferenceValueName(values, ReferenceValueCategory.ACADEMIC_YEAR, stored) || stored
   );
 }

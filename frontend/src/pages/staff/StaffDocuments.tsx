@@ -62,6 +62,7 @@ import { classConfigurationService } from "@/services/class-configuration.servic
 import { staffService } from "@/services/staff.service";
 import { studentService } from "@/services/student.service";
 import type { Student } from "@/models/student.model";
+import { useOrgType } from "@/hooks/use-org-type";
 
 type StaffDocument = DocumentRequirement & {
   status: "pending" | "in_progress" | "completed" | "cancelled";
@@ -73,6 +74,8 @@ type StaffDocument = DocumentRequirement & {
 type StudentDocumentStatus = "pending" | "issued" | "collected" | "not_required";
 
 const StaffDocuments = () => {
+  const { isCollege, terms: orgWords } = useOrgType();
+
   const navigate = useNavigate();
   const { toast } = useToast();
   const [currentStaffId, setCurrentStaffId] = useState<string>("");
@@ -174,7 +177,7 @@ const StaffDocuments = () => {
   // Unique classes from assigned documents (for class filter dropdown)
   const classFilterOptions = (() => {
     const seen = new Set<string>();
-    const list: { value: string; label: string }[] = [{ value: "all", label: "All classes" }];
+    const list: { value: string; label: string }[] = [{ value: "all", label: `All ${orgWords.classesLower}` }];
     myDocuments.forEach((doc) => {
       if (doc.classId && !seen.has(doc.classId)) {
         seen.add(doc.classId);
@@ -444,7 +447,7 @@ const StaffDocuments = () => {
               <div className="flex flex-wrap gap-2">
                 <Select value={classFilter} onValueChange={setClassFilter}>
                   <SelectTrigger className="w-full sm:w-44">
-                    <SelectValue placeholder="Class" />
+                    <SelectValue placeholder={orgWords.classNoun} />
                   </SelectTrigger>
                   <SelectContent>
                     {classFilterOptions.map((opt) => (
@@ -483,7 +486,7 @@ const StaffDocuments = () => {
               <TableHeader>
                 <TableRow>
                   <TableHead>Document Type</TableHead>
-                  <TableHead>Grade/Class</TableHead>
+                  <TableHead>{orgWords.grade}/{orgWords.classNoun}</TableHead>
                   <TableHead>Action</TableHead>
                   <TableHead>Required At</TableHead>
                   <TableHead>Status</TableHead>
@@ -608,12 +611,12 @@ const StaffDocuments = () => {
                     </Badge>
                   </div>
                   <div>
-                    <Label className="text-muted-foreground">Grade</Label>
+                    <Label className="text-muted-foreground">{orgWords.grade}</Label>
                     <p className="font-medium">{selectedDocument.grade}</p>
                   </div>
                   <div>
-                    <Label className="text-muted-foreground">Class</Label>
-                    <p className="font-medium">{selectedDocument.className || "All Classes"}</p>
+                    <Label className="text-muted-foreground">{orgWords.classNoun}</Label>
+                    <p className="font-medium">{selectedDocument.className || orgWords.allClasses}</p>
                   </div>
                   <div>
                     <Label className="text-muted-foreground">Semester</Label>
@@ -758,7 +761,7 @@ const StaffDocuments = () => {
                         {getDocumentTypeLabel(selectedDocument.documentType)} - {selectedDocument.grade}
                       </h1>
                       <p className="text-xs sm:text-sm text-muted-foreground hidden sm:block">
-                        {selectedDocument.className || "All Classes"} • {getSemesterTypeLabel(selectedDocument.semesterType)}
+                        {selectedDocument.className || orgWords.allClasses} • {getSemesterTypeLabel(selectedDocument.semesterType)}
                       </p>
                     </div>
                   </div>
@@ -846,10 +849,10 @@ const StaffDocuments = () => {
                       {!selectedDocument.classId && (
                         <Select value={studentClassFilter} onValueChange={setStudentClassFilter}>
                           <SelectTrigger className="w-full sm:w-44">
-                            <SelectValue placeholder="Filter by class" />
+                            <SelectValue placeholder={`Filter by ${orgWords.classSingularLower}`} />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="all">All classes</SelectItem>
+                            <SelectItem value="all">{orgWords.allClasses}</SelectItem>
                             {Array.from(
                               new Set(
                                 documentStudents

@@ -29,10 +29,13 @@ import { staffService } from "@/services/staff.service";
 import { studentService } from "@/services/student.service";
 import { documentRequirementStudentService } from "@/services/document-requirement-student.service";
 import type { Student } from "@/models/student.model";
+import { useOrgType } from "@/hooks/use-org-type";
 
 type StudentDocumentStatus = "pending" | "issued" | "collected" | "not_required";
 
 const StaffDocumentStudents = () => {
+  const { isCollege, terms: orgWords } = useOrgType();
+
   const { documentId } = useParams<{ documentId: string }>();
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -93,10 +96,7 @@ const StaffDocumentStudents = () => {
 
         // Load all documents assigned to this staff and find the one by ID
         const orgId = staffService.getOrganizationId();
-        const docs = await classConfigurationService.getDocumentRequirements({
-          organizationid: orgId,
-          assignedstaffid: staffId,
-        });
+        const docs = await classConfigurationService.getDocumentRequirements();
 
         const foundDoc = docs.find((d) => d.id === documentId);
         if (!foundDoc) {
@@ -328,13 +328,13 @@ const StaffDocumentStudents = () => {
                 </div>
                 {document.className && (
                   <div>
-                    <Label className="text-sm text-muted-foreground">Class</Label>
+                    <Label className="text-sm text-muted-foreground">{orgWords.classNoun}</Label>
                     <p className="font-medium">{document.className}</p>
                   </div>
                 )}
                 {document.grade && (
                   <div>
-                    <Label className="text-sm text-muted-foreground">Grade</Label>
+                    <Label className="text-sm text-muted-foreground">{orgWords.grade}</Label>
                     <p className="font-medium">{document.grade}</p>
                   </div>
                 )}
@@ -366,13 +366,13 @@ const StaffDocumentStudents = () => {
                 </div>
                 {classOptions.length > 0 && (
                   <div className="w-full sm:w-48">
-                    <Label>Class</Label>
+                    <Label>{orgWords.classNoun}</Label>
                     <Select value={classFilter} onValueChange={setClassFilter}>
                       <SelectTrigger className="mt-2">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="all">All Classes</SelectItem>
+                        <SelectItem value="all">{orgWords.allClasses}</SelectItem>
                         {classOptions.map((cls) => (
                           <SelectItem key={cls} value={cls}>
                             {cls}
@@ -397,7 +397,7 @@ const StaffDocumentStudents = () => {
                     <TableRow>
                       <TableHead>Student Name</TableHead>
                       <TableHead>ID</TableHead>
-                      <TableHead>Class</TableHead>
+                      <TableHead>{orgWords.classNoun}</TableHead>
                       <TableHead>Status</TableHead>
                     </TableRow>
                   </TableHeader>

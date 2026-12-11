@@ -118,7 +118,7 @@ const AdminReports = () => {
                     <FileSpreadsheet className="h-5 w-5" />
                     {year.name}
                   </CardTitle>
-                  <CardDescription>Students, classes, fees, attendance, homework, and published results for this year.</CardDescription>
+                  <CardDescription>Students, {isCollege ? "sections" : "classes"}, fees, attendance, homework, and published results for this year.</CardDescription>
                 </div>
                 <Button disabled={busyId === year.id} onClick={() => void downloadYear(year)}>
                   <Download className="mr-2 h-4 w-4" />
