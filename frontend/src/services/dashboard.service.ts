@@ -344,7 +344,19 @@ class DashboardService {
         return DashboardService.instance;
     }
 
-    public async getAdminDashboardPage(): Promise<AdminDashboardPage> {
+    private adminDashboardInflight: Promise<AdminDashboardPage> | null = null;
+
+    /** One request at a time: a remount or a second caller during a load shares the same call. */
+    public getAdminDashboardPage(): Promise<AdminDashboardPage> {
+        if (this.adminDashboardInflight) return this.adminDashboardInflight;
+        const pending = this.loadAdminDashboardPage().finally(() => {
+            this.adminDashboardInflight = null;
+        });
+        this.adminDashboardInflight = pending;
+        return pending;
+    }
+
+    private async loadAdminDashboardPage(): Promise<AdminDashboardPage> {
         const item = {
             organizationid: staffService.getOrganizationId(),
             email: getSessionEmail(),

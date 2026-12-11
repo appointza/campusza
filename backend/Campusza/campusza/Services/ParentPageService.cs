@@ -76,8 +76,9 @@ namespace Campusza.Services.Campusza
             var enrollment = await LoadEnrollmentAsync(selectedId, parent.organizationId);
             if (enrollment != null && !string.IsNullOrWhiteSpace(enrollment.classid))
             {
-                res.homeworkpendingcount = await dashboardInsightService.GetHomeworkFollowUpCountAsync(
-                    db, parent.organizationId, null, new HashSet<string>(StringComparer.OrdinalIgnoreCase) { enrollment.classid }, localToday);
+                // Same "open homework" count the student dashboard uses, so both views agree for the same child.
+                res.homeworkpendingcount = await StudentPageService.CountOpenHomeworkAsync(
+                    db, parent.organizationId, enrollment.classid, localToday);
             }
 
             await FillAttendanceSummaryAsync(db, parent.organizationId, selectedId, localToday, res);

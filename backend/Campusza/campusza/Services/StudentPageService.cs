@@ -227,7 +227,7 @@ namespace Campusza.Services.Campusza
             res.attendancecalendar = calendar;
         }
 
-        private static async Task<long> CountOpenHomeworkAsync(IDb db, string orgId, string classId, DateTime localToday)
+        internal static async Task<long> CountOpenHomeworkAsync(IDb db, string orgId, string classId, DateTime localToday)
         {
             var fallback = localToday.AddDays(-DashboardRules.HomeworkFollowUpFallbackDays);
             var cmd = db.GetCommand(@"

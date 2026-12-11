@@ -53,13 +53,16 @@ const AdminDashboard = () => {
   const { isCollege, ready: orgReady, terms } = useOrgType();
 
   useEffect(() => {
+    let cancelled = false;
     const load = async () => {
       setLoading(true);
       setError(false);
       try {
         const data = await dashboardService.getAdminDashboardPage();
+        if (cancelled) return;
         setPage(data);
       } catch (err) {
+        if (cancelled) return;
         console.error("Failed to load admin dashboard data", err);
         setError(true);
         toast({
@@ -69,10 +72,13 @@ const AdminDashboard = () => {
         });
         setPage(emptyPage());
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
-    load();
+    void load();
+    return () => {
+      cancelled = true;
+    };
   }, [toast]);
 
   return (

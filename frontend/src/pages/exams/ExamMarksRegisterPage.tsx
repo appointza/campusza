@@ -226,6 +226,10 @@ export function ExamMarksRegisterPage({ role }: Props) {
     return String(n);
   };
 
+  const resultsPublished = (() => {
+    const st = (seriesList.find((x) => x.id === seriesId)?.status || "").trim().toLowerCase().replace(/\s+/g, "");
+    return st === "resultspublished" || (register?.marksstatus || "").trim().toLowerCase() === "published";
+  })();
   const readOnly =
     register?.marksstatus === "Approved" ||
     (!isAdmin && register?.marksstatus === "Submitted");
@@ -308,6 +312,7 @@ export function ExamMarksRegisterPage({ role }: Props) {
         {register ? (
           <div className="flex flex-wrap gap-2 items-center no-print">
             <Badge variant="outline">Status: {register.marksstatus}</Badge>
+            {resultsPublished ? <Badge>Results published</Badge> : null}
             {saveState ? <span className="text-sm text-muted-foreground">{saveState}</span> : null}
             {register.marksstatus === "Draft" ? (
               <Button
@@ -404,7 +409,9 @@ export function ExamMarksRegisterPage({ role }: Props) {
               <div className="flex flex-wrap gap-2">
                 <Button
                   variant="default"
+                  disabled={resultsPublished}
                   onClick={async () => {
+                    if (resultsPublished) return;
                     if (!window.confirm("Publish exam results for this entire series? This auto-approves complete registers and makes results visible to students.")) {
                       return;
                     }
@@ -442,10 +449,12 @@ export function ExamMarksRegisterPage({ role }: Props) {
                     }
                   }}
                 >
-                  Approve & publish results
+                  {resultsPublished ? "Published" : "Approve & publish results"}
                 </Button>
                 <p className="text-sm text-muted-foreground self-center">
-                  Auto-approves complete registers · Students will see results
+                  {resultsPublished
+                    ? "Results for this series are already published · Students can see them"
+                    : "Auto-approves complete registers · Students will see results"}
                 </p>
               </div>
             ) : null}

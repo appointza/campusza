@@ -297,7 +297,9 @@ const Profile = () => {
               ? "Update your name, phone, photo, or password"
               : isStaffProfile
                 ? "Update your name, phone, photo, email, or password"
-                : "Update your email and password"}
+                : role === "student"
+                  ? "Your details and sign-in PIN"
+                  : "Update your email and password"}
           </p>
         </div>
 
@@ -354,6 +356,8 @@ const Profile = () => {
 
         {role === "student" ? <StudentChangePinCard session={session} /> : null}
 
+        {/* Students sign in with a PIN, so the email/password form is not shown to them. */}
+        {role === "student" ? null : (
         <Card className="shadow-lg border-border/50">
           <CardHeader>
             <CardTitle className="font-display">Account</CardTitle>
@@ -508,6 +512,7 @@ const Profile = () => {
             </form>
           </CardContent>
         </Card>
+        )}
       </div>
     </DashboardLayout>
   );
