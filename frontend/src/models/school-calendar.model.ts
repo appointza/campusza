@@ -34,10 +34,10 @@ export const WEEKDAY_LABELS = [
   "Saturday",
 ] as const;
 
-export function schoolCalendarDayTypeLabel(type: SchoolCalendarDayType): string {
+export function schoolCalendarDayTypeLabel(type: SchoolCalendarDayType, isCollege = false): string {
   switch (type) {
     case "open":
-      return "School open";
+      return isCollege ? "College open" : "School open";
     case "closed":
       return "Leave / holiday";
     case "half_day":

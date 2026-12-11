@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/select";
 import { CalendarDays, Trash2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { useOrgType } from "@/hooks/use-org-type";
 import { termService } from "@/services/term.service";
 import { referenceValueService } from "@/services/reference-value.service";
 import { schoolCalendarService } from "@/services/school-calendar.service";
@@ -37,6 +38,7 @@ import { formatDisplayDate, isDateInRange, localDateYmd } from "@/utils/date";
 
 const AdminSchoolCalendar = () => {
   const { toast } = useToast();
+  const { isCollege } = useOrgType();
   const [terms, setTerms] = useState<Term[]>([]);
   const [yearNames, setYearNames] = useState<Record<string, string>>({});
   const [termId, setTermId] = useState("");
@@ -466,7 +468,7 @@ const AdminSchoolCalendar = () => {
                   <p>
                     Status:{" "}
                     <span className="font-medium">
-                      {schoolCalendarDayTypeLabel(selectedResolved.type)}
+                      {schoolCalendarDayTypeLabel(selectedResolved.type, isCollege)}
                     </span>
                   </p>
                   {selectedResolved.reason ? (
@@ -495,7 +497,7 @@ const AdminSchoolCalendar = () => {
                   <SelectContent>
                     <SelectItem value="closed">Leave / closed</SelectItem>
                     <SelectItem value="half_day">Half day</SelectItem>
-                    <SelectItem value="open">School open</SelectItem>
+                    <SelectItem value="open">{isCollege ? "College open" : "School open"}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

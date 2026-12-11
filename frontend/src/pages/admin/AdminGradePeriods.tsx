@@ -89,7 +89,7 @@ const AdminGradePeriods = () => {
   const [periods, setPeriods] = useState<GradePeriod[]>([]);
   const [allPeriods, setAllPeriods] = useState<GradePeriod[]>([]);
   const [loading, setLoading] = useState(false);
-  const { isCollege } = useOrgType();
+  const { isCollege, terms: orgWords } = useOrgType();
   const [loadError, setLoadError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -829,9 +829,9 @@ const AdminGradePeriods = () => {
     <DashboardLayout role="admin" userName="Admin User">
       <div className="space-y-6">
         <div>
-          <h1 className="text-3xl font-display font-bold text-foreground">Period times</h1>
+          <h1 className="text-3xl font-display font-bold text-foreground">{orgWords.periodTimes}</h1>
           <p className="text-muted-foreground mt-1">
-            Set when each period starts and ends. Do this before you build the class timetable. Pick the year, the term, then the grade.
+            Set when each period starts and ends. Do this before you build the {orgWords.classSingularLower} timetable. Pick the year, the term, then the {orgWords.grade.toLowerCase()}.
           </p>
         </div>
 
@@ -869,10 +869,10 @@ const AdminGradePeriods = () => {
                 </Select>
               </div>
               <div className="space-y-2 min-w-[220px]">
-                <Label>Grade</Label>
+                <Label>{orgWords.grade}</Label>
                 <Select value={selectedGradeId} onValueChange={setSelectedGradeId}>
                   <SelectTrigger>
-                    <SelectValue placeholder="Select grade" />
+                    <SelectValue placeholder={"Select " + orgWords.grade.toLowerCase()} />
                   </SelectTrigger>
                   <SelectContent>
                     {grades.map((g) => (

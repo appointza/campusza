@@ -35,6 +35,7 @@ import {
 import { Link } from "react-router-dom";
 import { schoolNoticeService } from "@/services/school-notice.service";
 import { schoolCalendarDayTypeLabel } from "@/models/school-calendar.model";
+import { useOrgType } from "@/hooks/use-org-type";
 import { resolveSchoolCalendarDay } from "@/utils/school-calendar-resolve";
 import { formatDisplayDate, localDateYmd, shiftYmd } from "@/utils/date";
 import { formatDateIndian } from "@/utils/format-date-india";
@@ -73,6 +74,7 @@ export function SchoolNotificationsView({
   pageTitle = "Notifications",
 }: SchoolNotificationsViewProps) {
   const { toast } = useToast();
+  const { isCollege, terms: orgWords } = useOrgType();
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState<SchoolNotificationsPage>(emptyPage);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -137,11 +139,11 @@ export function SchoolNotificationsView({
         ymd,
         type: resolved.type,
         reason: resolved.reason,
-        label: schoolCalendarDayTypeLabel(resolved.type),
+        label: schoolCalendarDayTypeLabel(resolved.type, isCollege),
       });
     }
     return rows;
-  }, [todayYmd, page]);
+  }, [todayYmd, page, isCollege]);
 
   const resetForm = () => {
     setEditingId("");
@@ -315,7 +317,7 @@ export function SchoolNotificationsView({
                     {pageTitle}
                   </h1>
                   <p className="mt-1 text-sm text-muted-foreground max-w-md">
-                    School calendar updates and messages from your administration
+                    {orgWords.calendarLabel} updates and messages from your administration
                     {page.term?.name ? (
                       <>
                         {" "}
@@ -383,12 +385,12 @@ export function SchoolNotificationsView({
                     </div>
                     <div className="flex flex-1 flex-wrap items-center gap-3 px-5 py-4">
                       <span className={statusBadgeClass(todayStatus.type)}>
-                        {schoolCalendarDayTypeLabel(todayStatus.type)}
+                        {schoolCalendarDayTypeLabel(todayStatus.type, isCollege)}
                       </span>
                       {todayStatus.reason ? (
                         <p className="text-sm text-muted-foreground">{todayStatus.reason}</p>
                       ) : (
-                        <p className="text-sm text-muted-foreground">Regular school day</p>
+                        <p className="text-sm text-muted-foreground">{orgWords.regularDay}</p>
                       )}
                     </div>
                   </div>
@@ -401,12 +403,12 @@ export function SchoolNotificationsView({
                     <CalendarDays className="h-5 w-5 text-primary" />
                     Today — {formatDisplayDate(todayYmd)}
                   </CardTitle>
-                  <CardDescription>From the school calendar for the active term</CardDescription>
+                  <CardDescription>From the {orgWords.calendarLabel.toLowerCase()} for the active term</CardDescription>
                 </CardHeader>
                 <CardContent>
                   <div className="flex flex-wrap items-center gap-3">
                     <Badge className={dayTypeBadgeClass[todayStatus.type] ?? ""}>
-                      {schoolCalendarDayTypeLabel(todayStatus.type)}
+                      {schoolCalendarDayTypeLabel(todayStatus.type, isCollege)}
                     </Badge>
                     {todayStatus.reason ? (
                       <span className="text-sm text-muted-foreground">{todayStatus.reason}</span>
@@ -421,7 +423,7 @@ export function SchoolNotificationsView({
                 <Card className="border-border/60 shadow-sm">
                   <CardHeader className="pb-3">
                     <CardTitle className="font-display text-lg">Upcoming holidays & half days</CardTitle>
-                    <CardDescription>Next few weeks on the school calendar</CardDescription>
+                    <CardDescription>Next few weeks on the {orgWords.calendarLabel.toLowerCase()}</CardDescription>
                   </CardHeader>
                   <CardContent>
                     <ul className="relative space-y-0 pl-1">
@@ -487,12 +489,12 @@ export function SchoolNotificationsView({
                   )}
                 >
                   <Bell className="h-5 w-5 text-primary" />
-                  School notices
+                  {orgWords.notices}
                 </CardTitle>
                 <CardDescription>
                   {isStudentPortal
                     ? "Important updates shared with students"
-                    : "Messages from school administration"}
+                    : orgWords.fromAdministration}
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -504,7 +506,7 @@ export function SchoolNotificationsView({
                       </div>
                       <p className="font-display font-medium text-foreground">You&apos;re all caught up</p>
                       <p className="mt-1 max-w-xs text-sm text-muted-foreground">
-                        New notices from school will show up here.
+                        New notices from your {orgWords.institutionLower} will show up here.
                       </p>
                     </div>
                   ) : (

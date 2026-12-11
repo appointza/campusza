@@ -1,3 +1,5 @@
+import { orgTerms, readStoredInstitutionType } from "@/utils/org-terminology";
+import { isCollegeInstitution } from "@/services/college.service";
 import {
   Dialog,
   DialogContent,
@@ -70,7 +72,7 @@ export function AddEditScheduleDialog({
       <DialogContent className="bg-card max-w-md">
         <DialogHeader>
           <DialogTitle>{mode === "add" ? "Add Schedule" : "Edit Schedule"}</DialogTitle>
-          <DialogDescription>Period times come from the grade bell schedule.</DialogDescription>
+          <DialogDescription>{orgTerms(isCollegeInstitution(readStoredInstitutionType())).periodTimesHint}</DialogDescription>
         </DialogHeader>
         <div className="grid gap-3 py-2">
           <div className="space-y-2">

@@ -74,7 +74,7 @@ export default function AdminApprovals() {
           <div>
             <h1 className="text-2xl font-display font-bold">Approvals</h1>
             <p className="text-sm text-muted-foreground">
-              Class mark registers waiting for your approval before results can be published.
+              {terms.markRegisters} waiting for your approval before results can be published.
             </p>
           </div>
           <Button type="button" variant="outline" size="sm" onClick={() => void load()} disabled={loading}>
