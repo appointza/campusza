@@ -2,6 +2,7 @@ using Campusza.Middlewares;
 using Campusza.Utils;
 using System.IO.Compression;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.HttpOverrides;
 
 namespace Campusza
 {
@@ -57,7 +58,9 @@ namespace Campusza
             var appSettings = builder.Configuration.GetSection("ApplicationSettings").Get<ApplicationEnvironment>();
             builder.Logging.ClearProviders();
             builder.Logging.AddConsole();
-            builder.Logging.AddLog4Net("log4net.config");
+            // Resolve log4net.config next to the app so it works whatever the working directory is (systemd, IIS, dev).
+            var log4netConfig = Path.Combine(AppContext.BaseDirectory, "log4net.config");
+            builder.Logging.AddLog4Net(File.Exists(log4netConfig) ? log4netConfig : "log4net.config");
 
             builder.Services.AddScoped<Campusza.Filters.BaseUrlViewDataFilter>();
             builder.Services.AddControllersWithViews(options =>
@@ -126,6 +129,19 @@ namespace Campusza
                 builder.Services.AddDistributedMemoryCache();
             }
 
+            // Behind nginx: trust X-Forwarded-For / X-Forwarded-Proto from the local proxy only (loopback by default).
+            // Extra proxy IPs can be added with ApplicationSettings__knownProxies (comma separated).
+            builder.Services.Configure<ForwardedHeadersOptions>(options =>
+            {
+                options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+                var extraProxies = builder.Configuration["ApplicationSettings:knownProxies"] ?? "";
+                foreach (var raw in extraProxies.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                {
+                    if (System.Net.IPAddress.TryParse(raw, out var ip))
+                        options.KnownProxies.Add(ip);
+                }
+            });
+
             // Add response compression
             builder.Services.AddResponseCompression();
             builder.Services.AddSwaggerGen(options =>
@@ -154,6 +170,9 @@ namespace Campusza
             });
             var app = builder.Build();
 
+            // Must run first so scheme, client IP and HSTS/redirect decisions use the original request.
+            app.UseForwardedHeaders();
+
             var listenPort = CampuszaUrls.PortFromListenUrl(
                 Environment.GetEnvironmentVariable("ASPNETCORE_URLS") ?? campuszaUrls.backendListen);
             Console.WriteLine();
@@ -179,7 +198,9 @@ namespace Campusza
             
             app.Use((context, next) =>
             {
-                context.Response.Headers["X-Frame-Options"] = "ALLOWALL";
+                // Nothing in Campusza is embedded by other sites; only allow same-origin framing.
+                context.Response.Headers["X-Frame-Options"] = "SAMEORIGIN";
+                context.Response.Headers["X-Content-Type-Options"] = "nosniff";
                 return next.Invoke();
             });
             
@@ -188,10 +209,12 @@ namespace Campusza
                 .AllowAnyOrigin()
                 .AllowAnyMethod()
                 .AllowAnyHeader());
-            //if (app.Environment.IsDevelopment())
-            //{
-            app.UseSwagger();
-            app.UseSwaggerUI();
+            // Swagger (API explorer) only in Development; production does not expose it.
+            if (app.Environment.IsDevelopment())
+            {
+                app.UseSwagger();
+                app.UseSwaggerUI();
+            }
 
             app.UseExceptionHandler("/Home/Error");
             app.UseHsts();
