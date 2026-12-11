@@ -2,7 +2,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { feeBillingService } from "@/services/fee-billing.service";
-import { formatShortDate } from "@/utils/date";
+import { formatShortDate, localDateYmd } from "@/utils/date";
 import { Download, Printer } from "lucide-react";
 
 export type FamilyFeeLine = {
@@ -85,6 +85,32 @@ export function mapFamilyFeeSummary(raw: Record<string, unknown>): FamilyFeeSumm
   };
 }
 
+function pendingOf(line: FamilyFeeLine): number {
+  const n = Number(line.pendingamount);
+  return Number.isFinite(n) ? n : 0;
+}
+
+/** Outstanding fees first (earliest due date first, including fees not due yet), then settled ones. */
+function sortFeeLines(lines: FamilyFeeLine[]): FamilyFeeLine[] {
+  return [...lines].sort((a, b) => {
+    const pa = pendingOf(a) > 0 ? 0 : 1;
+    const pb = pendingOf(b) > 0 ? 0 : 1;
+    if (pa !== pb) return pa - pb;
+    const da = a.duedate || "9999-12-31";
+    const db = b.duedate || "9999-12-31";
+    return pa === 0 ? da.localeCompare(db) : db.localeCompare(da);
+  });
+}
+
+function dueLabel(line: FamilyFeeLine): string {
+  if (pendingOf(line) <= 0) return "was due";
+  const due = line.duedate.slice(0, 10);
+  const today = localDateYmd();
+  if (due < today) return "overdue since";
+  if (due === today) return "due today,";
+  return "due on";
+}
+
 export function FamilyFeeSummaryView({
   summary,
   loading,
@@ -132,7 +158,7 @@ export function FamilyFeeSummaryView({
 
       {summary.lines.length > 0 ? (
         <ul className="space-y-2 border rounded-lg p-3 bg-card">
-          {summary.lines.map((line) => (
+          {sortFeeLines(summary.lines).map((line) => (
             <li key={line.id} className="text-sm flex flex-col gap-1 border-b last:border-0 pb-2 last:pb-0">
               <span className="font-medium flex justify-between gap-2">
                 <span>{line.title}</span>
@@ -142,7 +168,7 @@ export function FamilyFeeSummaryView({
               </span>
               <span className="text-muted-foreground text-xs">
                 Due {line.pendingamount} {line.currency} of {line.totalamount} · paid {line.paidamount}
-                {line.duedate ? ` · due ${formatShortDate(line.duedate)}` : ""}
+                {line.duedate ? " · " + dueLabel(line) + " " + formatShortDate(line.duedate) : ""}
               </span>
             </li>
           ))}

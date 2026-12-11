@@ -26,6 +26,7 @@ export type FeeDue = {
   duedate: string;
   overduedays: number;
   balance: number;
+  duestatus?: string;
 };
 
 export type FeeReceiptRow = {

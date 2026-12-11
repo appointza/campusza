@@ -117,6 +117,8 @@ namespace Campusza.Services.Campusza
         public string duedate { get; set; } = "";
         public int overduedays { get; set; }
         public decimal balance { get; set; }
+        /// <summary>overdue | due-today | upcoming | no-due-date</summary>
+        public string duestatus { get; set; } = "";
     }
 
     public class FeeDayReport
@@ -752,7 +754,9 @@ namespace Campusza.Services.Campusza
             var org = await organizationIdResolver.RequireTrustedAsync(req.organizationid, req.email);
             using IDb db = await dbprovider.GetDb();
             await db.Connect();
-            return await ReadDues(db, org, req);
+            // Days late = 0 lists every outstanding fee (including ones not due yet) with its due date;
+            // a positive value narrows the list to fees at least that many days late.
+            return await ReadDues(db, org, req, onlyDue: req.overduedays > 0);
         }
 
         public async Task<(byte[] Bytes, string FileName)> DuesExcel(FeeDuesReq req)
@@ -768,7 +772,7 @@ namespace Campusza.Services.Campusza
                 sheet.Cell(line, 1).Value = row.studentname;
                 sheet.Cell(line, 2).Value = row.classname;
                 sheet.Cell(line, 3).Value = row.title;
-                sheet.Cell(line, 4).Value = row.duedate;
+                sheet.Cell(line, 4).Value = string.IsNullOrWhiteSpace(row.duedate) ? "" : DateTime.ParseExact(row.duedate, "yyyy-MM-dd", CultureInfo.InvariantCulture).ToString("dd-MM-yyyy", CultureInfo.InvariantCulture);
                 sheet.Cell(line, 5).Value = row.overduedays;
                 sheet.Cell(line, 6).Value = row.balance;
                 line++;
@@ -787,7 +791,8 @@ namespace Campusza.Services.Campusza
             // Check if the new columns exist (backward compatibility)
             var hasNewColumns = await CheckSchoolNoticesColumnsExist(db);
             
-            var rows = await ReadDues(db, org, req);
+            // Reminders only go out for fees that are actually due (today or earlier).
+            var rows = await ReadDues(db, org, req, onlyDue: true);
             var school = await SchoolName(db, org);
             var academicYear = string.IsNullOrWhiteSpace(req.academicyear) ? "" : req.academicyear.Trim();
             var actor = string.IsNullOrWhiteSpace(req.email) ? "system" : req.email.Trim();
@@ -912,7 +917,7 @@ namespace Campusza.Services.Campusza
             return report;
         }
 
-        private async Task<List<FeeDueRow>> ReadDues(IDb db, string org, FeeDuesReq req)
+        private async Task<List<FeeDueRow>> ReadDues(IDb db, string org, FeeDuesReq req, bool onlyDue)
         {
             var sql = @"
                 SELECT f.id, f.student_id, f.student_name, f.class_name, f.fee_type, f.title, f.due_date,
@@ -920,19 +925,20 @@ namespace Campusza.Services.Campusza
                 FROM student_fees f
                 LEFT JOIN students s ON s.id = f.student_id
                 WHERE f.organization_id = @organization_id AND f.is_active = true
-                  AND f.status NOT IN ('paid', 'waived')
-                  AND f.due_date IS NOT NULL
-                  AND f.due_date <= CURRENT_DATE - @overdue";
+                  AND f.status NOT IN ('paid', 'waived')";
+            if (onlyDue)
+                sql += " AND f.due_date IS NOT NULL AND f.due_date <= CURRENT_DATE - @overdue";
             if (!string.IsNullOrWhiteSpace(req.classid))
                 sql += " AND f.class_id = @class_id";
             if (!string.IsNullOrWhiteSpace(req.feehead))
                 sql += " AND f.fee_type = @fee_head";
             if (!string.IsNullOrWhiteSpace(req.academicyear))
                 sql += " AND " + AcademicYearScope.MatchSql("f.academic_year");
-            sql += " ORDER BY f.due_date, f.student_name";
+            sql += " ORDER BY f.due_date NULLS LAST, f.student_name";
             var cmd = db.GetCommand(sql);
             db.AddParameter(cmd, "organization_id", DbTypes.Types.String).Value = org;
-            db.AddParameter(cmd, "overdue", DbTypes.Types.Integer).Value = req.overduedays < 0 ? 0 : req.overduedays;
+            if (onlyDue)
+                db.AddParameter(cmd, "overdue", DbTypes.Types.Integer).Value = req.overduedays < 0 ? 0 : req.overduedays;
             if (!string.IsNullOrWhiteSpace(req.classid))
                 db.AddParameter(cmd, "class_id", DbTypes.Types.String).Value = req.classid;
             if (!string.IsNullOrWhiteSpace(req.feehead))
@@ -943,7 +949,8 @@ namespace Campusza.Services.Campusza
             using var reader = await db.Execute(cmd);
             while (await reader.ReadAsync())
             {
-                var due = Convert.ToDateTime(reader["due_date"]).Date;
+                DateTime? due = reader["due_date"] == DBNull.Value ? null : Convert.ToDateTime(reader["due_date"]).Date;
+                var today = DateTime.Today;
                 var balance = Convert.ToDecimal(reader["total_amount"]) + Convert.ToDecimal(reader["late_fee"]) - Convert.ToDecimal(reader["paid_amount"]);
                 if (balance <= 0) continue;
                 rows.Add(new FeeDueRow
@@ -955,8 +962,9 @@ namespace Campusza.Services.Campusza
                     parentphone = reader["parent_phone"]?.ToString() ?? "",
                     feehead = HeadLabel(reader["fee_type"]?.ToString() ?? ""),
                     title = reader["title"]?.ToString() ?? "",
-                    duedate = due.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture),
-                    overduedays = (DateTime.UtcNow.Date - due).Days,
+                    duedate = due?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "",
+                    overduedays = due.HasValue ? Math.Max(0, (today - due.Value).Days) : 0,
+                    duestatus = !due.HasValue ? "no-due-date" : due.Value < today ? "overdue" : due.Value == today ? "due-today" : "upcoming",
                     balance = balance,
                 });
             }
