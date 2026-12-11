@@ -99,7 +99,13 @@ const AdminExamSeriesDetail = () => {
     if (!seriesId) return;
     setLoading(true);
     try {
-      const page = await pageService.getAdminExamsPage();
+      // Load everything this page needs in parallel instead of one request after another.
+      const [page, grades, allSeries, sessionRows] = await Promise.all([
+        pageService.getAdminExamsPage(),
+        referenceValueService.getByCategory(ReferenceValueCategory.GRADE),
+        examService.selectSeries(),
+        examService.selectSessions(seriesId),
+      ]);
       setReferenceValues(
         mapReferenceValuesFromPage(Array.isArray(page.referencevalues) ? page.referencevalues : []) as ReferenceValue[]
       );
@@ -117,12 +123,10 @@ const AdminExamSeriesDetail = () => {
           };
         })
       );
-      const grades = await referenceValueService.getByCategory(ReferenceValueCategory.GRADE);
       setGradeRefs(grades.filter((g) => g.isActive !== false));
-      const allSeries = await examService.selectSeries();
       const current = allSeries.find((s) => s.id === seriesId) ?? null;
       setSeries(current);
-      setSessions(await examService.selectSessions(seriesId));
+      setSessions(sessionRows);
     } catch {
       toast({ title: "Failed to load exam series", variant: "destructive" });
     } finally {

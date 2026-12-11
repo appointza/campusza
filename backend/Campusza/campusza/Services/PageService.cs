@@ -511,19 +511,21 @@ namespace Campusza.Services.Campusza
                 .ToList();
 
             var substituteSchedulesById = new Dictionary<string, StaffSchedule>(StringComparer.OrdinalIgnoreCase);
-            foreach (var replacement in substituteReplacements)
+            // Look the substitute periods up in parallel (each lookup uses its own pooled connection).
+            var substituteIds = substituteReplacements
+                .Select(r => r.scheduleid ?? "")
+                .Where(id => !string.IsNullOrWhiteSpace(id))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            var substituteLookups = await BoundedParallel.MapAsync(substituteIds, async id =>
+                (await staffScheduleService.Select(new StaffScheduleSelectReq { id = id, organizationid = orgId })).FirstOrDefault());
+            foreach (var schedule in substituteLookups)
             {
-                var scheduleId = replacement.scheduleid ?? "";
-                if (string.IsNullOrWhiteSpace(scheduleId) ||
+                var scheduleId = schedule?.id ?? "";
+                if (schedule == null || string.IsNullOrWhiteSpace(scheduleId) ||
                     substituteSchedulesById.ContainsKey(scheduleId))
                     continue;
 
-                var substituteSchedules = await staffScheduleService.Select(new StaffScheduleSelectReq
-                {
-                    id = scheduleId,
-                    organizationid = orgId,
-                });
-                var schedule = substituteSchedules.FirstOrDefault();
                 if (schedule == null)
                     continue;
                 if (!string.Equals(NormalizeWeekday(schedule.day), viewDay, StringComparison.OrdinalIgnoreCase))
@@ -2037,13 +2039,13 @@ namespace Campusza.Services.Campusza
                 .ToList();
 
             var slotMinutes = new SortedDictionary<int, string>();
-            foreach (var gradeId in gradeIds)
+            var periodsByGrade = await BoundedParallel.MapAsync(gradeIds, gradeId => gradePeriodService.Select(new GradePeriodSelectReq
             {
-                var periods = await gradePeriodService.Select(new GradePeriodSelectReq
-                {
-                    organizationid = orgId,
-                    gradeid = gradeId,
-                });
+                organizationid = orgId,
+                gradeid = gradeId,
+            }));
+            foreach (var periods in periodsByGrade)
+            {
                 foreach (var period in periods.Where(p => p.isactive).OrderBy(p => p.displayorder).ThenBy(p => p.starttime))
                 {
                     var label = FormatClockTime(FormatTimeSpan(period.starttime));

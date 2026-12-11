@@ -579,16 +579,19 @@ namespace Campusza.Services.Campusza
 
             var progress = new AttendanceMarkedProgress { totalclasses = distinctClasses.Count };
 
-            foreach (var group in distinctClasses)
+            // One attendance lookup per class, run in parallel (each opens its own connection).
+            var studentsByClass = await BoundedParallel.MapAsync(distinctClasses, group => attendanceService.GetStudentsWithAttendance(new StudentsWithAttendanceReq
             {
+                organizationid = orgId,
+                classid = group.Key,
+                date = dateYmd,
+            }));
+            for (var gi = 0; gi < distinctClasses.Count; gi++)
+            {
+                var group = distinctClasses[gi];
                 var classId = group.Key;
                 classById.TryGetValue(classId, out var cls);
-                var students = await attendanceService.GetStudentsWithAttendance(new StudentsWithAttendanceReq
-                {
-                    organizationid = orgId,
-                    classid = classId,
-                    date = dateYmd,
-                });
+                var students = studentsByClass[gi];
 
                 var summary = AttendanceCompletionRules.Summarize(students);
                 if (summary.iscomplete)
