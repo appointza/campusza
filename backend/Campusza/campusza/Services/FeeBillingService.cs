@@ -560,7 +560,7 @@ namespace Campusza.Services.Campusza
                 "</title><style>@page{size:" + size + ";margin:16mm}body{font-family:Georgia,serif;color:#111}h1{font-size:22px;margin:0}p{margin:4px 0}.cancel{color:#9b1c1c;font-weight:bold}table{width:100%;border-collapse:collapse;margin-top:12px}td{padding:6px 0;border-bottom:1px solid #ddd}</style></head><body>" +
                 logoHtml + "<h1>" + WebUtility.HtmlEncode(receiptSchoolName) + "</h1><p>Fee receipt " + WebUtility.HtmlEncode(receiptNumber) + "</p>" + stamp +
                 "<p>" + WebUtility.HtmlEncode(receiptStudentName) + " · " + WebUtility.HtmlEncode(receiptClassName) +
-                rollLabel + "</p><p>Parent: " + WebUtility.HtmlEncode(receiptParentName) + "</p>" +
+                rollLabel + "</p>" + (string.IsNullOrWhiteSpace(receiptParentName) ? "" : "<p>Parent: " + WebUtility.HtmlEncode(receiptParentName.Trim()) + "</p>") +
                 "<table><tr><td>" + WebUtility.HtmlEncode(receiptFeeHeads) + "</td><td>INR " + receiptAmount.ToString("0.00", CultureInfo.InvariantCulture) + "</td></tr></table>" +
                 "<p>Amount in words: " + WebUtility.HtmlEncode(receiptAmountWords) + "</p>" +
                 "<p>Paid by " + WebUtility.HtmlEncode(ModeLabel(receiptMode)) +
@@ -624,7 +624,8 @@ namespace Campusza.Services.Campusza
                 Line($"Cancelled. {receiptCancelReason}");
             y += 6;
             Line($"{receiptStudentName} · {receiptClassName}" + (string.IsNullOrWhiteSpace(receiptRoll) ? "" : $" · Roll {receiptRoll}"));
-            Line($"Parent: {receiptParentName}");
+            if (!string.IsNullOrWhiteSpace(receiptParentName))
+                Line($"Parent: {receiptParentName.Trim()}");
             Line($"{receiptFeeHeads}: INR {receiptAmount.ToString("0.00", CultureInfo.InvariantCulture)}");
             Line($"Amount in words: {receiptAmountWords}");
             Line($"Paid by {ModeLabel(receiptMode)}" + (string.IsNullOrWhiteSpace(receiptRef) ? "" : $" · {receiptRef}") +
