@@ -59,6 +59,18 @@ namespace Campusza.Models.Campusza
         public string password { get; set; } = "";
     }
 
+    /// <summary>
+    /// Student "Change PIN". Identity comes from the student's sign-in mobile and is proven by the
+    /// current PIN (re-authentication); no userId or email is accepted from the client.
+    /// </summary>
+    public class ChangePinReq
+    {
+        public string mobile { get; set; } = "";
+        public string organizationid { get; set; } = "";
+        public string currentPin { get; set; } = "";
+        public string newPin { get; set; } = "";
+    }
+
     public class UserSuperAdminFlagReq
     {
         public string email { get; set; } = "";

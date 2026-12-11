@@ -173,6 +173,58 @@ namespace Campusza.Services.Campusza
                 throw new AppException(AppException.ErrorCodes.BadRequest, "That login was not found.");
         }
 
+        private static readonly HashSet<string> TrivialPins = new()
+        {
+            "0000", "1111", "1234", "2222", "3333", "4444", "5555", "6666", "7777", "8888", "9999", "1212"
+        };
+
+        /// <summary>
+        /// Student changes their own PIN. The account is found from the sign-in mobile (the same
+        /// identity used to sign in) and the current PIN must match, so nobody can change another
+        /// student's PIN by sending an id.
+        /// </summary>
+        public async Task ChangePin(ChangePinReq? req)
+        {
+            if (req == null)
+                throw new AppException(AppException.ErrorCodes.BadRequest, "Enter your current PIN and a new PIN.");
+            var mobile = StudentUserService.NormalizeMobile(req.mobile ?? "");
+            var currentPin = (req.currentPin ?? "").Trim();
+            var newPin = (req.newPin ?? "").Trim();
+            if (string.IsNullOrWhiteSpace(mobile))
+                throw new AppException(AppException.ErrorCodes.BadRequest, "Sign in again, then change your PIN.");
+            if (string.IsNullOrWhiteSpace(currentPin))
+                throw new AppException(AppException.ErrorCodes.BadRequest, "Enter your current PIN.");
+            if (newPin.Length < 4 || newPin.Length > 6 || !newPin.All(char.IsDigit))
+                throw new AppException(AppException.ErrorCodes.BadRequest, "Your new PIN must be 4 to 6 digits.");
+            if (TrivialPins.Contains(newPin) || newPin.Distinct().Count() == 1)
+                throw new AppException(AppException.ErrorCodes.BadRequest, "That PIN is too easy. Avoid codes like 1234, 0000 or 1111.");
+            if (newPin == currentPin)
+                throw new AppException(AppException.ErrorCodes.BadRequest, "Choose a PIN that is different from your current one.");
+
+            using IDb db = await dbprovider.GetDb();
+            await db.Connect();
+            var user = await GetStudentUserByMobile(db, mobile, req.organizationid?.Trim() ?? "");
+            if (user == null || !string.Equals(user.status, "active", StringComparison.OrdinalIgnoreCase))
+                throw new AppException(AppException.ErrorCodes.BadRequest, "Sign in again, then change your PIN.");
+
+            var currentHash = cryptography.CalculateSHA256Hash(currentPin);
+            bool matches = string.Equals(user.passwordHash, currentHash, StringComparison.OrdinalIgnoreCase);
+            if (!matches && StudentUserService.TryNormalizeDobPassword(currentPin, out var dobPassword))
+                matches = string.Equals(user.passwordHash, cryptography.CalculateSHA256Hash(dobPassword), StringComparison.OrdinalIgnoreCase);
+            if (!matches)
+                throw new AppException(AppException.ErrorCodes.InvalidCredential, "Your current PIN is not right.");
+
+            var cmd = db.GetCommand(@"
+                UPDATE users
+                SET password_hash = @password_hash, password_setup_required = false, updated_at = @updated_at
+                WHERE id = @id AND is_active = true");
+            db.AddParameter(cmd, "password_hash", DbTypes.Types.String).Value = cryptography.CalculateSHA256Hash(newPin);
+            db.AddParameter(cmd, "updated_at", DbTypes.Types.DateTime).Value = DateTime.UtcNow;
+            db.AddParameter(cmd, "id", DbTypes.Types.String).Value = user.id;
+            if (await db.ExecuteNonQuery(cmd) == 0)
+                throw new AppException(AppException.ErrorCodes.BadRequest, "Could not save your new PIN. Try again.");
+        }
+
         public async Task SendFamilyCode(FamilySecretReq req)
         {
             if (!messages.DeliversMessages)
