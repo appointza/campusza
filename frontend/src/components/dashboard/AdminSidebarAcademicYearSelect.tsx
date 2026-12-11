@@ -1,3 +1,4 @@
+import { formatAcademicYear } from "@/utils/academic-year-format";
 import { useEffect, useState } from "react";
 import { Label } from "@/components/ui/label";
 import {
@@ -70,7 +71,7 @@ export function AdminSidebarAcademicYearSelect() {
         <SelectContent>
           {academicYears.map((y) => (
             <SelectItem key={y.id} value={y.id}>
-              {y.name}
+              {formatAcademicYear(y.name)}
             </SelectItem>
           ))}
         </SelectContent>

@@ -25,8 +25,9 @@ function currentAcademicYearSuggestion(): OnboardingSuggestedValue[] {
   const start = now.getMonth() >= 5 ? now.getFullYear() : now.getFullYear() - 1;
   const next = start + 1;
   return [
-    { code: `${start}_${next}`, name: `${start}-${next}` },
-    { code: `${next}_${next + 1}`, name: `${next}-${next + 1}` },
+    // Display format used everywhere: "2026-27" (codes keep the long form).
+    { code: start + "_" + next, name: start + "-" + String(next).slice(-2) },
+    { code: next + "_" + (next + 1), name: next + "-" + String(next + 1).slice(-2) },
   ];
 }
 

@@ -1,3 +1,4 @@
+import { formatAcademicYear } from "@/utils/academic-year-format";
 export function promotionPlacementLabel(grade?: string, className?: string, isCollege = false): string {
   const gradeText = (grade || "").trim();
   const classText = (className || "").trim();
@@ -15,7 +16,7 @@ export function promotionPlacementLabel(grade?: string, className?: string, isCo
 export function academicYearLabel(value: string | undefined, names: Record<string, string>): string {
   const raw = (value || "").trim();
   if (!raw) return "—";
-  return names[raw] || raw;
+  return formatAcademicYear(names[raw] || raw);
 }
 
 export function yearNameMap(years: { id: string; code?: string; name?: string }[]): Record<string, string> {
