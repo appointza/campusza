@@ -790,6 +790,9 @@ namespace Campusza.Services.Campusza
             
             // Check if the new columns exist (backward compatibility)
             var hasNewColumns = await CheckSchoolNoticesColumnsExist(db);
+            // Before the audience migration runs, 'parent' is rejected by the CHECK constraint; fall back to a
+            // student-targeted notice (guardians of that student still see it).
+            var reminderAudience = await SchoolNoticeSchema.ParentAudienceAllowedAsync(db) ? "parent" : "student";
             
             // Reminders only go out for fees that are actually due (today or earlier).
             var rows = await ReadDues(db, org, req, onlyDue: true);
@@ -814,7 +817,7 @@ namespace Campusza.Services.Campusza
                             student_id, class_id, class_name, publish_from, publish_to, is_active,
                             created_at, updated_at, created_by, updated_by
                         ) VALUES (
-                            @id, @organization_id, @academic_year, @title, @body, 'parent',
+                            @id, @organization_id, @academic_year, @title, @body, @audience,
                             @student_id, @class_id, @class_name, @publish_from, NULL, true,
                             @created_at, @updated_at, @actor, @actor
                         )
@@ -824,6 +827,7 @@ namespace Campusza.Services.Campusza
                     db.AddParameter(notice, "academic_year", DbTypes.Types.String).Value = academicYear;
                     db.AddParameter(notice, "title", DbTypes.Types.String).Value = title;
                     db.AddParameter(notice, "body", DbTypes.Types.String).Value = body;
+                    db.AddParameter(notice, "audience", DbTypes.Types.String).Value = reminderAudience;
                     db.AddParameter(notice, "student_id", DbTypes.Types.String).Value = row.studentid ?? "";
                     db.AddParameter(notice, "class_id", DbTypes.Types.String).Value = req.classid ?? "";
                     db.AddParameter(notice, "class_name", DbTypes.Types.String).Value = row.classname ?? "";
@@ -841,7 +845,7 @@ namespace Campusza.Services.Campusza
                             publish_from, publish_to, is_active,
                             created_at, updated_at, created_by, updated_by
                         ) VALUES (
-                            @id, @organization_id, @academic_year, @title, @body, 'parent',
+                            @id, @organization_id, @academic_year, @title, @body, @audience,
                             @publish_from, NULL, true,
                             @created_at, @updated_at, @actor, @actor
                         )
@@ -851,6 +855,7 @@ namespace Campusza.Services.Campusza
                     db.AddParameter(notice, "academic_year", DbTypes.Types.String).Value = academicYear;
                     db.AddParameter(notice, "title", DbTypes.Types.String).Value = title;
                     db.AddParameter(notice, "body", DbTypes.Types.String).Value = body;
+                    db.AddParameter(notice, "audience", DbTypes.Types.String).Value = reminderAudience;
                     db.AddParameter(notice, "publish_from", DbTypes.Types.Date).Value = DateTime.UtcNow.Date;
                     db.AddParameter(notice, "created_at", DbTypes.Types.DateTime).Value = DateTime.UtcNow;
                     db.AddParameter(notice, "updated_at", DbTypes.Types.DateTime).Value = DateTime.UtcNow;
