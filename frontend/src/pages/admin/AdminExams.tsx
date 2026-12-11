@@ -138,7 +138,7 @@ function seriesLifecycleFlags(row: SeriesRow) {
   const canSchedule = st === "draft" && row.sessionCount > 0;
   const canPublish = st === "scheduled";
   // Hide "Publish exam dates" once published OR completed OR results published
-  const canPublishDates = (canSchedule || canPublish) && !isPublished && !isCompleted && st !== "results published" && st !== "resultspublished";
+  const canPublishDates = (canSchedule || canPublish) && !isPublished && !isCompleted && !["results published", "resultspublished"].includes(st as string);
   return {
     st,
     canSchedule,

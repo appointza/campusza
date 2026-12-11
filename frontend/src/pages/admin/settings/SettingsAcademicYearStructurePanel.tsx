@@ -129,7 +129,7 @@ export function SettingsAcademicYearStructurePanel({
       const rows = Array.isArray(classesPage.classes) ? classesPage.classes : [];
       setClasses(
         rows
-          .map((row) => {
+          .map((row): StructureClassRow | null => {
             const item = row as Record<string, unknown>;
             const id = String(item.id ?? "");
             if (!id) return null;

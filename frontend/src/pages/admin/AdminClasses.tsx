@@ -374,6 +374,11 @@ const AdminClasses = () => {
               status: "active" as Term["status"],
               academicYear: String(item.academicyearname ?? item.academicyear ?? ""),
               description: "",
+              organizationId: "",
+              isActive: true,
+              createdAt: "",
+              updatedAt: "",
+              createdBy: "",
             };
           })
         );

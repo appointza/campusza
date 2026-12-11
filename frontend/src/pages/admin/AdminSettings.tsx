@@ -867,7 +867,7 @@ const AdminSettings = () => {
             </Card>
           </TabsContent>
 
-          <TabsContent value="academic-structure" className="min-h-0 flex-1 overflow-y-auto overscroll-contain space-y-6 data-[state=inactive]:hidden" forceMount={false}>
+          <TabsContent value="academic-structure" className="min-h-0 flex-1 overflow-y-auto overscroll-contain space-y-6 data-[state=inactive]:hidden">
             {settingsTab === "academic-structure" ? (
               <SettingsAcademicYearStructurePanel
                 active

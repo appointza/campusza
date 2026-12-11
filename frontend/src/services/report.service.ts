@@ -1,5 +1,5 @@
 import apiClient, { ActionReq, ActionRes } from './api.service';
-import { ReportCard } from '@/models/report.model';
+import { ReportCard } from '@/models/grade.model';
 
 class ReportService {
     private static instance: ReportService;

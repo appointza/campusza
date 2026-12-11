@@ -1122,7 +1122,7 @@ const AdminClassConfig = () => {
                     const newType = value as DocumentType;
                     // Auto-set action based on document type
                     const autoAction: DocumentAction = newType === "marksheet" ? "issue" : 
-                      (newType === "transfer_certificate" || newType === "birth" ? "collect" : "issue");
+                      (newType === "transfer_certificate" || (newType as string) === "birth" ? "collect" : "issue");
                     setDocumentFormData({ 
                       ...documentFormData, 
                       documentType: newType,

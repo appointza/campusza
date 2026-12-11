@@ -81,7 +81,7 @@ export function useScheduleData(weekRange: WeekRange, overrideVersion = 0) {
               category: ReferenceValueCategory.ROOM_NUMBER,
               displayorder: 0,
               status: "active",
-            }) as ReferenceValue
+            }) as unknown as ReferenceValue
         );
 
       const subjectRefList = getReferenceValuesByCategory(subjectRefs, ReferenceValueCategory.SUBJECT);

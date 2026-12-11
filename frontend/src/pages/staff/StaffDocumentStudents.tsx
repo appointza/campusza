@@ -93,10 +93,7 @@ const StaffDocumentStudents = () => {
 
         // Load all documents assigned to this staff and find the one by ID
         const orgId = staffService.getOrganizationId();
-        const docs = await classConfigurationService.getDocumentRequirements({
-          organizationid: orgId,
-          assignedstaffid: staffId,
-        });
+        const docs = await classConfigurationService.getDocumentRequirements();
 
         const foundDoc = docs.find((d) => d.id === documentId);
         if (!foundDoc) {

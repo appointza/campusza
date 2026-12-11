@@ -71,7 +71,7 @@ export function ApplyTimetableDialog({
   );
 
   const proposedAssignments = useMemo(() => {
-    const list: Partial<ScheduleEntry>[] = [];
+    const list: (Partial<ScheduleEntry> & { day: string; time: string })[] = [];
     for (const targetClassId of draft.targetClassIds) {
       const targetName = classOptions.find((c) => c.id === targetClassId)?.name || "";
       for (const src of sourceEntries) {

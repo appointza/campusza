@@ -611,7 +611,10 @@ export function generateTimetable(input: AutoGenerateInput): AutoGenerateResult 
   }
 
   const reqs = buildRequirements(targetClasses, teachingSlots, staffMembers, settings);
-  capRequirementsToSlots(reqs, slotsByClass);
+  capRequirementsToSlots(
+    reqs,
+    new Map([...slotsByClass].map(([classId, slots]) => [classId, slots.length] as [string, number]))
+  );
   const generated: ScheduleEntry[] = [];
   const unresolved: UnresolvedConflict[] = [];
   const teacherLoad = new Map<string, number>();

@@ -210,7 +210,7 @@ const AdminExamSessionSeating = () => {
         preservemanual: true,
         allowcorrection: Boolean(correctionReason),
         reason: correctionReason,
-      })) as ExamGenerateSeatsResult;
+      })) as unknown as ExamGenerateSeatsResult;
       setGenStats(res);
       if (res.errors?.length) {
         toast({ title: "Seating issue", description: res.errors.join(" "), variant: "destructive" });

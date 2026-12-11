@@ -148,6 +148,7 @@ export interface StaffMember {
 
 // Schedule entry interface for UI display
 export interface ScheduleEntry {
+  regularScheduleId?: string;
   id: string;
   day: string;
   time: string;

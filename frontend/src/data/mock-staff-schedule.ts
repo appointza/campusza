@@ -88,21 +88,21 @@ export const staffLeaves: StaffLeave[] = [
 ];
 
 export const scheduleData: ScheduleEntry[] = [
-  { id: 1, day: "Monday", time: "8:00 AM", subject: "Mathematics", teacher: "Mr. Johnson", teacherId: "STF001", class: "Class 10A", room: "Room 101", color: "bg-primary/20 text-primary" },
-  { id: 2, day: "Monday", time: "9:00 AM", subject: "English", teacher: "Mrs. Smith", teacherId: "STF002", class: "Class 10A", room: "Room 102", color: "bg-secondary/20 text-secondary" },
-  { id: 3, day: "Monday", time: "10:00 AM", subject: "Physics", teacher: "Dr. Brown", teacherId: "STF003", class: "Class 10B", room: "Lab 1", color: "bg-accent/20 text-accent", replacementTeacher: "Ms. Davis", replacementTeacherId: "STF004", isReplacement: true },
-  { id: 4, day: "Tuesday", time: "8:00 AM", subject: "Chemistry", teacher: "Ms. Davis", teacherId: "STF004", class: "Class 10A", room: "Lab 2", color: "bg-cyan-500/20 text-cyan-700" },
-  { id: 5, day: "Tuesday", time: "11:00 AM", subject: "Biology", teacher: "Dr. Wilson", teacherId: "STF005", class: "Class 10B", room: "Lab 3", color: "bg-emerald-500/20 text-emerald-700" },
-  { id: 6, day: "Wednesday", time: "9:00 AM", subject: "History", teacher: "Mr. Anderson", teacherId: "STF006", class: "Class 10A", room: "Room 103", color: "bg-amber-500/20 text-amber-700" },
-  { id: 7, day: "Wednesday", time: "2:00 PM", subject: "Geography", teacher: "Mrs. Taylor", teacherId: "STF007", class: "Class 10B", room: "Room 104", color: "bg-indigo-500/20 text-indigo-700" },
-  { id: 8, day: "Thursday", time: "10:00 AM", subject: "Computer Science", teacher: "Mr. Lee", teacherId: "STF008", class: "Class 10A", room: "Computer Lab", color: "bg-pink-500/20 text-pink-700" },
-  { id: 9, day: "Friday", time: "8:00 AM", subject: "Physical Education", teacher: "Coach Miller", teacherId: "STF009", class: "Class 10A", room: "Gymnasium", color: "bg-rose-500/20 text-rose-700" },
-  { id: 10, day: "Friday", time: "1:00 PM", subject: "Art", teacher: "Ms. Garcia", teacherId: "STF010", class: "Class 10B", room: "Art Room", color: "bg-violet-500/20 text-violet-700" },
-  { id: 11, day: "Monday", time: "11:00 AM", subject: "Physics", teacher: "Dr. Brown", teacherId: "STF003", class: "Class 10A", room: "Lab 1", color: "bg-accent/20 text-accent", replacementTeacher: "Ms. Davis", replacementTeacherId: "STF004", isReplacement: true },
-  { id: 12, day: "Tuesday", time: "9:00 AM", subject: "Mathematics", teacher: "Mr. Johnson", teacherId: "STF001", class: "Class 10B", room: "Room 101", color: "bg-primary/20 text-primary" },
-  { id: 13, day: "Wednesday", time: "10:00 AM", subject: "English", teacher: "Mrs. Smith", teacherId: "STF002", class: "Class 10B", room: "Room 102", color: "bg-secondary/20 text-secondary" },
-  { id: 14, day: "Thursday", time: "8:00 AM", subject: "Biology", teacher: "Dr. Wilson", teacherId: "STF005", class: "Class 10A", room: "Lab 3", color: "bg-emerald-500/20 text-emerald-700" },
-  { id: 15, day: "Friday", time: "9:00 AM", subject: "Chemistry", teacher: "Ms. Davis", teacherId: "STF004", class: "Class 10A", room: "Lab 2", color: "bg-cyan-500/20 text-cyan-700" },
+  { id: "1", day: "Monday", time: "8:00 AM", subject: "Mathematics", teacher: "Mr. Johnson", teacherId: "STF001", class: "Class 10A", room: "Room 101", color: "bg-primary/20 text-primary" },
+  { id: "2", day: "Monday", time: "9:00 AM", subject: "English", teacher: "Mrs. Smith", teacherId: "STF002", class: "Class 10A", room: "Room 102", color: "bg-secondary/20 text-secondary" },
+  { id: "3", day: "Monday", time: "10:00 AM", subject: "Physics", teacher: "Dr. Brown", teacherId: "STF003", class: "Class 10B", room: "Lab 1", color: "bg-accent/20 text-accent", replacementTeacher: "Ms. Davis", replacementTeacherId: "STF004", isReplacement: true },
+  { id: "4", day: "Tuesday", time: "8:00 AM", subject: "Chemistry", teacher: "Ms. Davis", teacherId: "STF004", class: "Class 10A", room: "Lab 2", color: "bg-cyan-500/20 text-cyan-700" },
+  { id: "5", day: "Tuesday", time: "11:00 AM", subject: "Biology", teacher: "Dr. Wilson", teacherId: "STF005", class: "Class 10B", room: "Lab 3", color: "bg-emerald-500/20 text-emerald-700" },
+  { id: "6", day: "Wednesday", time: "9:00 AM", subject: "History", teacher: "Mr. Anderson", teacherId: "STF006", class: "Class 10A", room: "Room 103", color: "bg-amber-500/20 text-amber-700" },
+  { id: "7", day: "Wednesday", time: "2:00 PM", subject: "Geography", teacher: "Mrs. Taylor", teacherId: "STF007", class: "Class 10B", room: "Room 104", color: "bg-indigo-500/20 text-indigo-700" },
+  { id: "8", day: "Thursday", time: "10:00 AM", subject: "Computer Science", teacher: "Mr. Lee", teacherId: "STF008", class: "Class 10A", room: "Computer Lab", color: "bg-pink-500/20 text-pink-700" },
+  { id: "9", day: "Friday", time: "8:00 AM", subject: "Physical Education", teacher: "Coach Miller", teacherId: "STF009", class: "Class 10A", room: "Gymnasium", color: "bg-rose-500/20 text-rose-700" },
+  { id: "10", day: "Friday", time: "1:00 PM", subject: "Art", teacher: "Ms. Garcia", teacherId: "STF010", class: "Class 10B", room: "Art Room", color: "bg-violet-500/20 text-violet-700" },
+  { id: "11", day: "Monday", time: "11:00 AM", subject: "Physics", teacher: "Dr. Brown", teacherId: "STF003", class: "Class 10A", room: "Lab 1", color: "bg-accent/20 text-accent", replacementTeacher: "Ms. Davis", replacementTeacherId: "STF004", isReplacement: true },
+  { id: "12", day: "Tuesday", time: "9:00 AM", subject: "Mathematics", teacher: "Mr. Johnson", teacherId: "STF001", class: "Class 10B", room: "Room 101", color: "bg-primary/20 text-primary" },
+  { id: "13", day: "Wednesday", time: "10:00 AM", subject: "English", teacher: "Mrs. Smith", teacherId: "STF002", class: "Class 10B", room: "Room 102", color: "bg-secondary/20 text-secondary" },
+  { id: "14", day: "Thursday", time: "8:00 AM", subject: "Biology", teacher: "Dr. Wilson", teacherId: "STF005", class: "Class 10A", room: "Lab 3", color: "bg-emerald-500/20 text-emerald-700" },
+  { id: "15", day: "Friday", time: "9:00 AM", subject: "Chemistry", teacher: "Ms. Davis", teacherId: "STF004", class: "Class 10A", room: "Lab 2", color: "bg-cyan-500/20 text-cyan-700" },
 ];
 
 export const staffReplacements: StaffReplacement[] = [

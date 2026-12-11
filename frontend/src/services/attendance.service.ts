@@ -164,7 +164,7 @@ class AttendanceService {
                 listallyears: true,
             },
         });
-        return (response.data.item || []).map((row) => this.mapFromServer(row as Record<string, unknown>));
+        return (response.data.item || []).map((row) => this.mapFromServer(row as unknown as Record<string, unknown>));
     }
 
     public async getStaffAttendancePage(classId: string, date: string, staffId?: string): Promise<StaffAttendancePage> {
@@ -227,7 +227,7 @@ class AttendanceService {
                 academicyear: academicYearId || '',
             }
         });
-        return (response.data.item || []).map((row) => this.mapFromServer(row as Record<string, unknown>));
+        return (response.data.item || []).map((row) => this.mapFromServer(row as unknown as Record<string, unknown>));
     }
 
     public async getByTypeBetween(
@@ -246,7 +246,7 @@ class AttendanceService {
                 academicyear: academicYearId || "",
             },
         });
-        return (response.data.item || []).map((row) => this.mapFromServer(row as Record<string, unknown>));
+        return (response.data.item || []).map((row) => this.mapFromServer(row as unknown as Record<string, unknown>));
     }
 
     public async save(data: Partial<Attendance>): Promise<Attendance> {

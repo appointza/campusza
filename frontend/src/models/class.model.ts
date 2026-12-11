@@ -2,6 +2,9 @@
 export type ClassStatus = "active" | "inactive" | "archived";
 
 export interface Class {
+  courseSemesterId?: string;
+  semesterName?: string;
+  historicalStudents?: number;
   id: string;
   name: string; // e.g., "Grade 10-A"
   grade: string; // e.g., "Grade 10"
