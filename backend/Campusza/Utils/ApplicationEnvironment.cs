@@ -42,6 +42,10 @@ namespace Campusza.Utils
         public string phone_number_id { get; set; }
         public string api_version { get; set; }
         public string base_url { get; set; }
+        /// <summary>Optional POS/notification gateway (booking/status templates).</summary>
+        public string notify_base_url { get; set; }
+        public string notify_client_id { get; set; }
+        public string notify_auth_key { get; set; }
     }
 
     public class ApplicationEnvironmentRedisConfigData

@@ -4,6 +4,7 @@ using Campusza.Sms.Models;
 using Campusza.Utils;
 using System.Text;
 using System.Text.Json;
+using System.Collections.Concurrent;
 
 namespace Campusza.WhatsAppMsg.Services
 {
@@ -12,7 +13,19 @@ namespace Campusza.WhatsAppMsg.Services
         private readonly HttpClient _httpClient;
         private readonly ApplicationEnvironment _appSettings;
         private readonly ILogger<WhatsAppService> _logger;
-        private readonly Dictionary<string, OtpData> _otpStorage = new();
+        // Shared across requests: the service is registered per request (typed HttpClient),
+        // so OTPs must outlive a single instance or verify could never find them.
+        private static readonly ConcurrentDictionary<string, OtpData> _otpStorage = new();
+
+        /// <summary>True when the WhatsApp Cloud API settings (ApplicationSettings:whatsapp) are present.</summary>
+        public bool IsConfigured =>
+            !string.IsNullOrWhiteSpace(_appSettings?.whatsapp?.api_key)
+            && !string.IsNullOrWhiteSpace(_appSettings?.whatsapp?.phone_number_id)
+            && !string.IsNullOrWhiteSpace(_appSettings?.whatsapp?.base_url);
+
+        private bool IsNotifyConfigured =>
+            !string.IsNullOrWhiteSpace(_appSettings?.whatsapp?.notify_client_id)
+            && !string.IsNullOrWhiteSpace(_appSettings?.whatsapp?.notify_auth_key);
 
         public WhatsAppService(HttpClient httpClient, IOptions<ApplicationEnvironment> appSettings, ILogger<WhatsAppService> logger)
         {
@@ -23,6 +36,16 @@ namespace Campusza.WhatsAppMsg.Services
 
         public async Task<SendOtpResponse> SendOtpAsync(string phoneNumber, string? userName = null)
         {
+            if (!IsConfigured)
+            {
+                _logger.LogWarning("OTP requested but WhatsApp is not configured (ApplicationSettings:whatsapp).");
+                return new SendOtpResponse
+                {
+                    Success = false,
+                    Message = "OTP by WhatsApp is not available right now.",
+                    Error = "whatsapp_not_configured"
+                };
+            }
             try
             {
                 // Generate 6-digit OTP
@@ -125,7 +148,7 @@ namespace Campusza.WhatsAppMsg.Services
                 // Check if OTP has expired
                 if (DateTime.UtcNow > otpData.ExpiryTime)
                 {
-                    _otpStorage.Remove(otpKey);
+                    _otpStorage.TryRemove(otpKey, out _);
                     return new VerifyOtpResponse
                     {
                         Success = false,
@@ -146,7 +169,7 @@ namespace Campusza.WhatsAppMsg.Services
                 }
 
                 // OTP is valid, remove it from storage
-                _otpStorage.Remove(otpKey);
+                _otpStorage.TryRemove(otpKey, out _);
 
                 _logger.LogInformation("OTP verified successfully for {PhoneNumber}", phoneNumber);
                 return new VerifyOtpResponse
@@ -199,8 +222,7 @@ namespace Campusza.WhatsAppMsg.Services
 
         private string GenerateOtp()
         {
-            var random = new Random();
-            return random.Next(100000, 999999).ToString();
+            return System.Security.Cryptography.RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
         }
 
         private string FormatPhoneNumber(string phoneNumber)
@@ -282,7 +304,7 @@ namespace Campusza.WhatsAppMsg.Services
 
             foreach (var key in expiredKeys)
             {
-                _otpStorage.Remove(key);
+                _otpStorage.TryRemove(key, out _);
             }
         }
 
@@ -317,11 +339,18 @@ namespace Campusza.WhatsAppMsg.Services
                 string formattedTime = appointmentTime;
                 
                 // Build URL with query parameters
-                var baseUrl = "https://api.growaasan.com/api/sendPosCommunication";
+                if (!IsNotifyConfigured)
+                {
+                    _logger.LogWarning("WhatsApp notification skipped: ApplicationSettings:whatsapp:notify_* is not configured.");
+                    return false;
+                }
+                var baseUrl = string.IsNullOrWhiteSpace(_appSettings.whatsapp.notify_base_url)
+                    ? "https://api.growaasan.com/api/sendPosCommunication"
+                    : _appSettings.whatsapp.notify_base_url;
                 var queryParams = new System.Collections.Specialized.NameValueCollection
                 {
-                    { "clietnId", "105615" },
-                    { "authKey", "ZWtLVXFzM0JOWEpuenUvbUVVYzg5dz09" },
+                    { "clietnId", _appSettings.whatsapp.notify_client_id },
+                    { "authKey", _appSettings.whatsapp.notify_auth_key },
                     { "communicationType", "2" },
                     { "waTemplateName", "booking_status" },
                     { "waTemplateLang", "en" },
@@ -394,11 +423,18 @@ namespace Campusza.WhatsAppMsg.Services
                 string formattedTime = appointmentTime;
                 
                 // Build URL with query parameters
-                var baseUrl = "https://api.growaasan.com/api/sendPosCommunication";
+                if (!IsNotifyConfigured)
+                {
+                    _logger.LogWarning("WhatsApp notification skipped: ApplicationSettings:whatsapp:notify_* is not configured.");
+                    return false;
+                }
+                var baseUrl = string.IsNullOrWhiteSpace(_appSettings.whatsapp.notify_base_url)
+                    ? "https://api.growaasan.com/api/sendPosCommunication"
+                    : _appSettings.whatsapp.notify_base_url;
                 var queryParams = new System.Collections.Specialized.NameValueCollection
                 {
-                    { "clietnId", "105615" },
-                    { "authKey", "ZWtLVXFzM0JOWEpuenUvbUVVYzg5dz09" },
+                    { "clietnId", _appSettings.whatsapp.notify_client_id },
+                    { "authKey", _appSettings.whatsapp.notify_auth_key },
                     { "communicationType", "2" },
                     { "waTemplateName", "app_status" },
                     { "waTemplateLang", "en" },

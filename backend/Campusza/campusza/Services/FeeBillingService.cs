@@ -1249,7 +1249,11 @@ namespace Campusza.Services.Campusza
             var trimmed = (email ?? "").Trim();
             if (string.IsNullOrWhiteSpace(trimmed)) return "Cashier";
             var cmd = db.GetCommand(@"
-                SELECT COALESCE(NULLIF(TRIM(u.full_name), ''), NULLIF(TRIM(s.name), ''), u.email) AS display_name
+                SELECT COALESCE(
+                    NULLIF(TRIM(s.full_name), ''),
+                    NULLIF(TRIM(CONCAT_WS(' ', s.first_name, s.last_name)), ''),
+                    NULLIF(TRIM(u.username), ''),
+                    u.email) AS display_name
                 FROM users u
                 LEFT JOIN staff s ON s.organization_id = u.organization_id
                   AND (s.id = u.profile_id OR lower(COALESCE(s.email, '')) = lower(u.email))

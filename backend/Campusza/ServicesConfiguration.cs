@@ -39,12 +39,13 @@ namespace Campusza
             // services.AddScoped<FirebaseAdminNotificationService>();
 
             // HTTP Client for WhatsApp API
-            // services.AddHttpClient<WhatsAppMsg.Services.WhatsAppService>(client =>
-            // {
-            //     client.Timeout = TimeSpan.FromSeconds(30);
-            //     client.DefaultRequestHeaders.Add("User-Agent", "Campusza/1.0");
-            // });
-            // services.AddScoped<WhatsAppMsg.Services.WhatsAppService>();
+            // Registered always so OtpController can be constructed. When ApplicationSettings:whatsapp
+            // is not configured the service answers "not available" (400) instead of the API failing with 500.
+            services.AddHttpClient<WhatsAppMsg.Services.WhatsAppService>(client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(30);
+                client.DefaultRequestHeaders.Add("User-Agent", "Campusza/1.0");
+            });
 
             // HTTP Client for Google Geocoding API
             // services.AddHttpClient<GoogleGeocodingService>(client =>

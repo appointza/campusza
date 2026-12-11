@@ -97,17 +97,34 @@ namespace Campusza
             
             // Add health checks (Npgsql registration throws if connection string is null)
             var healthChecks = builder.Services.AddHealthChecks();
-            if (!string.IsNullOrWhiteSpace(appSettings?.postgresqlconnection))
-                healthChecks.AddNpgSql(appSettings.postgresqlconnection, name: "postgresql");
-            healthChecks.AddRedis(appSettings.redis?.connection_string ?? "localhost:6379", name: "redis");
+            var dbConnection = builder.Configuration.GetConnectionString("Campusza");
+            if (string.IsNullOrWhiteSpace(dbConnection))
+                dbConnection = Environment.GetEnvironmentVariable("CAMPUSZA_DB_CONNECTION");
+            if (string.IsNullOrWhiteSpace(dbConnection))
+                dbConnection = appSettings?.postgresqlconnection;
+            if (!string.IsNullOrWhiteSpace(dbConnection))
+                healthChecks.AddNpgSql(dbConnection, name: "postgresql");
+            // Redis is optional: only check it (and use it as the cache) when a connection string is configured.
+            // Without this guard /health returned 503 on servers that do not run Redis.
+            var redisConnection = appSettings?.redis?.connection_string;
+            var redisConfigured = !string.IsNullOrWhiteSpace(redisConnection);
+            if (redisConfigured)
+                healthChecks.AddRedis(redisConnection!, name: "redis");
             
             // Add caching services
             builder.Services.AddMemoryCache();
-            builder.Services.AddStackExchangeRedisCache(options =>
+            if (redisConfigured)
             {
-                options.Configuration = appSettings.redis?.connection_string ?? "localhost:6379";
-                options.InstanceName = appSettings.redis?.instance_name ?? "Campusza";
-            });
+                builder.Services.AddStackExchangeRedisCache(options =>
+                {
+                    options.Configuration = redisConnection;
+                    options.InstanceName = appSettings?.redis?.instance_name ?? "Campusza";
+                });
+            }
+            else
+            {
+                builder.Services.AddDistributedMemoryCache();
+            }
 
             // Add response compression
             builder.Services.AddResponseCompression();
