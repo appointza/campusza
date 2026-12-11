@@ -351,7 +351,15 @@ namespace Campusza.Services.Campusza
                 return items;
 
             var examPage = await pageService.GetStudentExamTimetableForAuthorizedOrgAsync(parent.organizationId, studentId);
-            foreach (var session in examPage.exams.Take(3))
+            // Only exams from today onwards; past exams used to appear under "Upcoming".
+            var todayYmd = DashboardInsightService.FormatLocalDate(localToday);
+            var upcomingExams = examPage.exams
+                .Where(e => !string.IsNullOrWhiteSpace(e.examdate)
+                            && string.CompareOrdinal(e.examdate.Trim().Substring(0, Math.Min(10, e.examdate.Trim().Length)), todayYmd) >= 0)
+                .OrderBy(e => e.examdate, StringComparer.Ordinal)
+                .ThenBy(e => e.starttime ?? "", StringComparer.Ordinal)
+                .Take(3);
+            foreach (var session in upcomingExams)
             {
                 items.Add(new ParentUpcomingItem
                 {

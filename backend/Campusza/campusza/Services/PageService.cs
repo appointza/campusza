@@ -1272,6 +1272,12 @@ namespace Campusza.Services.Campusza
 
             var seriesList = await examSeriesService.Select(new ExamSeriesSelectReq { organizationid = orgId });
             var seriesById = seriesList.ToDictionary(s => s.id ?? "", s => s, StringComparer.OrdinalIgnoreCase);
+            var subjectRefNames = refs
+                .Where(r => string.Equals(NormalizeCategory(r.category), NormalizeCategory("subject"), StringComparison.OrdinalIgnoreCase)
+                            && !string.IsNullOrWhiteSpace(r.id))
+                .GroupBy(r => r.id, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First().name, StringComparer.OrdinalIgnoreCase);
+            var subjectNames = await ExamSubjectNames.ResolveAsync(db, orgId, subjectRefNames, sessions.Select(x => x.subjectid));
 
             var exams = sessions.Select(s =>
             {
@@ -1282,7 +1288,7 @@ namespace Campusza.Services.Campusza
                     seriesid = s.examseriesid ?? "",
                     seriesname = series?.name ?? "",
                     subjectid = s.subjectid ?? "",
-                    subjectname = ResolveRefName(refs, "subject", s.subjectid),
+                    subjectname = subjectNames.TryGetValue(s.subjectid ?? "", out var subjectName) ? subjectName : ResolveRefName(refs, "subject", s.subjectid ?? ""),
                     examdate = s.examdate == DateTime.MinValue ? "" : s.examdate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                     starttime = FormatTimeOfDay(s.starttime),
                     endtime = FormatTimeOfDay(s.endtime),

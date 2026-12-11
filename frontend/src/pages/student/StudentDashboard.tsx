@@ -487,7 +487,8 @@ export default function StudentDashboard() {
                   <p className="text-xs font-medium text-muted-foreground mb-1">Upcoming exams</p>
                   {page.upcomingexams.slice(0, 2).map((ex) => (
                     <p key={`${ex.examdate}-${ex.subjectname}`} className="text-xs">
-                      {ex.subjectname} · {formatShortDate(ex.examdate)} {ex.starttime}
+                      {ex.subjectname || "Exam"}
+                      {ex.seriesname ? ` (${ex.seriesname})` : ""} · {formatShortDate(ex.examdate)} {ex.starttime}
                     </p>
                   ))}
                 </div>

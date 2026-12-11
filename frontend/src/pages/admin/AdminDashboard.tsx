@@ -195,7 +195,8 @@ const AdminDashboard = () => {
                 {page.upcomingexams.map((exam) => (
                   <li key={exam.sessionid}>
                     <Link to={`/admin/exams/${exam.seriesid}`} className="hover:text-primary">
-                      <span className="font-medium">{exam.subjectname}</span>
+                      <span className="font-medium">{exam.subjectname || "Exam"}</span>
+                      {exam.seriesname ? <span className="text-muted-foreground"> ({exam.seriesname})</span> : null}
                       <span className="text-muted-foreground">
                         {" "}
                         · {exam.examdate} {exam.starttime}
