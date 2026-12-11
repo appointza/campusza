@@ -76,6 +76,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { formatAcademicYear } from "@/utils/academic-year-format";
 
 type StudentTable = {
   id: string;
@@ -123,7 +124,7 @@ function formatClassLabel(row: StudentTable): string {
 function formatAcademicYearLabel(year: string | undefined, referenceValues: ReferenceValue[]): string {
   const raw = year?.trim();
   if (!raw) return "—";
-  return (
+  return formatAcademicYear(
     resolveReferenceValueName(referenceValues, ReferenceValueCategory.ACADEMIC_YEAR, raw) || raw
   );
 }

@@ -35,6 +35,7 @@ import { computeTermCalendarSummary, resolveSchoolCalendarDay } from "@/utils/sc
 import { TermCalendarGrid } from "@/pages/admin/school-calendar/TermCalendarGrid";
 import { describeApiError } from "@/utils/api-error";
 import { formatDisplayDate, isDateInRange, localDateYmd } from "@/utils/date";
+import { formatAcademicYear, formatYearsInText } from "@/utils/academic-year-format";
 
 const AdminSchoolCalendar = () => {
   const { toast } = useToast();
@@ -93,7 +94,7 @@ const AdminSchoolCalendar = () => {
 
   const termLabel = (term: Term) => {
     const year = yearNames[term.academicYear] || term.academicYear;
-    return year ? `${term.name} (${year})` : term.name;
+    return year ? formatYearsInText(`${term.name} (${formatAcademicYear(year)})`) : formatYearsInText(term.name);
   };
 
   const loadPage = useCallback(
@@ -295,7 +296,7 @@ const AdminSchoolCalendar = () => {
         {term && termSummary ? (
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-lg">{term.name}</CardTitle>
+              <CardTitle className="text-lg">{formatYearsInText(term.name)}</CardTitle>
               <CardDescription>
                 {formatDisplayDate(termStart)} — {formatDisplayDate(termEnd)}
               </CardDescription>

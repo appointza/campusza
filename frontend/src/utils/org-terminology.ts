@@ -50,6 +50,9 @@ export type OrgTerms = {
   regularDay: string;
   markRegisters: string;
   fromAdministration: string;
+  periodSingularLower: string;
+  periodsLower: string;
+  bellScheduleWord: string;
 };
 
 const SCHOOL_TERMS: OrgTerms = {
@@ -100,6 +103,9 @@ const SCHOOL_TERMS: OrgTerms = {
   regularDay: "Regular school day",
   markRegisters: "Class mark registers",
   fromAdministration: "Messages from school administration",
+  periodSingularLower: "period",
+  periodsLower: "periods",
+  bellScheduleWord: "bells",
 };
 
 const COLLEGE_TERMS: OrgTerms = {
@@ -151,6 +157,9 @@ const COLLEGE_TERMS: OrgTerms = {
   regularDay: "Regular college day",
   markRegisters: "Section mark registers",
   fromAdministration: "Messages from college administration",
+  periodSingularLower: "lecture",
+  periodsLower: "lectures",
+  bellScheduleWord: "lecture times",
 };
 
 export function rememberInstitutionType(type: string | null | undefined): void {

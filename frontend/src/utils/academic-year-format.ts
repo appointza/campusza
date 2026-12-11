@@ -20,3 +20,12 @@ export function sameAcademicYear(a: string | undefined | null, b: string | undef
   const y = formatAcademicYear(b).toLowerCase();
   return x !== "" && x === y;
 }
+
+/**
+ * Display-only: rewrites every "2026-2027" style year inside a longer label
+ * ("Semester 1 (2026-2027)") to "2026-27". Stored names are not changed.
+ */
+export function formatYearsInText(text: string | undefined | null): string {
+  const raw = text ?? "";
+  return raw.replace(/\b(\d{4})\s*[-\u2013\u2014/_]\s*(\d{4})\b/g, (whole) => formatAcademicYear(whole));
+}

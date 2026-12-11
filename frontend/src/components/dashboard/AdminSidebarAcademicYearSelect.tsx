@@ -1,4 +1,3 @@
-import { formatAcademicYear } from "@/utils/academic-year-format";
 import { useEffect, useState } from "react";
 import { Label } from "@/components/ui/label";
 import {
@@ -12,6 +11,7 @@ import { useAdminAcademicYear } from "@/contexts/AdminAcademicYearContext";
 import { collegeService, isCollegeInstitution } from "@/services/college.service";
 import { orgTerms } from "@/utils/org-terminology";
 import { CalendarRange } from "lucide-react";
+import { formatAcademicYear } from "@/utils/academic-year-format";
 
 export function AdminSidebarAcademicYearSelect() {
   const { academicYears, selectedYearId, setSelectedYearId, ready, selectedYearName } =

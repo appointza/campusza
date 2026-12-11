@@ -7,6 +7,7 @@ import { pageService } from "@/services/page.service";
 import { formatDisplayDate, localDateYmd } from "@/utils/date";
 import { sessionClassExtras, studentClassLine } from "@/utils/class-label";
 import { CalendarClock } from "lucide-react";
+import { useOrgType } from "@/hooks/use-org-type";
 
 type ExamRow = {
   sessionId: string;
@@ -20,6 +21,7 @@ type ExamRow = {
 };
 
 const StudentExams = () => {
+  const { terms: orgWords } = useOrgType();
   const navigate = useNavigate();
   const [userName, setUserName] = useState("Student");
   const [classLabel, setClassLabel] = useState("");
@@ -57,6 +59,7 @@ const StudentExams = () => {
             section: page.section,
             roll: saved.roll,
             year: String(page.academicyear || page.academicyearlabel || saved.year),
+            classNoun: orgWords.classNoun,
           }),
         );
         const rows = Array.isArray(page.exams) ? page.exams : [];

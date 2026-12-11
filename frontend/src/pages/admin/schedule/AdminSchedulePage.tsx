@@ -64,8 +64,10 @@ import { findOverlappingLeave } from "./utils/leave-overlap";
 import { isPastDateYmd } from "@/utils/date";
 import { resolvePeriodTimes } from "./utils/resolve-period-times";
 import { resolveGradePeriodsForClass } from "@/utils/grade-period-scope";
+import { useOrgType } from "@/hooks/use-org-type";
 
 export default function AdminSchedulePage() {
+  const { terms: orgWords } = useOrgType();
   const { toast } = useToast();
   const { weekRange, goPrev, goNext, goThisWeek } = useWeekNavigation();
   const [overrideVersion, setOverrideVersion] = useState(0);
@@ -525,7 +527,7 @@ export default function AdminSchedulePage() {
             {replacementNeeded > 0 && (
               <Badge variant="outline" className="border-amber-400 text-amber-900 bg-amber-50">
                 <AlertTriangle className="w-3 h-3 mr-1" />
-                {replacementNeeded} class{replacementNeeded === 1 ? "" : "es"} need replacement
+                {replacementNeeded} {replacementNeeded === 1 ? orgWords.classSingularLower : orgWords.classesLower} need replacement
               </Badge>
             )}
           </div>
@@ -753,7 +755,7 @@ export default function AdminSchedulePage() {
                   <CardTitle>
                     {classOptions.find((c) => c.id === selectedClassId)?.name || "Class"} Timetable
                   </CardTitle>
-                  <CardDescription>Weekly schedule by class</CardDescription>
+                  <CardDescription>Weekly schedule by {orgWords.classSingularLower}</CardDescription>
                 </div>
                 <Select value={selectedClassId} onValueChange={setSelectedClassId}>
                   <SelectTrigger className="w-[200px]">

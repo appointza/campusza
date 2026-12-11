@@ -76,6 +76,7 @@ import {
 } from "@/utils/auto-assign-class-staff";
 import { useAdminAcademicYear } from "@/contexts/AdminAcademicYearContext";
 import { readablePart } from "@/utils/class-label";
+import { formatAcademicYear, formatYearsInText } from "@/utils/academic-year-format";
 
 const AdminGradePeriods = () => {
   const { toast } = useToast();
@@ -831,7 +832,7 @@ const AdminGradePeriods = () => {
         <div>
           <h1 className="text-3xl font-display font-bold text-foreground">{orgWords.periodTimes}</h1>
           <p className="text-muted-foreground mt-1">
-            Set when each period starts and ends. Do this before you build the {orgWords.classSingularLower} timetable. Pick the year, the term, then the {orgWords.grade.toLowerCase()}.
+            Set when each {orgWords.periodSingularLower} starts and ends. Do this before you build the {orgWords.classSingularLower} timetable. Pick the year, the term, then the {orgWords.grade.toLowerCase()}.
           </p>
         </div>
 
@@ -847,7 +848,7 @@ const AdminGradePeriods = () => {
                   <SelectContent>
                     {academicYears.map((y) => (
                       <SelectItem key={y.id} value={y.id}>
-                        {y.name}
+                        {formatAcademicYear(y.name)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -862,7 +863,7 @@ const AdminGradePeriods = () => {
                   <SelectContent>
                     {termsForYear.map((t) => (
                       <SelectItem key={t.id} value={t.id}>
-                        {t.name}
+                        {formatYearsInText(t.name)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -902,7 +903,7 @@ const AdminGradePeriods = () => {
               </p>
             ) : !selectedGradeId ? (
               <p className="text-sm text-muted-foreground py-8 text-center">
-                {loadError || "Add grades in Settings first, then configure bells here."}
+                {loadError || `Add ${orgWords.grades.toLowerCase()} in Settings first, then set ${orgWords.bellScheduleWord} here.`}
               </p>
             ) : (
               <>

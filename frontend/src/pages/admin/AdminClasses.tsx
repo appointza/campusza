@@ -68,6 +68,7 @@ import {
 } from "@/models/referencevalue.model";
 import { cn } from "@/lib/utils";
 import { useAdminAcademicYear } from "@/contexts/AdminAcademicYearContext";
+import { formatAcademicYear, formatYearsInText } from "@/utils/academic-year-format";
 
 function termMatchesAcademicYear(
   term: Term,
@@ -584,7 +585,7 @@ const AdminClasses = () => {
 
   const getTermName = (termId?: string) => {
     if (!termId?.trim()) return "—";
-    return terms.find((t) => t.id === termId)?.name || termId;
+    return formatYearsInText(terms.find((t) => t.id === termId)?.name || termId);
   };
 
   const formatClassStudentCount = (cls: Pick<ClassData, "students" | "capacity" | "historicalStudents">) => {
@@ -879,11 +880,11 @@ const AdminClasses = () => {
                     <Label htmlFor="academicYear">Academic Year</Label>
                     <ClassLookupPicker
                       value={addFormData.academicYear ? String(addFormData.academicYear) : ""}
-                      options={academicYearOptions.map((year) => ({ id: String(year.id), name: year.name }))}
+                      options={academicYearOptions.map((year) => ({ id: String(year.id), name: formatAcademicYear(year.name) }))}
                       placeholder="Select year"
                       emptyText="No academic years yet"
                       addLabel="Add academic year"
-                      namePlaceholder="2027-2028"
+                      namePlaceholder="2027-28"
                       onChange={(value) =>
                         setAddFormData({ ...addFormData, academicYear: value, termId: "" })
                       }
@@ -896,7 +897,7 @@ const AdminClasses = () => {
                       mode="term"
                       disabled={!addFormData.academicYear}
                       value={addFormData.termId ? String(addFormData.termId) : ""}
-                      options={filteredTerms.map((term) => ({ id: String(term.id), name: term.name }))}
+                      options={filteredTerms.map((term) => ({ id: String(term.id), name: formatYearsInText(term.name) }))}
                       placeholder="Select term"
                       emptyText="No terms for this year"
                       addLabel="Add term"
@@ -1043,7 +1044,7 @@ const AdminClasses = () => {
             const saving = savingClassId === cls.id;
             const form = isEditing ? editFormData : null;
             const yearLabel =
-              getAcademicYearName(cls.academicYear) || cls.academicYear || "—";
+              formatAcademicYear(getAcademicYearName(cls.academicYear) || cls.academicYear || "—");
 
             return (
               <Card
@@ -1140,11 +1141,11 @@ const AdminClasses = () => {
                         <Label className="text-xs">Academic Year</Label>
                         <ClassLookupPicker
                           value={form.academicYear || ""}
-                          options={academicYearOptions.map((year) => ({ id: String(year.id), name: year.name }))}
+                          options={academicYearOptions.map((year) => ({ id: String(year.id), name: formatAcademicYear(year.name) }))}
                           placeholder="Select year"
                           emptyText="No academic years yet"
                           addLabel="Add academic year"
-                          namePlaceholder="2027-2028"
+                          namePlaceholder="2027-28"
                           triggerClassName="h-9 w-full min-w-0"
                           onChange={(value) => setEditFormData({ ...form, academicYear: value, termId: "" })}
                           onCreate={({ name }) => createReference(ReferenceValueCategory.ACADEMIC_YEAR, name)}
@@ -1156,7 +1157,7 @@ const AdminClasses = () => {
                           mode="term"
                           disabled={!form.academicYear}
                           value={form.termId || ""}
-                          options={filteredEditTerms.map((term) => ({ id: String(term.id), name: term.name }))}
+                          options={filteredEditTerms.map((term) => ({ id: String(term.id), name: formatYearsInText(term.name) }))}
                           placeholder="Select term"
                           emptyText="No terms for this year"
                           addLabel="Add term"
@@ -1391,9 +1392,11 @@ const AdminClasses = () => {
                           <div>
                             <p className="text-sm text-muted-foreground">Academic Year</p>
                             <p className="font-semibold">
-                              {getAcademicYearName(selectedClass.academicYear) ||
-                                selectedClass.academicYear ||
-                                "—"}
+                              {formatAcademicYear(
+                                getAcademicYearName(selectedClass.academicYear) ||
+                                  selectedClass.academicYear ||
+                                  "—"
+                              )}
                             </p>
                           </div>
                           <div>

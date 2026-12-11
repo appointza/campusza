@@ -10,6 +10,7 @@ import { useToast } from "@/hooks/use-toast";
 import { homeworkService, type StudentHomeworkPage } from "@/services/homework.service";
 import { formatDisplayDate, formatShortDate, localDateYmd, shiftYmd } from "@/utils/date";
 import { sessionClassExtras, studentClassLine } from "@/utils/class-label";
+import { useOrgType } from "@/hooks/use-org-type";
 
 const emptyPage = (): StudentHomeworkPage => ({
   studentid: "",
@@ -23,6 +24,7 @@ const emptyPage = (): StudentHomeworkPage => ({
 });
 
 const StudentHomework = () => {
+  const { terms: orgWords } = useOrgType();
   const { toast } = useToast();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
@@ -82,6 +84,7 @@ const StudentHomework = () => {
     section: page.section,
     roll: saved.roll,
     year: saved.year,
+    classNoun: orgWords.classNoun,
   });
 
   return (
@@ -147,7 +150,7 @@ const StudentHomework = () => {
         ) : !page.classid ? (
           <Card className="border-border/50 shadow-lg">
             <CardContent className="py-12 text-center text-muted-foreground">
-              No class enrollment found. Contact your school admin.
+              No {orgWords.classSingularLower} enrollment found. Contact your {orgWords.institutionLower} admin.
             </CardContent>
           </Card>
         ) : page.subjects.length === 0 ? (

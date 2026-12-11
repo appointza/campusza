@@ -47,6 +47,7 @@ import {
   resolveReferenceValueName,
   type ReferenceValue,
 } from "@/models/referencevalue.model";
+import { formatAcademicYear } from "@/utils/academic-year-format";
 
 type StudentRow = {
   enrollmentId: string;
@@ -223,9 +224,11 @@ const AdminStudentPromotion = () => {
       academicYearsMatch(fromClass.academicYear, y.id, referenceValues)
     );
     const yearLabel =
-      matchedYear?.name ||
-      resolveReferenceValueName(referenceValues, ReferenceValueCategory.ACADEMIC_YEAR, fromClass.academicYear) ||
-      fromClass.academicYear;
+      formatAcademicYear(
+        matchedYear?.name ||
+          resolveReferenceValueName(referenceValues, ReferenceValueCategory.ACADEMIC_YEAR, fromClass.academicYear) ||
+          fromClass.academicYear
+      );
     if (!yearLabel) return;
     setPromoteForm((prev) =>
       prev.fromAcademicYear === yearLabel ? prev : { ...prev, fromAcademicYear: yearLabel }

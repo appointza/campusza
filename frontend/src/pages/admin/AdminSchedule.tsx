@@ -1451,7 +1451,7 @@ const AdminSchedule = () => {
             ) : (
               <>
                 <p className="text-xs text-muted-foreground px-1">
-                  {classOptionsDisplay.length} class{classOptionsDisplay.length === 1 ? "" : "es"} · compact view · click + to add · click cell to edit
+                  {classOptionsDisplay.length} {classOptionsDisplay.length === 1 ? termsMap.classSingularLower : termsMap.classesLower} · compact view · click + to add · click cell to edit
                 </p>
                 <div className="grid gap-4 lg:grid-cols-2">
                   {classOptionsDisplay.map((c) => {
@@ -1475,7 +1475,7 @@ const AdminSchedule = () => {
                             </CardDescription>
                           ) : (schedulesByClass[c.id] || []).length > 0 ? (
                             <CardDescription className="text-xs">
-                              {(schedulesByClass[c.id] || []).length} scheduled periods
+                              {(schedulesByClass[c.id] || []).length} scheduled {(schedulesByClass[c.id] || []).length === 1 ? termsMap.periodSingularLower : termsMap.periodsLower}
                             </CardDescription>
                           ) : (
                             <CardDescription className="text-xs text-muted-foreground">
