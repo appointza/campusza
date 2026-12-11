@@ -49,6 +49,8 @@ export interface NavItem {
 export interface NavGroup {
   id: string;
   label: string;
+  /** Plain group label used when the organization is a college or university. */
+  collegeLabel?: string;
   icon: ReactNode;
   items: NavItem[];
 }
@@ -154,10 +156,12 @@ export const adminSidebarNav: AdminSidebarNav = {
     {
       id: "timetable",
       label: "Day plan",
+      collegeLabel: "Timetable",
       icon: navIcon(CalendarClock),
       items: [
         {
           label: "Period times",
+          collegeLabel: "Lecture times",
           href: "/admin/bell-schedule",
           icon: navIcon(CalendarClock),
           roles: ["admin", "admin_staff"],
@@ -172,7 +176,7 @@ export const adminSidebarNav: AdminSidebarNav = {
         {
           label: "Holidays",
           collegeLabel: "College calendar",
-          href: "/admin/school-calendar",
+          href: "/admin/calendar",
           icon: navIcon(CalendarDays),
           roles: ["admin", "admin_staff"],
         },
@@ -218,6 +222,12 @@ export const adminSidebarNav: AdminSidebarNav = {
           label: "Homework",
           href: "/admin/homework",
           icon: navIcon(NotebookPen),
+          roles: ["admin", "admin_staff"],
+        },
+        {
+          label: "Leave requests",
+          href: "/admin/leave",
+          icon: navIcon(CalendarClock),
           roles: ["admin", "admin_staff"],
         },
       ],
@@ -290,6 +300,7 @@ export function getAdminSidebarNav(
     groups: adminSidebarNav.groups
       .map((group) => ({
         ...group,
+        label: college && group.collegeLabel ? group.collegeLabel : group.label,
         items: filterNavItems(group.items, role, false, college).map((item) =>
           college && item.collegeLabel ? { ...item, label: item.collegeLabel } : item
         ),

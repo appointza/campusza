@@ -17,6 +17,7 @@ import { useToast } from "@/hooks/use-toast";
 import { pageService } from "@/services/page.service";
 import { DashboardListCard } from "@/components/dashboard/widgets/DashboardListCard";
 import { StaffLeaveApplyDialog } from "@/components/dashboard/widgets/StaffLeaveApplyDialog";
+import { StaffMyLeaveCard } from "@/components/dashboard/widgets/StaffMyLeaveCard";
 import type { StaffDashboardPage } from "@/models/staff-dashboard.model";
 import { collegeService, isCollegeInstitution } from "@/services/college.service";
 import { orgTerms, rememberInstitutionType } from "@/utils/org-terminology";
@@ -264,6 +265,8 @@ const StaffDashboard = () => {
             <span>My Schedule</span>
           </Button>
         </div>
+
+        <StaffMyLeaveCard />
       </div>
     </DashboardLayout>
   );

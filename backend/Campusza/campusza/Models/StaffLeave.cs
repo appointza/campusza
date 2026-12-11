@@ -32,6 +32,13 @@ namespace Campusza.Models.Campusza
         public string? academicyear { get; set; } = "";
     }
 
+    public class StaffLeaveMineReq
+    {
+        public string? email { get; set; } = "";
+        public string? organizationid { get; set; } = "";
+        public string? academicyear { get; set; } = "";
+    }
+
     public class StaffLeaveDeleteReq
     {
         public string? id { get; set; } = "";
