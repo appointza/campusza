@@ -9,7 +9,7 @@ import { useToast } from "@/hooks/use-toast";
 import { pageService } from "@/services/page.service";
 import { formatDisplayDate, localDateYmd, localWeekdayName, resolveWeekdayKey, shiftYmd } from "@/utils/date";
 
-const defaultWeekDays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const defaultWeekDays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const DEFAULT_TIME_SLOTS = ["8:00 AM", "9:00 AM", "10:00 AM", "11:00 AM", "12:00 PM", "1:00 PM", "2:00 PM", "3:00 PM", "4:00 PM", "5:00 PM"];
 
 type ScheduleSlot = {
@@ -446,7 +446,7 @@ const StaffSchedule = () => {
               </CardHeader>
               <CardContent className="pt-2">
                 <div className="min-w-full">
-                  <div className="grid grid-cols-8 gap-1 text-xs">
+                  <div className="grid gap-1 text-xs" style={{ gridTemplateColumns: "repeat(" + (weekDays.length + 1) + ", minmax(0, 1fr))" }}>
                     <div className="p-2 font-semibold text-muted-foreground whitespace-nowrap">Time</div>
                     {weekDays.map((day, index) => (
                       <div

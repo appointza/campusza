@@ -185,16 +185,21 @@ function CompactTimetableGrid({
   onDelete,
   onAdd,
 }: CompactTimetableGridProps) {
+  // Sunday is a weekly off by default: only show it when something is actually scheduled on it.
+  const visibleDays = days.filter(
+    (day) => day !== "Sunday" || timeSlots.some((time) => getScheduleForSlot(day, time).length > 0)
+  );
+  const gridStyle = { gridTemplateColumns: "repeat(" + (visibleDays.length + 1) + ", minmax(0, 1fr))" };
   return (
     <div className="rounded-md border border-border overflow-hidden">
       <div className={scrollable ? "overflow-auto max-h-[calc(100vh-260px)]" : "overflow-x-auto"}>
         <div className="min-w-[720px]">
-          <div className="grid grid-cols-8 gap-px bg-border sticky top-0 z-10">
+          <div className="grid gap-px bg-border sticky top-0 z-10" style={gridStyle}>
             <div className="bg-muted px-1.5 py-1 text-[10px] font-medium text-muted-foreground flex items-center gap-1">
               <Clock className="w-3 h-3 shrink-0" />
               Slot
             </div>
-            {days.map((day) => (
+            {visibleDays.map((day) => (
               <div
                 key={day}
                 className="bg-muted px-1 py-1 text-[10px] font-semibold text-center leading-tight"
@@ -214,7 +219,7 @@ function CompactTimetableGrid({
             const isBreak = isBreakSlot(time);
             const period = gradePeriodByTime[time];
             return (
-              <div key={time} className="grid grid-cols-8 gap-px bg-border">
+              <div key={time} className="grid gap-px bg-border" style={gridStyle}>
                 <div
                   className={`px-1.5 py-1 text-[10px] leading-tight flex flex-col justify-center bg-muted/40 ${
                     isBreak ? "text-amber-900 font-semibold" : "text-foreground"
@@ -225,7 +230,7 @@ function CompactTimetableGrid({
                     <span className="text-[9px] text-muted-foreground truncate">{time}</span>
                   ) : null}
                 </div>
-                {days.map((day) => {
+                {visibleDays.map((day) => {
                   const scheduleItems = getScheduleForSlot(day, time);
                   if (isBreak) {
                     return (
