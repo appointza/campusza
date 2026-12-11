@@ -332,6 +332,7 @@ export const staffNavItems: NavItem[] = [
   },
   {
     label: "Classes & attendance",
+    collegeLabel: "Sections & attendance",
     href: "/staff/classes",
     icon: navIcon(ClipboardList),
     roles: ["staff"],
@@ -429,12 +430,14 @@ export const parentNavItems: NavItem[] = [
   { label: "Profile", href: "/parent/profile", icon: navIcon(UserCircle), roles: ["parent"] },
 ];
 
-export const getNavItemsByRole = (role: UserRole): NavItem[] => {
+export const getNavItemsByRole = (role: UserRole, college = false): NavItem[] => {
   if (role === "admin" || role === "admin_staff") {
     return flattenAdminNav(role);
   }
   if (role === "staff") {
-    return staffNavItems.filter((item) => !item.roles || item.roles.includes(role));
+    return staffNavItems
+      .filter((item) => !item.roles || item.roles.includes(role))
+      .map((item) => (college && item.collegeLabel ? { ...item, label: item.collegeLabel } : item));
   }
   if (role === "student") {
     return studentNavItems.filter((item) => !item.roles || item.roles.includes(role));

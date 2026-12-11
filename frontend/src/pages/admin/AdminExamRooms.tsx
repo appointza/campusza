@@ -12,6 +12,7 @@ import { useToast } from "@/hooks/use-toast";
 import { examRoomApi } from "@/services/exam-room.service";
 import type { ExamRoom } from "@/models/exam.model";
 import { Plus } from "lucide-react";
+import { useOrgType } from "@/hooks/use-org-type";
 
 const emptyRoom = (): Partial<ExamRoom> => ({
   name: "",
@@ -25,6 +26,7 @@ const emptyRoom = (): Partial<ExamRoom> => ({
 });
 
 const AdminExamRooms = () => {
+  const { isCollege, terms: orgWords } = useOrgType();
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
   const [rooms, setRooms] = useState<ExamRoom[]>([]);
@@ -163,7 +165,7 @@ const AdminExamRooms = () => {
               <p className="text-sm text-muted-foreground">Loading…</p>
             ) : rooms.length === 0 ? (
               <div className="space-y-2 text-sm text-muted-foreground">
-                <p>No rooms yet. Add rooms here, then assign them on Classes and the timetable.</p>
+                <p>No rooms yet. Add rooms here, then assign them on {orgWords.classes} and the timetable.</p>
                 {loadError ? (
                   <p className="text-destructive">{loadError}</p>
                 ) : null}

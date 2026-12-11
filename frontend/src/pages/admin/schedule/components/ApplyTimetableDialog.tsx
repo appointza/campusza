@@ -23,6 +23,7 @@ import type { ScheduleEntry, StaffMember } from "@/models/staff.model";
 import { validateBulkAssignments, breakTimeSet } from "../utils/schedule-conflicts";
 import type { StaffLeave } from "@/models/staff.model";
 import type { WeekRange, TimetableRow } from "../types";
+import { useOrgType } from "@/hooks/use-org-type";
 
 type Props = {
   open: boolean;
@@ -53,6 +54,7 @@ export function ApplyTimetableDialog({
   onApply,
   busy,
 }: Props) {
+  const { isCollege, terms: orgWords } = useOrgType();
   const [step, setStep] = useState(0);
   const [draft, setDraft] = useState<ApplyTimetableDraft>({
     sourceType: "class",
@@ -174,13 +176,13 @@ export function ApplyTimetableDialog({
         {step === 0 && (
           <div className="space-y-4 py-2">
             <div className="space-y-2">
-              <Label>Copy from class</Label>
+              <Label>Copy from {orgWords.classSingularLower}</Label>
               <Select
                 value={draft.sourceClassId}
                 onValueChange={(v) => setDraft((d) => ({ ...d, sourceClassId: v }))}
               >
                 <SelectTrigger>
-                  <SelectValue placeholder="Source class" />
+                  <SelectValue placeholder={`Source ${orgWords.classSingularLower}`} />
                 </SelectTrigger>
                 <SelectContent>
                   {classOptions.map((c) => (

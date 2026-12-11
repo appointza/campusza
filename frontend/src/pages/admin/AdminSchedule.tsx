@@ -1489,7 +1489,7 @@ const AdminSchedule = () => {
                           {subjectWeekSummary.length > 0 ? (
                             <div className="mt-3 rounded-md border border-border/60 bg-muted/30 overflow-hidden">
                               <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground px-2 py-1.5 border-b border-border/50">
-                                Subjects · periods per week
+                                Subjects · {termsMap.periodsLower} per week
                               </p>
                               <Table>
                                 <TableHeader>
@@ -1563,15 +1563,15 @@ const AdminSchedule = () => {
           <TabsContent value="class-view" className="space-y-4">
             <Card>
               <CardHeader>
-                <CardTitle>Class Timetable Overview</CardTitle>
-                <CardDescription>View individual class schedules and workload</CardDescription>
+                <CardTitle>{termsMap.classNoun} Timetable Overview</CardTitle>
+                <CardDescription>View individual {termsMap.classSingularLower} schedules and workload</CardDescription>
               </CardHeader>
               <CardContent>
                 <div className="flex flex-col sm:flex-row gap-4 mb-6">
                   <div className="relative flex-1">
                     <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
                     <Input
-                      placeholder="Search classes..."
+                      placeholder={`Search ${termsMap.classesLower}...`}
                       value={classSearchTerm}
                       onChange={(e) => setClassSearchTerm(e.target.value)}
                       className="pl-10"
@@ -1579,7 +1579,7 @@ const AdminSchedule = () => {
                   </div>
                   <Select value={selectedClassView || undefined} onValueChange={setSelectedClassView}>
                     <SelectTrigger className="w-[250px]">
-                      <SelectValue placeholder="Select class" />
+                      <SelectValue placeholder={`Select ${termsMap.classSingularLower}`} />
                     </SelectTrigger>
                     <SelectContent className="bg-card">
                       {filteredClasses.map((c) => {
@@ -1699,7 +1699,7 @@ const AdminSchedule = () => {
               <Card>
                 <CardHeader className="py-3 px-4">
                   <CardTitle className="text-base">
-                    {`${getClassNameById(selectedClassView) || "Class"} — Weekly Schedule`}
+                    {`${getClassNameById(selectedClassView) || termsMap.classNoun} — Weekly Schedule`}
                   </CardTitle>
                   {classViewTimetableCtx.orderedGradePeriods.length === 0 ? (
                     <CardDescription className="text-xs text-amber-800">
@@ -2077,7 +2077,7 @@ const AdminSchedule = () => {
                                         </Select>
                                       </div>
                                       <div className="space-y-2">
-                                        <Label>Subject for this period</Label>
+                                        <Label>Subject for this {termsMap.periodSingularLower}</Label>
                                         <Select
                                           value={newReplacement.subjectId}
                                           onValueChange={(v) =>
@@ -2266,7 +2266,7 @@ const AdminSchedule = () => {
           <DialogContent className="bg-card">
             <DialogHeader>
               <DialogTitle>Add New Schedule</DialogTitle>
-              <DialogDescription>Create a new class schedule entry</DialogDescription>
+              <DialogDescription>Create a new {termsMap.classSingularLower} schedule entry</DialogDescription>
             </DialogHeader>
             <div className="grid gap-4 py-4">
               <div className="grid grid-cols-2 gap-4">
@@ -2345,7 +2345,7 @@ const AdminSchedule = () => {
                 </p>
               )}
               <div className="space-y-2">
-                <Label>Class</Label>
+                <Label>{termsMap.classNoun}</Label>
                 <Select
                   value={newSchedule.classId || undefined}
                   onValueChange={(v) => {
@@ -2361,7 +2361,7 @@ const AdminSchedule = () => {
                     });
                   }}
                 >
-                  <SelectTrigger><SelectValue placeholder="Select class" /></SelectTrigger>
+                  <SelectTrigger><SelectValue placeholder={`Select ${termsMap.classSingularLower}`} /></SelectTrigger>
                   <SelectContent className="bg-card">
                     {classOptionsDisplay.length === 0 ? (
                       <SelectItem value="no-classes" disabled>

@@ -14,6 +14,7 @@ import {
 } from "@/services/homework.service";
 import { describeApiError } from "@/utils/api-error";
 import { isPastDateYmd, localDateYmd } from "@/utils/date";
+import { useOrgType } from "@/hooks/use-org-type";
 
 type FormState = {
   id: string;
@@ -59,6 +60,8 @@ export function StaffClassHomeworkSection({
   onDateChange,
 }: Props) {
   const { toast } = useToast();
+  const { isCollege, terms: orgWords } = useOrgType();
+
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [internalDate, setInternalDate] = useState(localDateYmd());
@@ -160,7 +163,7 @@ export function StaffClassHomeworkSection({
       return;
     }
     if (!form.classid || !date) {
-      toast({ title: "Error", description: "Missing class or date.", variant: "destructive" });
+      toast({ title: "Error", description: `Missing ${orgWords.classSingularLower} or date.`, variant: "destructive" });
       return;
     }
     if (!form.title.trim()) {
@@ -250,7 +253,7 @@ export function StaffClassHomeworkSection({
     return (
       <Card className="shadow-lg border-border/50">
         <CardContent className="py-12 text-center text-muted-foreground text-sm">
-          Select a class to assign homework.
+          Select a {orgWords.classSingularLower} to assign homework.
         </CardContent>
       </Card>
     );
@@ -265,7 +268,7 @@ export function StaffClassHomeworkSection({
           Homework — {className}
         </CardTitle>
         <p className="text-sm text-muted-foreground">
-          Assign homework for this class on the selected date.
+          Assign homework for this {orgWords.classSingularLower} on the selected date.
         </p>
         {isPastDate ? (
           <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mt-2">

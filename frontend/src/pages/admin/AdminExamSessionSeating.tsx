@@ -23,6 +23,7 @@ import {
 import { formatShortDate } from "@/utils/date";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ArrowLeft, Trash2 } from "lucide-react";
+import { useOrgType } from "@/hooks/use-org-type";
 
 function sessionHeading(
   session: ExamSession | undefined,
@@ -42,6 +43,7 @@ function sessionHeading(
 }
 
 const AdminExamSessionSeating = () => {
+  const { isCollege, terms: orgWords } = useOrgType();
   const { seriesId = "", sessionId = "" } = useParams();
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
@@ -470,7 +472,7 @@ const AdminExamSessionSeating = () => {
                     <TableHead>Room</TableHead>
                     <TableHead>Seat</TableHead>
                     <TableHead>Student</TableHead>
-                    <TableHead>Class</TableHead>
+                    <TableHead>{orgWords.classNoun}</TableHead>
                     <TableHead>Source</TableHead>
                   </TableRow>
                 </TableHeader>

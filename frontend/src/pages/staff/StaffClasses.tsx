@@ -24,6 +24,7 @@ import { StaffClassAttendanceSection } from "@/pages/staff/StaffClassAttendanceS
 import { StaffClassHomeworkSection } from "@/pages/staff/StaffClassHomeworkSection";
 import { localDateYmd, shiftYmd } from "@/utils/date";
 import { cn } from "@/lib/utils";
+import { useOrgType } from "@/hooks/use-org-type";
 
 const accentBars = [
   "from-primary to-primary/60",
@@ -44,6 +45,8 @@ type ClassWithDetails = {
 type ClassPanelTab = "attendance" | "homework";
 
 const StaffClasses = () => {
+  const { isCollege, terms: orgWords } = useOrgType();
+
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { toast } = useToast();
@@ -96,7 +99,7 @@ const StaffClasses = () => {
         console.error("Failed to load classes:", error);
         toast({
           title: "Error",
-          description: "Failed to load classes. Please try again.",
+          description: `Failed to load ${orgWords.classesLower}. Please try again.`,
           variant: "destructive",
         });
       } finally {
@@ -145,17 +148,17 @@ const StaffClasses = () => {
         <div className="flex flex-col gap-4">
           <div>
             <h1 className="text-3xl font-display font-bold text-foreground tracking-tight">
-              Classes & attendance
+              {orgWords.classes} & attendance
             </h1>
             <p className="text-muted-foreground mt-1 max-w-xl">
-              Select a class, then mark attendance or assign homework for the same day.
+              Select a {orgWords.classSingularLower}, then mark attendance or assign homework for the same day.
             </p>
           </div>
           {!loading && myClasses.length > 0 ? (
             <div className="flex flex-wrap gap-3">
               <div className="flex items-center gap-2 rounded-full border bg-card px-4 py-2 shadow-sm">
                 <BookOpen className="w-4 h-4 text-primary" />
-                <span className="text-sm font-medium">{myClasses.length} classes</span>
+                <span className="text-sm font-medium">{myClasses.length} {myClasses.length === 1 ? orgWords.classSingularLower : orgWords.classesLower}</span>
               </div>
               <div className="flex items-center gap-2 rounded-full border bg-card px-4 py-2 shadow-sm">
                 <Users className="w-4 h-4 text-secondary" />
@@ -178,14 +181,14 @@ const StaffClasses = () => {
           <Card className="border-dashed">
             <CardContent className="py-16 text-center">
               <GraduationCap className="w-12 h-12 mx-auto text-muted-foreground/50 mb-3" />
-              <p className="text-muted-foreground">You have no classes yet. Ask your admin to make you the class teacher (Classes → Edit), give you a subject on the class, or add you to the Timetable.</p>
+              <p className="text-muted-foreground">{`You have no ${orgWords.classesLower} yet. Ask your admin to make you the ${orgWords.classSingularLower} teacher (${orgWords.classes} → Edit), give you a subject on the ${orgWords.classSingularLower}, or add you to the Timetable.`}</p>
             </CardContent>
           </Card>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-[minmax(280px,320px)_1fr] gap-6 items-start">
             <aside className="space-y-3 lg:sticky lg:top-20">
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground px-1">
-                Your classes
+                Your {orgWords.classesLower}
               </p>
               <div className="space-y-3 max-h-[calc(100vh-12rem)] overflow-y-auto pr-1">
                 {myClasses.map((cls, index) => {

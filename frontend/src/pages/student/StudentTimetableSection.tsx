@@ -251,7 +251,7 @@ export function StudentTimetableSection() {
         <CardContent>
           {todayItems.length === 0 ? (
             <p className="text-sm text-muted-foreground text-center py-6">
-              No periods scheduled for {resolvedViewDay} on this date.
+              No {orgWords.periodsLower} scheduled for {resolvedViewDay} on this date.
             </p>
           ) : (
             <div className="rounded-lg border overflow-hidden">

@@ -21,6 +21,7 @@ import type { ReferenceValue } from "@/models/referencevalue.model";
 import type { StaffMember } from "@/models/staff.model";
 import type { TimetableRow } from "../types";
 import { WORKING_DAYS } from "../utils/schedule-week";
+import { useOrgType } from "@/hooks/use-org-type";
 
 export type ScheduleFormState = {
   classId: string;
@@ -67,6 +68,7 @@ export function AddEditScheduleDialog({
   fixedDay,
   fixedTime,
 }: Props) {
+  const { isCollege, terms: orgWords } = useOrgType();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="bg-card max-w-md">
@@ -76,10 +78,10 @@ export function AddEditScheduleDialog({
         </DialogHeader>
         <div className="grid gap-3 py-2">
           <div className="space-y-2">
-            <Label>Class</Label>
+            <Label>{orgWords.classNoun}</Label>
             <Select value={form.classId} onValueChange={(v) => onChange({ classId: v })} disabled={mode === "edit"}>
               <SelectTrigger>
-                <SelectValue placeholder="Select class" />
+                <SelectValue placeholder={`Select ${orgWords.classSingularLower}`} />
               </SelectTrigger>
               <SelectContent>
                 {classOptions.map((c) => (
@@ -111,7 +113,7 @@ export function AddEditScheduleDialog({
               </Select>
             </div>
             <div className="space-y-2">
-              <Label>Period</Label>
+              <Label>{isCollege ? "Lecture" : "Period"}</Label>
               <Select
                 value={form.time}
                 onValueChange={(v) => {
@@ -124,7 +126,7 @@ export function AddEditScheduleDialog({
                 disabled={!!fixedTime}
               >
                 <SelectTrigger>
-                  <SelectValue placeholder="Period" />
+                  <SelectValue placeholder={isCollege ? "Lecture" : "Period"} />
                 </SelectTrigger>
                 <SelectContent>
                   {teachingRows.map((r) => (

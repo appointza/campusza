@@ -755,14 +755,14 @@ const AdminGradePeriods = () => {
       }
 
       toast({
-        title: "Grade subjects saved",
-        description: `${gradeSubjectIds.length} subject(s) set for ${selectedGrade.name}. Assign staff per class below.`,
+        title: `${orgWords.grade} subjects saved`,
+        description: `${gradeSubjectIds.length} subject(s) set for ${selectedGrade.name}. Assign staff per ${orgWords.classSingularLower} below.`,
       });
       requestAnimationFrame(() => {
         document.getElementById("staff-by-class")?.scrollIntoView({ behavior: "smooth", block: "start" });
       });
     } catch {
-      toast({ title: "Could not save grade subjects", variant: "destructive" });
+      toast({ title: `Could not save ${orgWords.grade.toLowerCase()} subjects`, variant: "destructive" });
     } finally {
       setBusy(false);
     }
@@ -771,8 +771,8 @@ const AdminGradePeriods = () => {
   const saveAllClassStaff = async () => {
     if (!subjectsSavedForGrade) {
       toast({
-        title: "Save grade subjects first",
-        description: "Choose subjects for the grade and click Save grade subjects, then assign staff per class.",
+        title: `Save ${orgWords.grade.toLowerCase()} subjects first`,
+        description: `Choose subjects for the ${orgWords.grade.toLowerCase()} and click Save ${orgWords.grade.toLowerCase()} subjects, then assign staff per ${orgWords.classSingularLower}.`,
         variant: "destructive",
       });
       return;
@@ -789,7 +789,7 @@ const AdminGradePeriods = () => {
       setClassesForGrade(updated);
       toast({
         title: "Staff saved",
-        description: `Staff assignments saved for ${updated.length} class(es) in ${selectedGrade?.name}.`,
+        description: `Staff assignments saved for ${updated.length} ${orgWords.classSingularLower}(s) in ${selectedGrade?.name}.`,
       });
     } catch {
       toast({ title: "Could not save staff", variant: "destructive" });
@@ -803,7 +803,7 @@ const AdminGradePeriods = () => {
     if (!cls) return;
     if (!subjectsSavedForGrade) {
       toast({
-        title: "Save grade subjects first",
+        title: `Save ${orgWords.grade.toLowerCase()} subjects first`,
         description: "Subjects must be saved before staff can be assigned per class.",
         variant: "destructive",
       });
@@ -832,7 +832,7 @@ const AdminGradePeriods = () => {
         <div>
           <h1 className="text-3xl font-display font-bold text-foreground">{orgWords.periodTimes}</h1>
           <p className="text-muted-foreground mt-1">
-            Set when each {orgWords.periodSingularLower} starts and ends. Do this before you build the {orgWords.classSingularLower} timetable. Pick the year, the term, then the {orgWords.grade.toLowerCase()}.
+            Set when each {orgWords.periodSingularLower} starts and ends. Do this before you build the {orgWords.classSingularLower} timetable. {isCollege ? "Pick the year and term." : `Pick the year, the term, then the ${orgWords.grade.toLowerCase()}.`}
           </p>
         </div>
 
@@ -916,7 +916,7 @@ const AdminGradePeriods = () => {
                   <CardDescription>
                     {collegeSubjectsReady
                       ? `These subjects come from the course for ${selectedGrade?.name}. They are already on the section. You do not pick them again.`
-                      : <>Select subjects once for {selectedGrade?.name}, then click <strong>Save grade subjects</strong>. Every class in this grade uses this list in step 2.</>}
+                      : <>Select subjects once for {selectedGrade?.name}, then click <strong>Save {orgWords.grade.toLowerCase()} subjects</strong>. Every {orgWords.classSingularLower} in this {orgWords.grade.toLowerCase()} uses this list in step 2.</>}
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
@@ -960,7 +960,7 @@ const AdminGradePeriods = () => {
                           onClick={() => void saveGradeSubjects()}
                         >
                           <Save className="h-4 w-4 mr-2" />
-                          Save grade subjects
+                          Save {orgWords.grade.toLowerCase()} subjects
                         </Button>
                         {gradeSubjectIds.length > 0 && (
                           <p className="text-xs text-muted-foreground">
@@ -999,17 +999,17 @@ const AdminGradePeriods = () => {
                     <Link to="/admin/classes" className="underline font-medium text-foreground">
                       Create or edit a class
                     </Link>{" "}
-                    and set its <strong>Grade</strong> to {selectedGrade?.name} (same as in Settings), then return
+                    and set its <strong>{orgWords.grade}</strong> to {selectedGrade?.name} (same as in Settings), then return
                     here to assign staff.
                   </p>
                 ) : gradeSubjectIds.length === 0 ? (
                   <p className="text-sm text-muted-foreground">
-                    Select subjects in step 1, then save grade subjects.
+                    Select subjects in step 1, then save {orgWords.grade.toLowerCase()} subjects.
                   </p>
                 ) : !subjectsSavedForGrade ? (
                   <p className="text-sm text-amber-800 dark:text-amber-200 bg-amber-500/10 border border-amber-500/30 rounded-md px-3 py-2">
-                    You have unsaved subject changes. Click <strong>Save grade subjects</strong> in step 1, then assign
-                    staff for each class below.
+                    You have unsaved subject changes. Click <strong>Save {orgWords.grade.toLowerCase()} subjects</strong> in step 1, then assign
+                    staff for each {orgWords.classSingularLower} below.
                   </p>
                 ) : (
                   <>
@@ -1091,7 +1091,7 @@ const AdminGradePeriods = () => {
                       />
                     </div>
                     <div className="space-y-2">
-                      <Label>Number of teaching periods</Label>
+                      <Label>Number of teaching {orgWords.periodsLower}</Label>
                       <Input
                         type="number"
                         min={1}
@@ -1103,7 +1103,7 @@ const AdminGradePeriods = () => {
                       />
                     </div>
                     <div className="space-y-2">
-                      <Label>Period duration (minutes)</Label>
+                      <Label>{isCollege ? "Lecture" : "Period"} duration (minutes)</Label>
                       <Input
                         type="number"
                         min={1}
@@ -1206,7 +1206,7 @@ const AdminGradePeriods = () => {
                       <Table>
                         <TableHeader>
                           <TableRow>
-                            <TableHead>Period</TableHead>
+                            <TableHead>{isCollege ? "Lecture" : "Period"}</TableHead>
                             <TableHead>Start</TableHead>
                             <TableHead>End</TableHead>
                             <TableHead>Duration</TableHead>
@@ -1277,7 +1277,7 @@ const AdminGradePeriods = () => {
       <AlertDialog open={confirmReplaceOpen} onOpenChange={setConfirmReplaceOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Replace existing bell schedule?</AlertDialogTitle>
+            <AlertDialogTitle>Replace existing {orgWords.bellScheduleWord === "bells" ? "bell schedule" : orgWords.bellScheduleWord}?</AlertDialogTitle>
             <AlertDialogDescription>
               Grade {selectedGrade?.name} already has {periods.length} saved slot(s). Saving will
               remove them and create {previewSlots.length} new slot(s) from your quick setup.
@@ -1361,14 +1361,14 @@ const AdminGradePeriods = () => {
       <Dialog open={copyOpen} onOpenChange={setCopyOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Copy bell schedule</DialogTitle>
-            <DialogDescription>Copy from {selectedGrade?.name} to another grade.</DialogDescription>
+            <DialogTitle>Copy {orgWords.bellScheduleWord === "bells" ? "bell schedule" : orgWords.bellScheduleWord}</DialogTitle>
+            <DialogDescription>Copy from {selectedGrade?.name} to another {orgWords.grade.toLowerCase()}.</DialogDescription>
           </DialogHeader>
           <div className="space-y-2 py-2">
-            <Label>Target grade</Label>
+            <Label>Target {orgWords.grade.toLowerCase()}</Label>
             <Select value={copyToGradeId} onValueChange={setCopyToGradeId}>
               <SelectTrigger>
-                <SelectValue placeholder="Select grade" />
+                <SelectValue placeholder={`Select ${orgWords.grade.toLowerCase()}`} />
               </SelectTrigger>
               <SelectContent>
                 {grades

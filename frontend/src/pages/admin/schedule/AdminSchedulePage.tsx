@@ -67,7 +67,7 @@ import { resolveGradePeriodsForClass } from "@/utils/grade-period-scope";
 import { useOrgType } from "@/hooks/use-org-type";
 
 export default function AdminSchedulePage() {
-  const { terms: orgWords } = useOrgType();
+  const { isCollege, terms: orgWords } = useOrgType();
   const { toast } = useToast();
   const { weekRange, goPrev, goNext, goThisWeek } = useWeekNavigation();
   const [overrideVersion, setOverrideVersion] = useState(0);
@@ -759,7 +759,7 @@ export default function AdminSchedulePage() {
                 </div>
                 <Select value={selectedClassId} onValueChange={setSelectedClassId}>
                   <SelectTrigger className="w-[200px]">
-                    <SelectValue placeholder="Class" />
+                    <SelectValue placeholder={orgWords.classNoun} />
                   </SelectTrigger>
                   <SelectContent>
                     {classOptions.map((c) => (
@@ -774,9 +774,9 @@ export default function AdminSchedulePage() {
             <CardContent>
               {classRows.length === 0 && !loading ? (
                 <div className="py-8 text-center text-sm text-muted-foreground space-y-2">
-                  <p>Bell schedule not configured for this grade.</p>
+                  <p>{isCollege ? "Lecture times" : "Bell schedule"} not configured for this {orgWords.grade.toLowerCase()}.</p>
                   <Button variant="outline" size="sm" asChild>
-                    <a href="/admin/bell-schedule">Set period times</a>
+                    <a href="/admin/bell-schedule">Set {orgWords.periodSingularLower} times</a>
                   </Button>
                 </div>
               ) : (

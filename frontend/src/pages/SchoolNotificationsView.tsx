@@ -548,10 +548,10 @@ export function SchoolNotificationsView({
             </div>
             {isStaffPublisher ? (
               <div className="space-y-2">
-                <Label>Class</Label>
+                <Label>{orgWords.classNoun}</Label>
                 <Select value={formClassId} onValueChange={setFormClassId}>
                   <SelectTrigger>
-                    <SelectValue placeholder="Choose a class" />
+                    <SelectValue placeholder={orgWords.chooseClass} />
                   </SelectTrigger>
                   <SelectContent>
                     {staffClasses.map((cls) => (

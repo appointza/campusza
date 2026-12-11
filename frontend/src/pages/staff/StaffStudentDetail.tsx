@@ -24,8 +24,11 @@ import { studentPromotionService } from "@/services/student-promotion.service";
 import { staffService } from "@/services/staff.service";
 import type { StudentPromotion } from "@/models/student-promotion.model";
 import { formatShortDate } from "@/utils/date";
+import { useOrgType } from "@/hooks/use-org-type";
 
 const StaffStudentDetail = () => {
+  const { isCollege, terms: orgWords } = useOrgType();
+
   const { studentId } = useParams<{ studentId: string }>();
   const navigate = useNavigate();
   const [student, setStudent] = useState<Student | null>(null);
@@ -112,7 +115,7 @@ const StaffStudentDetail = () => {
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <Card>
-            <CardHeader className="pb-2"><CardTitle className="text-sm text-muted-foreground">Current Class</CardTitle></CardHeader>
+            <CardHeader className="pb-2"><CardTitle className="text-sm text-muted-foreground">Current {orgWords.classNoun}</CardTitle></CardHeader>
             <CardContent>
               <p className="text-xl font-semibold">
                 {currentEnrollment
@@ -178,7 +181,7 @@ const StaffStudentDetail = () => {
                   <TableHeader>
                     <TableRow>
                       <TableHead>Academic Year</TableHead>
-                      <TableHead>Class</TableHead>
+                      <TableHead>{orgWords.classNoun}</TableHead>
                       <TableHead>Section</TableHead>
                       <TableHead>Roll No</TableHead>
                       <TableHead>Status</TableHead>
@@ -261,8 +264,8 @@ const StaffStudentDetail = () => {
                       promotions.map((p) => (
                         <TableRow key={p.id}>
                           <TableCell className="capitalize">{p.promotionType}</TableCell>
-                          <TableCell>Grade {p.fromGrade} · {p.fromClassName}</TableCell>
-                          <TableCell>Grade {p.toGrade} · {p.toClassName}</TableCell>
+                          <TableCell>{orgWords.grade} {p.fromGrade} · {p.fromClassName}</TableCell>
+                          <TableCell>{orgWords.grade} {p.toGrade} · {p.toClassName}</TableCell>
                           <TableCell>{p.academicYearFrom} → {p.academicYearTo}</TableCell>
                           <TableCell>{p.promotionDate ? formatShortDate(p.promotionDate) : "—"}</TableCell>
                         </TableRow>
@@ -285,7 +288,7 @@ const StaffStudentDetail = () => {
               </CardHeader>
               <CardContent className="text-muted-foreground text-sm space-y-2">
                 <p>Attendance, marks, exams, homework, fees, leave, discipline, achievements, documents, and communication records remain tied to the enrollment active at the time they were created.</p>
-                <p>View these records from the respective staff modules (Attendance, Grades, Homework, etc.) filtered by this student's current or past class.</p>
+                <p>View these records from the respective staff modules (Attendance, Grades, Homework, etc.) filtered by this student's current or past {orgWords.classSingularLower}.</p>
               </CardContent>
             </Card>
           </TabsContent>

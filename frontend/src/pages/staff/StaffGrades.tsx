@@ -41,6 +41,7 @@ import { studentGradeService } from "@/services/student-grade.service";
 import type { Class } from "@/models/class.model";
 import type { Term } from "@/models/term.model";
 import type { ReferenceValue } from "@/models/referencevalue.model";
+import { useOrgType } from "@/hooks/use-org-type";
 
 type GradeRow = {
   id: string;
@@ -91,6 +92,8 @@ function nextComponentCode(existing: AssessmentComponentConfig[]): string {
 }
 
 const StaffGrades = () => {
+  const { isCollege, terms: orgWords } = useOrgType();
+
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
   const [classes, setClasses] = useState<Class[]>([]);
@@ -211,7 +214,7 @@ const StaffGrades = () => {
         console.error("Failed to load grades context:", error);
         toast({
           title: "Error",
-          description: "Failed to load classes or assessment periods.",
+          description: `Failed to load ${orgWords.classesLower} or assessment periods.`,
           variant: "destructive",
         });
       } finally {
@@ -284,7 +287,7 @@ const StaffGrades = () => {
         setGrades([]);
         toast({
           title: "Error",
-          description: "Failed to load students for this class.",
+          description: `Failed to load students for this ${orgWords.classSingularLower}.`,
           variant: "destructive",
         });
       }
@@ -310,7 +313,7 @@ const StaffGrades = () => {
     if (!selectedClassId || !selectedTermId || !selectedAssessmentId) {
       toast({
         title: "Error",
-        description: "Please select Class, Term, and Assessment before saving.",
+        description: `Please select ${orgWords.classNoun}, Term, and Assessment before saving.`,
         variant: "destructive",
       });
       return;
@@ -423,7 +426,7 @@ const StaffGrades = () => {
   };
 
   const selectedClass = classes.find((c) => c.id === selectedClassId);
-  const selectedClassName = selectedClass?.name || "Selected Class";
+  const selectedClassName = selectedClass?.name || `Selected ${orgWords.classNoun}`;
   const selectedTerm = terms.find((t) => t.id === selectedTermId);
   const selectedTermLabel = selectedTerm
     ? `${selectedTerm.name}${selectedTerm.academicYear ? ` (${selectedTerm.academicYear})` : ""}`
@@ -462,10 +465,10 @@ const StaffGrades = () => {
             <div className="flex flex-col gap-4">
               <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center">
               <div className="space-y-1">
-                <Label>Select Class</Label>
+                <Label>Select {orgWords.classNoun}</Label>
                 <Select value={selectedClassId} onValueChange={setSelectedClassId}>
                   <SelectTrigger className="w-[200px]">
-                    <SelectValue placeholder="Select class" />
+                    <SelectValue placeholder={`Select ${orgWords.classSingularLower}`} />
                   </SelectTrigger>
                   <SelectContent>
                     {classOptions.length === 0 ? (
