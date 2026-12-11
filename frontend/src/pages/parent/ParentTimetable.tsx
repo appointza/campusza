@@ -1,12 +1,10 @@
 import { useEffect, useState } from "react";
-import { useEffect, useState } from "react";
 import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CalendarDays } from "lucide-react";
 import { useParentStudent } from "@/hooks/useParentStudent";
 import { pageService } from "@/services/page.service";
 import { ParentChildSelector } from "@/components/parent/ParentChildSelector";
-import { useParentStudent } from "@/hooks/useParentStudent";
 import { parentService } from "@/services/parent.service";
 import { localDateYmd } from "@/utils/date";
 

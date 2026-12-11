@@ -1,3 +1,4 @@
+import { describeApiError } from "@/utils/api-error";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
@@ -55,10 +56,10 @@ export default function AdminApprovals() {
         description: `${row.className} is ready. You can publish results from Marks.`,
       });
       await load();
-    } catch {
+    } catch (err) {
       toast({
         title: "Approve failed",
-        description: "Open Marks for this class, check every student has scores, then try again.",
+        description: describeApiError(err, "Open Marks for this class, check every student has scores, then try again."),
         variant: "destructive",
       });
     } finally {

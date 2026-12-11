@@ -1,4 +1,7 @@
 import "./index.css";
+import { installPointerEventsGuard } from "./lib/pointer-events-guard";
+
+installPointerEventsGuard();
 
 const root = document.getElementById("root");
 if (!root) {
