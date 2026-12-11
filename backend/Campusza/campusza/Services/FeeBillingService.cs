@@ -687,6 +687,8 @@ namespace Campusza.Services.Campusza
                     cashier = reader["cashier"]?.ToString() ?? "",
                 });
             }
+            // The list reader must be closed before the next query on this connection.
+            reader.Close();
             foreach (var row in rows)
                 row.cashier = await DisplayCashierNameAsync(db, org, row.cashier);
             return rows;
