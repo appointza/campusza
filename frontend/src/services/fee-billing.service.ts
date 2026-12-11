@@ -1,12 +1,23 @@
 import apiClient from "./api.service";
 import { staffService } from "./staff.service";
 import { describeApiError } from "@/utils/api-error";
+import { readAuthSession } from "@/utils/auth-session";
+import { toast } from "@/hooks/use-toast";
 
 function org() {
   return {
     organizationid: staffService.getOrganizationId(),
-    email: staffService.getSessionEmail(),
+    // The server checks this signed-in user against the organisation (and, for receipts, the student).
+    email: staffService.getSessionEmail() || readAuthSession()?.email?.trim() || "",
   };
+}
+
+function receiptFailed(error: unknown) {
+  toast({
+    title: "Could not open the receipt",
+    description: describeApiError(error, "Sign in again and retry."),
+    variant: "destructive",
+  });
 }
 
 async function post<T>(path: string, item: Record<string, unknown>): Promise<T> {
@@ -65,8 +76,14 @@ export const feeBillingService = {
     return post<boolean>("CancelReceipt", { receiptid, reason });
   },
   async printReceipt(receiptid: string, papersize: "A4" | "A5", receiptnumber?: string) {
-    const response = await apiClient.post("/campusza/FeeBilling/Receipt", { item: { ...org(), receiptid, papersize } }, { responseType: "text" });
-    const html = String(response.data ?? "");
+    let html = "";
+    try {
+      const response = await apiClient.post("/campusza/FeeBilling/Receipt", { item: { ...org(), receiptid, papersize } }, { responseType: "text" });
+      html = String(response.data ?? "");
+    } catch (error) {
+      receiptFailed(error);
+      return;
+    }
     const popup = window.open("", "_blank");
     if (popup) {
       popup.document.write(html);
@@ -84,12 +101,18 @@ export const feeBillingService = {
     URL.revokeObjectURL(url);
   },
   async downloadReceipt(receiptid: string, receiptnumber?: string) {
-    const response = await apiClient.post(
-      "/campusza/FeeBilling/ReceiptPdf",
-      { item: { ...org(), receiptid, papersize: "A4" } },
-      { responseType: "blob" }
-    );
-    const blob = response.data as Blob;
+    let blob: Blob;
+    try {
+      const response = await apiClient.post(
+        "/campusza/FeeBilling/ReceiptPdf",
+        { item: { ...org(), receiptid, papersize: "A4" } },
+        { responseType: "blob" }
+      );
+      blob = response.data as Blob;
+    } catch (error) {
+      receiptFailed(error);
+      return;
+    }
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;

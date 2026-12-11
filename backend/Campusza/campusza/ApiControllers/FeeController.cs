@@ -7,6 +7,7 @@ namespace Campusza.Controllers.Campusza
 {
     [Route("api/campusza/[controller]")]
     [ApiController]
+    [global::Campusza.Utils.RequireSessionUser]
     public class FeeController : ControllerBase
     {
         ILogger<FeeController> logger;

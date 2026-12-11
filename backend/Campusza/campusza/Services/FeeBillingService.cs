@@ -174,6 +174,7 @@ namespace Campusza.Services.Campusza
         public async Task<string> SavePlan(FeePlanReq req)
         {
             var org = await organizationIdResolver.RequireTrustedAsync(req.organizationid, req.email);
+            await FeeAccess.RequireAdminAsync(dbprovider, org, req.email);
             var year = AcademicYearScope.Require(req.academicyear);
             var head = (req.feehead ?? "").Trim().ToLowerInvariant();
             var frequency = (req.frequency ?? "").Trim().ToLowerInvariant();
@@ -244,6 +245,7 @@ namespace Campusza.Services.Campusza
         public async Task<int> AssignPlan(FeeAssignReq req)
         {
             var org = await organizationIdResolver.RequireTrustedAsync(req.organizationid, req.email);
+            await FeeAccess.RequireAdminAsync(dbprovider, org, req.email);
             using IDb db = await dbprovider.GetDb();
             await db.Connect();
             var plan = await ReadPlan(db, org, req.planid);
@@ -318,6 +320,7 @@ namespace Campusza.Services.Campusza
         public async Task SaveConcession(FeeConcessionReq req)
         {
             var org = await organizationIdResolver.RequireTrustedAsync(req.organizationid, req.email);
+            await FeeAccess.RequireAdminAsync(dbprovider, org, req.email);
             var kind = (req.kind ?? "").Trim().ToLowerInvariant();
             if (!ConcessionKinds.Contains(kind))
                 throw new AppException(AppException.ErrorCodes.BadRequest, "Choose sibling, staff child, scholarship, or other.");
@@ -347,6 +350,7 @@ namespace Campusza.Services.Campusza
         public async Task<FeePaymentSaved> RecordPayment(FeePaymentReq req)
         {
             var org = await organizationIdResolver.RequireTrustedAsync(req.organizationid, req.email);
+            await FeeAccess.RequireAdminAsync(dbprovider, org, req.email);
             var mode = (req.mode ?? "").Trim().ToLowerInvariant();
             if (!Modes.Contains(mode))
                 throw new AppException(AppException.ErrorCodes.BadRequest, "Choose cash, UPI, cheque, bank transfer, or card.");
@@ -454,6 +458,7 @@ namespace Campusza.Services.Campusza
         public async Task CancelReceipt(FeeReceiptReq req)
         {
             var org = await organizationIdResolver.RequireTrustedAsync(req.organizationid, req.email);
+            await FeeAccess.RequireAdminAsync(dbprovider, org, req.email);
             if (string.IsNullOrWhiteSpace(req.reason))
                 throw new AppException(AppException.ErrorCodes.BadRequest, "Write why this receipt is cancelled.");
             using IDb db = await dbprovider.GetDb();
@@ -515,6 +520,7 @@ namespace Campusza.Services.Campusza
             var org = await organizationIdResolver.RequireTrustedAsync(req.organizationid, req.email);
             using IDb db = await dbprovider.GetDb();
             await db.Connect();
+            await FeeAccess.RequireUserAsync(db, org, req.email);
             var logo = await SchoolLogo(db, org);
             var logoHtml = logo == "" ? "" : "<img src=\"" + WebUtility.HtmlEncode(logo) + "\" alt=\"\" style=\"height:56px\" />";
             var cmd = db.GetCommand("SELECT * FROM fee_receipts WHERE id = @id AND organization_id = @organization_id");
@@ -568,6 +574,7 @@ namespace Campusza.Services.Campusza
             var org = await organizationIdResolver.RequireTrustedAsync(req.organizationid, req.email);
             using IDb db = await dbprovider.GetDb();
             await db.Connect();
+            await FeeAccess.RequireUserAsync(db, org, req.email);
             var cmd = db.GetCommand("SELECT * FROM fee_receipts WHERE id = @id AND organization_id = @organization_id");
             db.AddParameter(cmd, "id", DbTypes.Types.String).Value = req.receiptid;
             db.AddParameter(cmd, "organization_id", DbTypes.Types.String).Value = org;
@@ -631,6 +638,7 @@ namespace Campusza.Services.Campusza
         public async Task<List<FeeReceiptRow>> Receipts(FeeDuesReq req)
         {
             var org = await organizationIdResolver.RequireTrustedAsync(req.organizationid, req.email);
+            await FeeAccess.RequireAdminAsync(dbprovider, org, req.email);
             using IDb db = await dbprovider.GetDb();
             await db.Connect();
             var sql = @"
@@ -686,58 +694,14 @@ namespace Campusza.Services.Campusza
 
         private static async Task EnsureCallerCanReadReceiptAsync(IDb db, string orgId, string? email, string receiptStudentId)
         {
-            var trimmedEmail = (email ?? "").Trim();
-            if (string.IsNullOrWhiteSpace(trimmedEmail))
-                return;
-
-            var cmd = db.GetCommand(@"
-                SELECT role, profile_id
-                FROM users
-                WHERE lower(email) = lower(@email)
-                  AND organization_id = @organization_id
-                  AND is_active = true
-                LIMIT 1");
-            db.AddParameter(cmd, "email", DbTypes.Types.String).Value = trimmedEmail;
-            db.AddParameter(cmd, "organization_id", DbTypes.Types.String).Value = orgId;
-            string role = "";
-            string profileId = "";
-            using (var reader = await db.Execute(cmd))
-            {
-                if (await reader.ReadAsync())
-                {
-                    role = (reader["role"]?.ToString() ?? "").Trim().ToLowerInvariant();
-                    profileId = reader["profile_id"]?.ToString() ?? "";
-                }
-            }
-
-            if (role == "student")
-            {
-                if (!string.Equals(profileId, receiptStudentId, StringComparison.OrdinalIgnoreCase))
-                    throw new AppException(AppException.ErrorCodes.BadRequest, "You are not authorized to view this receipt.");
-                return;
-            }
-
-            if (role == "parent")
-            {
-                var linkCmd = db.GetCommand(@"
-                    SELECT 1 FROM parent_student_links
-                    WHERE organization_id = @organization_id
-                      AND lower(parent_email) = lower(@email)
-                      AND student_id = @student_id
-                      AND is_active = true
-                    LIMIT 1");
-                db.AddParameter(linkCmd, "organization_id", DbTypes.Types.String).Value = orgId;
-                db.AddParameter(linkCmd, "email", DbTypes.Types.String).Value = trimmedEmail;
-                db.AddParameter(linkCmd, "student_id", DbTypes.Types.String).Value = receiptStudentId;
-                using var linkReader = await db.Execute(linkCmd);
-                if (!await linkReader.ReadAsync() && !string.Equals(profileId, receiptStudentId, StringComparison.OrdinalIgnoreCase))
-                    throw new AppException(AppException.ErrorCodes.BadRequest, "You are not authorized to view this receipt.");
-            }
+            var caller = await FeeAccess.RequireUserAsync(db, orgId, email);
+            await FeeAccess.RequireReceiptReaderAsync(db, orgId, caller, receiptStudentId);
         }
 
         public async Task<List<FeeStudentOption>> StudentsForClass(FeeDuesReq req)
         {
             var org = await organizationIdResolver.RequireTrustedAsync(req.organizationid, req.email);
+            await FeeAccess.RequireAdminAsync(dbprovider, org, req.email);
             var year = AcademicYearScope.Require(req.academicyear);
             if (string.IsNullOrWhiteSpace(req.classid))
                 return new List<FeeStudentOption>();
@@ -753,6 +717,7 @@ namespace Campusza.Services.Campusza
         public async Task<List<FeeDueRow>> Dues(FeeDuesReq req)
         {
             var org = await organizationIdResolver.RequireTrustedAsync(req.organizationid, req.email);
+            await FeeAccess.RequireAdminAsync(dbprovider, org, req.email);
             using IDb db = await dbprovider.GetDb();
             await db.Connect();
             // Days late = 0 lists every outstanding fee (including ones not due yet) with its due date;
@@ -786,6 +751,7 @@ namespace Campusza.Services.Campusza
         public async Task<int> SendReminders(FeeDuesReq req)
         {
             var org = await organizationIdResolver.RequireTrustedAsync(req.organizationid, req.email);
+            await FeeAccess.RequireAdminAsync(dbprovider, org, req.email);
             using IDb db = await dbprovider.GetDb();
             await db.Connect();
             
@@ -895,6 +861,7 @@ namespace Campusza.Services.Campusza
         public async Task<FeeDayReport> Daily(FeeDuesReq req)
         {
             var org = await organizationIdResolver.RequireTrustedAsync(req.organizationid, req.email);
+            await FeeAccess.RequireAdminAsync(dbprovider, org, req.email);
             var day = FeeDate.Unspecified(ParseDate(req.date)) ?? DateTime.SpecifyKind(DateTime.UtcNow.Date, DateTimeKind.Unspecified);
             using IDb db = await dbprovider.GetDb();
             await db.Connect();

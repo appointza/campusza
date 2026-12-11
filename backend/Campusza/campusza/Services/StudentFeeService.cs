@@ -32,6 +32,7 @@ namespace Campusza.Services.Campusza
             req.pagesize = size;
             req.page = page;
             var orgId = await organizationIdResolver.RequireTrustedAsync(req.organizationid, req.email);
+            await FeeAccess.RequireAdminAsync(dbprovider, orgId, req.email);
             req.organizationid = orgId;
             using IDb db = await dbprovider.GetDb();
             await db.Connect();
@@ -88,6 +89,7 @@ namespace Campusza.Services.Campusza
         public async Task<List<StudentFee>> Select(StudentFeeSelectReq req)
         {
             var orgId = await organizationIdResolver.RequireTrustedAsync(req.organizationid, req.email);
+            await FeeAccess.RequireAdminAsync(dbprovider, orgId, req.email);
             req.organizationid = orgId;
 
             using IDb db = await dbprovider.GetDb();
@@ -161,6 +163,7 @@ namespace Campusza.Services.Campusza
         public async Task<StudentFee> Save(StudentFee fee)
         {
             var orgId = await organizationIdResolver.RequireTrustedAsync(fee.organizationid, fee.email);
+            await FeeAccess.RequireAdminAsync(dbprovider, orgId, fee.email);
             fee.organizationid = orgId;
 
             if (string.IsNullOrWhiteSpace(fee.studentid))
@@ -191,6 +194,7 @@ namespace Campusza.Services.Campusza
                 throw new AppException(AppException.ErrorCodes.BadRequest, "Fee id is required.");
 
             var orgId = await organizationIdResolver.RequireTrustedAsync(req.organizationid, req.email);
+            await FeeAccess.RequireAdminAsync(dbprovider, orgId, req.email);
 
             using IDb db = await dbprovider.GetDb();
             await db.Connect();
@@ -216,6 +220,7 @@ namespace Campusza.Services.Campusza
         public async Task<GenerateClassStudentFeesRes> GenerateForClass(GenerateClassStudentFeesReq req)
         {
             var orgId = await organizationIdResolver.RequireTrustedAsync(req.organizationid, req.email);
+            await FeeAccess.RequireAdminAsync(dbprovider, orgId, req.email);
             req.organizationid = orgId;
 
             if (string.IsNullOrWhiteSpace(req.classid))
