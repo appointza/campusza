@@ -649,7 +649,7 @@ const StaffStudents = () => {
           <Card className="border-dashed">
             <CardContent className="py-16 text-center">
               <GraduationCap className="w-12 h-12 mx-auto text-muted-foreground/50 mb-3" />
-              <p className="text-muted-foreground">You have no classes yet. Your admin needs to assign you.</p>
+              <p className="text-muted-foreground">You have no classes yet. Ask your admin to make you the class teacher (Classes → Edit), give you a subject on the class, or add you to the Timetable.</p>
             </CardContent>
           </Card>
         ) : (

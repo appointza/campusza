@@ -164,7 +164,7 @@ const StaffDashboard = () => {
             ) : page.todayclasses.length === 0 ? (
               <p className="text-muted-foreground">
                 {page.totalstudents === 0 && page.attendancemarked === "0/0"
-                  ? "You have no classes yet. Your admin needs to assign you."
+                  ? "You have no classes yet. Ask your admin to make you the class teacher (Classes → Edit), give you a subject on the class, or add you to the Timetable."
                   : "No classes scheduled for today."}
               </p>
             ) : (

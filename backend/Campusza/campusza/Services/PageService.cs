@@ -99,7 +99,7 @@ namespace Campusza.Services.Campusza
             var orgId = ResolveOrganizationId(req.organizationid);
             var staffId = await staffService.ResolveStaffIdAsync(orgId, req.staffid, req.email);
 
-            var assignedClasses = await classService.GetAssignedToStaff(new ClassAssignedToStaffReq
+            var assignedClasses = await classService.GetTeachingClassesForStaff(new ClassAssignedToStaffReq
             {
                 organizationid = orgId,
                 staffid = staffId,
@@ -225,7 +225,7 @@ namespace Campusza.Services.Campusza
             var orgId = ResolveOrganizationId(req.organizationid);
             var staffId = await staffService.ResolveStaffIdAsync(orgId, req.staffid, req.email);
 
-            var assignedClasses = await classService.GetAssignedToStaff(new ClassAssignedToStaffReq
+            var assignedClasses = await classService.GetTeachingClassesForStaff(new ClassAssignedToStaffReq
             {
                 organizationid = orgId,
                 staffid = staffId,
@@ -310,7 +310,7 @@ namespace Campusza.Services.Campusza
             var orgId = ResolveOrganizationId(req.organizationid);
             var staffId = await staffService.ResolveStaffIdAsync(orgId, req.staffid, req.email);
 
-            var assignedClasses = await classService.GetAssignedToStaff(new ClassAssignedToStaffReq
+            var assignedClasses = await classService.GetTeachingClassesForStaff(new ClassAssignedToStaffReq
             {
                 organizationid = orgId,
                 staffid = staffId,

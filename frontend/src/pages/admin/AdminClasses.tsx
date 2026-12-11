@@ -846,6 +846,11 @@ const AdminClasses = () => {
                 ? `Groups for ${selectedYearName}. Change the year in the sidebar to see another year.`
                 : "Choose a year in the sidebar first."}
             </p>
+            <p className="text-xs text-muted-foreground mt-1 max-w-2xl">
+              {isCollege
+                ? "Faculty see a section in their app when they are its Mentor (Edit → Mentor), teach one of its subjects, or have a slot for it in the Timetable. Only the mentor takes daily attendance."
+                : "Teachers see a class in their app when they are its class Teacher (Edit → Teacher), teach one of its subjects, or have a period for it in the Timetable. Only the class teacher takes daily attendance."}
+            </p>
           </div>
           <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
             <DialogTrigger asChild>
@@ -954,7 +959,12 @@ const AdminClasses = () => {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="mentor">{isCollege ? "Mentor" : "Teacher"}</Label>
+                  <Label htmlFor="mentor">{isCollege ? "Mentor" : "Class teacher"}</Label>
+                  <p className="text-xs text-muted-foreground">
+                    {isCollege
+                      ? "The mentor sees this section in their app and takes its attendance."
+                      : "The class teacher sees this class in their app and takes its attendance."}
+                  </p>
                   <ClassStaffPicker
                     staffId={addFormData.mentorId}
                     staffName={addFormData.mentorName}
@@ -1208,7 +1218,9 @@ const AdminClasses = () => {
                       </div>
                       ) : null}
                       <div className="space-y-1.5 min-w-0 sm:col-span-2 lg:col-span-1">
-                        <Label className="text-xs">{isCollege ? "Mentor" : "Teacher"}</Label>
+                        <Label className="text-xs" title={isCollege ? "The mentor sees this section in their app and takes its attendance." : "The class teacher sees this class in their app and takes its attendance."}>
+                          {isCollege ? "Mentor (takes attendance)" : "Class teacher (takes attendance)"}
+                        </Label>
                         <ClassStaffPicker
                           staffId={form.mentorId}
                           staffName={form.mentorName}

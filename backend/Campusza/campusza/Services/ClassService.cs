@@ -149,6 +149,76 @@ namespace Campusza.Services.Campusza
                 .ToList();
         }
 
+        /// <summary>
+        /// Classes a teacher works with: class teacher / mentor, subject teacher on the class
+        /// (subjects JSON teacherId) or any timetable slot (staff_schedules). Used by the staff
+        /// portal so a teacher sees their classes without having to be the section's mentor.
+        /// </summary>
+        public async Task<List<Class>> GetTeachingClassesForStaff(ClassAssignedToStaffReq req)
+        {
+            var orgId = req.organizationid?.Trim() ?? "";
+            if (string.IsNullOrWhiteSpace(orgId) && requeststate.usercontext?.organisationid > 0)
+                orgId = requeststate.usercontext.organisationid.ToString();
+            var staffId = req.staffid?.Trim() ?? "";
+            if (string.IsNullOrWhiteSpace(orgId) || string.IsNullOrWhiteSpace(staffId))
+                return new List<Class>();
+
+            var all = await Select(new ClassSelectReq { organizationid = orgId });
+            var scheduled = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            using (IDb db = await dbprovider.GetDb())
+            {
+                await db.Connect();
+                var cmd = db.GetCommand(@"
+                    SELECT DISTINCT class_id
+                    FROM staff_schedules
+                    WHERE organization_id = @organization_id
+                      AND staff_id = @staff_id
+                      AND is_active = true
+                      AND class_id IS NOT NULL");
+                db.AddParameter(cmd, "organization_id", DbTypes.Types.String).Value = orgId;
+                db.AddParameter(cmd, "staff_id", DbTypes.Types.String).Value = staffId;
+                using var reader = await db.Execute(cmd);
+                while (await reader.ReadAsync())
+                {
+                    var id = reader["class_id"]?.ToString()?.Trim();
+                    if (!string.IsNullOrWhiteSpace(id)) scheduled.Add(id);
+                }
+            }
+
+            return all
+                .Where(c =>
+                    string.Equals(c.classteacherid, staffId, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(c.assistantmentorid, staffId, StringComparison.OrdinalIgnoreCase)
+                    || (!string.IsNullOrWhiteSpace(c.id) && scheduled.Contains(c.id))
+                    || SubjectsJsonHasTeacher(c.subjects_json, staffId))
+                .OrderBy(c => c.name ?? "", StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+
+        internal static bool SubjectsJsonHasTeacher(string? subjectsJson, string staffId)
+        {
+            if (string.IsNullOrWhiteSpace(subjectsJson) || string.IsNullOrWhiteSpace(staffId)) return false;
+            try
+            {
+                using var doc = System.Text.Json.JsonDocument.Parse(subjectsJson);
+                if (doc.RootElement.ValueKind != System.Text.Json.JsonValueKind.Array) return false;
+                foreach (var item in doc.RootElement.EnumerateArray())
+                {
+                    if (item.ValueKind != System.Text.Json.JsonValueKind.Object) continue;
+                    foreach (var prop in item.EnumerateObject())
+                    {
+                        var name = prop.Name.ToLowerInvariant();
+                        if ((name == "teacherid" || name == "staffid" || name == "teacher_id" || name == "staff_id")
+                            && prop.Value.ValueKind == System.Text.Json.JsonValueKind.String
+                            && string.Equals(prop.Value.GetString()?.Trim(), staffId, StringComparison.OrdinalIgnoreCase))
+                            return true;
+                    }
+                }
+            }
+            catch (System.Text.Json.JsonException) { }
+            return false;
+        }
+
         public async Task<Class> Insert(Class classObj)
         {
             using (IDb db = await dbprovider.GetDb())
