@@ -601,8 +601,9 @@ namespace Campusza.Services.Campusza
             var page = document.AddPage();
             page.Size = PdfSharpCore.PageSize.A4;
             var gfx = XGraphics.FromPdfPage(page);
-            var titleFont = new XFont("Arial", 16, XFontStyle.Bold);
-            var bodyFont = new XFont("Arial", 11, XFontStyle.Regular);
+            PdfFonts.EnsureConfigured();
+            var titleFont = new XFont(PdfFonts.Family, 16, XFontStyle.Bold);
+            var bodyFont = new XFont(PdfFonts.Family, 11, XFontStyle.Regular);
             double y = 40;
             void Line(string text, XFont? font = null)
             {
